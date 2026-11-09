@@ -6,6 +6,7 @@ import { guardAdminApi } from '@/lib/api/admin-route';
 import { findMembership } from '@/lib/memberships';
 import { getOrganizationById } from '@/lib/organizations';
 import { roleAtLeast, normalizeRole } from '@/lib/rbac';
+import { tb3DatabaseUrl } from './database-target';
 import { TB3_ORGANIZATION_ID, TB3_PORTAL_SLUG, TB3_PREVIEW_WORKSPACE, TB3_PRODUCTION_WORKSPACE, hasTb3Identity } from './contracts';
 
 export class Tb3Error extends Error { constructor(public status: number, message: string) { super(message); } }
@@ -41,7 +42,7 @@ export async function authorize(req: NextRequest, write = false) {
 }
 export async function db<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
   workspace();
-  const url = (process.env.TB3_SUPABASE_URL?.trim() || process.env.PEOPLE_SUPABASE_URL?.trim() || 'https://dwygvwnjjaennksddniu.supabase.co').replace(/\/$/, '');
+  const url = tb3DatabaseUrl();
   const apiKey = process.env.PEOPLE_SUPABASE_API_KEY?.trim();
   const secret = process.env.PEOPLE_SUPABASE_JWT_SECRET?.trim();
   if (!url || !apiKey || !secret) throw new Tb3Error(503, 'Shared tracking connection is not configured. Please contact the team.');
