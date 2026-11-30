@@ -27,7 +27,7 @@ test("TB3 public homepage and 14-card Coming Soon collection load without broken
     assert.match(await page.locator("#merch").innerText(), /COMING SOON|RELEASE IN PREPARATION/i);
     assert.equal(await page.locator("#merch").getByRole("button", { name: /checkout|buy now|pay now|add to cart/i }).count(), 0, "Public checkout must remain unavailable");
     for (const card of await cards.all()) {
-      const name = await card.locator("h3").innerText();
+      const name = await card.getAttribute("data-product-id") ?? "unnamed product";
       const img = card.locator("img");
       await img.scrollIntoViewIfNeeded();
       await img.evaluate(async (image: HTMLImageElement) => {
