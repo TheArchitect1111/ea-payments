@@ -30,6 +30,8 @@ jobs:
         run: node scripts/test-production-protection.mjs
       - name: Tenant release safety
         run: node scripts/test-tenant-release-safety.mjs
+      - name: TB3 PayPal ledger environment isolation
+        run: node --import tsx --test tests/tb3-paypal-database-config.test.mts
       - name: Release guardrails
         run: node scripts/test-release-guardrails.mjs
       - name: Master guard contract
