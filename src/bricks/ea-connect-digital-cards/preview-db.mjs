@@ -86,8 +86,10 @@ export async function readPublished(id){
  */
 export async function probeHostedRuntime(){
  if(!cardFeatureEnabled())return {status:'DISABLED'};
+ let stage='tenant-map';
  try{
   resolvePreviewOrganization('recAx7qV1byuYwP05');
+  stage='signing-config';
   const raw=process.env.EA_FACTORY_PREVIEW_CONTEXT_SECRET;
   if(!raw||!/^[A-Za-z0-9_-]{43,}$/.test(raw))throw Error('Signing key unavailable');
   const key=Buffer.from(raw,'base64url');
@@ -95,16 +97,21 @@ export async function probeHostedRuntime(){
   const actor='connect-probe-'+randomUUID()+'@example.invalid';
   const exp=String(Math.floor(Date.now()/1000)+120);
   const sig=createHmac('sha256',key).update(['ea_factory_preview:v1',synthetic,actor,exp].join('\n')).digest('hex');
+  stage='connection-and-role-boundary';
   return await transaction(async db=>{
+   stage='unsigned-isolation';
    const initial=(await db.query("select ea_factory_preview.context_is_valid() as signed, (select count(*)::int from ea_factory_preview.connect_cards) as private_rows, has_table_privilege(current_user,'ea_factory_preview.context_signing_keys','SELECT') as key_readable")).rows[0];
    if(initial.signed||initial.private_rows!==0||initial.key_readable)throw Error('Unsigned isolation failed');
+   stage='signed-context';
    await db.query("select set_config('ea_factory_preview.organization_id',$1,true),set_config('ea_factory_preview.actor_email',$2,true),set_config('ea_factory_preview.context_expires_at',$3,true),set_config('ea_factory_preview.context_signature',$4,true)",[synthetic,actor,exp,sig]);
    const signed=(await db.query("select ea_factory_preview.context_is_valid() as signed,(select count(*)::int from ea_factory_preview.connect_cards) as private_rows,(select count(*)::int from ea_factory_preview.memberships) as memberships")).rows[0];
    if(signed.signed!==true||signed.private_rows!==0||signed.memberships!==0)throw Error('Signed nonmember isolation failed');
+   stage='public-projection';
    await db.query('select id from ea_factory_preview.connect_public_cards where id=$1',[randomUUID()]);
+   stage='forged-context';
    await db.query("select set_config('ea_factory_preview.context_signature',$1,true)",['0'.repeat(64)]);
    if((await db.query('select ea_factory_preview.context_is_valid() as signed')).rows[0].signed!==false)throw Error('Forged signature accepted');
    return {status:'PASS',checks:['pinned TLS and runtime login','AYF boundary','unsigned private access denied','signing key inaccessible','signed context verified','signed nonmember denied','public projection available','forged signature denied']};
   });
- }finally{if(pool){const p=pool;pool=undefined;await p.end()}}
+ }catch(e){const allowed=new Set(['ENETUNREACH','EHOSTUNREACH','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID','28P01','42501','3F000','42P01','57014']);return {status:'FAIL',stage,code:allowed.has(e?.code)?e.code:'CHECK_FAILED'};}finally{if(pool){const p=pool;pool=undefined;await p.end()}}
 }
