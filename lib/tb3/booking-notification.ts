@@ -1,7 +1,7 @@
 /**
  * Optional, owner-approved TB3 new-inquiry notification.
- * Never infer an inbox from a platform admin address. An explicit TB3 recipient
- * is required, and missing mail configuration must not invalidate a saved lead.
+ * The explicitly approved TB3 recipient is info@tb3.online. An environment
+ * override is optional; missing mail transport must not invalidate a saved lead.
  * The message intentionally excludes customer PII; authorized staff open HQ.
  */
 import { sendEmail } from '@ea/portal-chassis/email';
@@ -17,7 +17,7 @@ export async function sendTb3BookingNotice(
   requestId: string,
   deps: Tb3BookingNoticeDeps = {
     send: sendEmail,
-    recipient: process.env.TB3_BOOKING_NOTIFICATION_EMAIL,
+    recipient: process.env.TB3_BOOKING_NOTIFICATION_EMAIL?.trim() || 'info@tb3.online',
   },
 ): Promise<Tb3BookingNoticeResult> {
   const recipient = deps.recipient?.trim();
