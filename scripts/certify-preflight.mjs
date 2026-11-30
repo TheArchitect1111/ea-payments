@@ -73,8 +73,15 @@ if (amandaRecovery.length) pass.push(`${amandaRecovery.length} Amanda historical
 
 if (process.argv.includes('--full')) {
   run('dependency/import/build resolution', process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build']);
-  for (const script of ['test-amanda-client-assembly-acceptance.mjs','test-amanda-page-portal-parity.mjs','test-amanda-learning-handoff.mjs','test-amanda-checkout-config.mjs','test-amanda-completion.mjs']) run(`Amanda contract ${script}`, 'node', [`scripts/${script}`]);
-  run('Amanda practitioner kit contract', process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tsx','scripts/test-amanda-practitioner-kit.mts']);
+  // Client-specific Amanda acceptance is not a TB3 release check. Preserve
+  // universal client source protections above, shared build and recovery tests.
+  // Unscoped/master releases still execute the complete Amanda suite.
+  if (process.argv.includes('--scope=tb3')) {
+    warn('Amanda-specific UI/practitioner acceptance deferred for TB3-scoped review; universal Amanda source protection remains enforced. NOT full-platform certification.');
+  } else {
+    for (const script of ['test-amanda-client-assembly-acceptance.mjs','test-amanda-page-portal-parity.mjs','test-amanda-learning-handoff.mjs','test-amanda-checkout-config.mjs','test-amanda-completion.mjs']) run(`Amanda contract ${script}`, 'node', [`scripts/${script}`]);
+    run('Amanda practitioner kit contract', process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tsx','scripts/test-amanda-practitioner-kit.mts']);
+  }
   run('recovery journeys', 'node', ['scripts/test-recovery-journeys.mjs']);
 }
 

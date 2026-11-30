@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { ChassisPreview } from "./chassis-preview";
 import BookingForm from "./book/booking-form";
+import { tb3MerchCatalog } from "@/lib/tb3/merch-catalog";
 import { Tb3FilmGrid } from "./tb3-film";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -36,20 +37,12 @@ const pillarAssets: Record<string, ImageAsset[]> = {
   ],
 };
 type MerchProduct = { id: string; image: string; label: string; price: string; redImage?: string };
-const merchProducts: MerchProduct[] = [
-  { id: "merch-short-red", image: "MOCK_TEE_SHORT_RED.jpg", label: "TB3 TEE - RED", price: "$35" },
-  { id: "merch-short-white", image: "MOCK_TEE_SHORT_WHITE.jpg", label: "TB3 TEE - WHITE", price: "$35" },
-  { id: "merch-long-red", image: "MOCK_TEE_LONG_RED.jpg", label: "TB3 LONG SLEEVE - RED", price: "$45" },
-  { id: "merch-long-white", image: "MOCK_TEE_LONG_WHITE.jpg", label: "TB3 LONG SLEEVE - WHITE", price: "$45" },
-  { id: "merch-cap", image: "MOCK_HAT_WHITE.jpg", redImage: "MOCK_HAT_RED.jpg", label: "TB3 CAP - WHITE", price: "$30" },
-  { id: "merch-hoodie-red", image: "MOCK_HOODIE_RED.jpg", label: "TB3 HOODIE - RED", price: "$75" },
-  { id: "merch-hoodie-white", image: "MOCK_HOODIE_WHITE.jpg", label: "TB3 HOODIE - WHITE", price: "$75" },
-  { id: "merch-hoodie-premium", image: "MOCK_HOODIE_WHITE_LOGO_DETAIL_1.jpg", label: "TB3 HOODIE - PREMIUM LOGO", price: "$85" },
-  { id: "tb3-sig-collage-tee-black", image: "tb3/merch/collage-sig-black.jpg", label: "TB3 Collage Signature Tee - Black", price: "$65" },
-  { id: "tb3-sig-collage-hoodie-black", image: "tb3/merch/collage-sig-black.jpg", label: "TB3 Collage Signature Hoodie - Black", price: "$65" },
-  { id: "tb3-sig-collage-tee-white", image: "tb3/merch/collage-sig-white.jpg", label: "TB3 Collage Signature Tee - White", price: "$65" },
-  { id: "tb3-sig-collage-hoodie-white", image: "tb3/merch/collage-sig-white.jpg", label: "TB3 Collage Signature Hoodie - White", price: "$65" },
-];
+const merchProducts: MerchProduct[] = tb3MerchCatalog.map(product => ({
+  id: product.id,
+  image: product.image,
+  label: product.name,
+  price: "$" + product.price.toFixed(2),
+}));
 const nav = ["HOME", "ATHLETE", "STORY", "BRAND", "NIL", "COMMUNITY", "MEDIA", "MERCH", "FUTURE"];
 
 type ImageAsset = { id: string; asset: string; alt: string; ratio?: string };
@@ -75,9 +68,10 @@ function MerchProductCard({ product, index }: { product: MerchProduct; index: nu
   const label = red && product.redImage ? "TB3 CAP - RED" : product.label;
   return <article className="min-w-0">
     <div id={`merch-${index + 1}`} className="aspect-square overflow-hidden bg-[#E5E5E5] p-[10px]">
-      {image ? <img src={image.startsWith("tb3/") ? `/${image}` : `/merch/${image}`} alt={label} className="h-full w-full object-contain" loading="lazy" /> : <div role="img" aria-label={`${label} artwork pending`} className="flex h-full w-full items-center justify-center bg-black px-4 text-center text-sm font-bold tracking-wider text-white">TB3 SIGNATURE COLLECTION</div>}
+      {image ? <img src={image.startsWith("/") ? image : image.startsWith("tb3/") ? `/${image}` : `/merch/${image}`} alt={label} className="h-full w-full object-contain" loading="lazy" /> : <div role="img" aria-label={`${label} artwork pending`} className="flex h-full w-full items-center justify-center bg-black px-4 text-center text-sm font-bold tracking-wider text-white">TB3 SIGNATURE COLLECTION</div>}
     </div>
     <p className="mt-3 text-[9px] font-bold tracking-wider">{product.label} <span className="font-normal">{product.price}</span></p>
+    <span aria-label="Merchandise ordering coming soon" className="mt-3 inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md bg-[#A51C30]/80 px-3 py-2 text-xs font-bold tracking-[0.12em] text-white">COMING SOON</span>
     {product.redImage && <div className="mt-2 flex items-center gap-2 text-[9px]">
       <span className="text-black/60">COLOR</span>
       <button type="button" onClick={() => setRed(false)} aria-pressed={!red} className={`border px-2 py-1 ${!red ? "border-black" : "border-black/20"}`}>WHITE</button>
@@ -163,8 +157,8 @@ export default function TarrisPublicPage() {
           <article className="flex flex-col justify-between bg-[#141414] p-7 text-white"><div><p className="text-[9px] tracking-[0.3em] text-white/60">THE NEXT CHAPTER</p><h2 className="mt-6 text-4xl font-black leading-none tracking-tight">PLAYER<br /><span className="text-[#A51C30]">ONE.</span></h2><p className="mt-5 text-xs leading-6 text-white/70">Same vision. Higher purpose.<br />Build what comes next.</p></div><div className="mt-8"><HQLink dark /></div></article>
         </section>
         <section id="merch" className="scroll-mt-5 py-10">
-          <div className="mb-6"><p className="text-[9px] tracking-[0.25em] text-[#A51C30]">TB3 STORE</p><h2 className="mt-2 text-3xl font-black tracking-tight">WEAR THE VISION.</h2></div>
-          <div id="merch-store" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} />)}</div>
+          <div className="mb-6"><p className="text-[9px] tracking-[0.25em] text-[#A51C30]">TB3 STORE</p><h2 className="mt-2 text-3xl font-black tracking-tight">WEAR THE VISION.</h2><p className="mt-2 text-sm font-semibold">COMING SOON</p><p className="mt-1 text-xs">Merchandise ordering coming soon. Browse the official collection and request a drop alert.</p><a href="/tarris/book?type=merch" className="mt-3 inline-block border border-black px-4 py-2 text-xs font-bold">DROP ALERT</a></div>
+          <div id="merch-store" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} />)}</div>
         </section>
         <BookingForm/>
       </main>

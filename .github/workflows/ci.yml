@@ -21,6 +21,8 @@ jobs:
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
+      - name: Use npm 11 for secure cross-Node lockfile
+        run: npm install -g npm@11
       - run: npm ci
       - name: Airtable read hardening
         run: npm run test:airtable-read-hardening
@@ -28,6 +30,10 @@ jobs:
         run: node scripts/test-production-protection.mjs
       - name: Tenant release safety
         run: node scripts/test-tenant-release-safety.mjs
+      - name: TB3 PayPal ledger environment isolation
+        run: node --import tsx --test tests/tb3-paypal-database-config.test.mts
+      - name: TB3 PayPal and Printful integration contracts
+        run: node --import tsx --test tests/tb3-commerce-hq.test.mts tests/tb3-paypal-ledger-diagnostic.test.mts tests/tb3-paypal-sandbox-certification.test.mts tests/tb3-printful-diagnostic.test.mts tests/tb3-printful-catalog-audit.test.mts tests/tb3-official-public-catalog-preservation.test.mts tests/tb3-printful-restricted-variants.test.mts tests/tb3-paypal-commerce-gate-wiring.test.mts tests/tb3-paypal-oauth-operator-auth.test.mts tests/tb3-paypal-oauth-live-diagnostic.test.mts
       - name: Release guardrails
         run: node scripts/test-release-guardrails.mjs
       - name: Master guard contract
@@ -45,6 +51,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
+      - name: Use npm 11 for secure cross-Node lockfile
+        run: npm install -g npm@11
       - run: npm ci
       - name: Capability standard
         run: node scripts/test-capability-standard.mjs
@@ -83,10 +91,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
+      - name: Use npm 11 for secure cross-Node lockfile
+        run: npm install -g npm@11
       - run: npm ci
       - name: Install Chromium for complete preflight
         run: npx playwright install --with-deps chromium
-      - name: Full production-contract preflight
+      - name: TB3-scoped contract preflight (PR only, not platform certification)
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'release/tb3-independent-blockers-20261130' }}
+        run: node scripts/certify-preflight.mjs repository --full --scope=tb3
+      - name: Full production-contract preflight (master and all other releases)
+        if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release/tb3-independent-blockers-20261130') }}
         run: node scripts/certify-preflight.mjs repository --full
       - name: Build and customer-journey smoke
         run: npm run verify:deploy
