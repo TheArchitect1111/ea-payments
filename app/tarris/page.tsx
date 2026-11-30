@@ -61,7 +61,7 @@ function MerchProductCard({ product, index }: { product: (typeof merchProducts)[
       <span className="absolute left-3 top-3 z-10 rounded-full border border-black/10 bg-white/85 px-2.5 py-1 text-[8px] font-bold tracking-[0.16em] text-black/60">TB3 · DROP 01</span>
       <img src={product.image} alt={product.name} className="h-full w-full object-contain object-center transition duration-500 hover:scale-[1.03]" loading="lazy" decoding="async" />
     </div>
-    <div className="p-4 sm:p-5"><h3 className="min-h-10 text-sm font-bold leading-5 tracking-tight sm:text-base">{product.name}</h3><p className="mt-2 text-xs font-semibold tracking-wide text-black/55">${product.price.toFixed(2)} USD</p><Link href={`/tarris/book?type=merch&product=${encodeURIComponent(product.id)}`} className="mt-4 flex min-h-11 items-center justify-between rounded-lg border border-black/10 px-3 text-[9px] font-bold tracking-[0.14em] transition hover:border-[#A51C30]/50 hover:text-[#A51C30]"><span>REQUEST FIRST ACCESS</span><span aria-hidden="true">↗</span></Link><p aria-label="Merchandise ordering coming soon" className="mt-3 text-[8px] font-bold tracking-[0.18em] text-[#A51C30]">RELEASE IN PREPARATION · COMING SOON</p></div>
+    <div className="p-4 sm:p-5"><h3 className="min-h-10 text-sm font-bold leading-5 tracking-tight sm:text-base">{product.name}</h3><p className="mt-2 text-xs font-semibold tracking-wide text-black/55">${product.price.toFixed(2)} USD</p><p aria-label="Merchandise ordering coming soon" className="mt-4 text-[8px] font-bold tracking-[0.18em] text-[#A51C30]">RELEASE IN PREPARATION · COMING SOON</p></div>
   </article>;
 }
 function ActionLink({ children, className = "", href = "/tarris/future" }: { children: ReactNode; className?: string; href?: string }) {
