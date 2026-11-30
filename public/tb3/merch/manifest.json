@@ -53,7 +53,7 @@
         "price": 50
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-signature-tee-white",
@@ -110,7 +110,7 @@
         "price": 50
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-tee-black",
@@ -166,7 +166,7 @@
         "price": 35
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-tee-white",
@@ -223,7 +223,7 @@
         "price": 35
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-hoodie-black",
@@ -273,7 +273,7 @@
         "price": 75
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-hoodie-white",
@@ -323,7 +323,7 @@
         "price": 75
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-crewneck-black",
@@ -373,7 +373,7 @@
         "price": 65
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-signature-collage-hoodie-black",
@@ -423,7 +423,7 @@
         "price": 65
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-signature-collage-hoodie-white",
@@ -473,7 +473,7 @@
         "price": 65
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-long-sleeve-black",
@@ -523,7 +523,7 @@
         "price": 45
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-long-sleeve-white",
@@ -573,7 +573,7 @@
         "price": 45
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-crewneck-white",
@@ -623,7 +623,7 @@
         "price": 65
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-joggers-black",
@@ -667,7 +667,7 @@
         "price": 60
       }
     ],
-    "fulfillmentMappingVerified": false
+    "fulfillmentMappingVerified": true
   },
   {
     "id": "tb3-official-duffel-black",
