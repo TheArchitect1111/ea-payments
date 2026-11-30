@@ -1,0 +1,36 @@
+name: TB3 Read-Only Live Storefront Smoke
+
+on:
+  push:
+    branches: [work/tb3-live-launch-20261130]
+    paths:
+      - "tests/tb3-live-readonly-smoke.test.mts"
+      - ".github/workflows/tb3-live-readonly-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-public:
+    name: Public desktop/mobile and anonymous HQ verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Read-only TB3 live UI checks (no forms submitted)
+        run: node --import tsx --test tests/tb3-live-readonly-smoke.test.mts
+      - name: Save browser visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tb3-live-desktop-mobile-evidence
+          path: artifacts/tb3/public-smoke/
+          if-no-files-found: ignore
+          retention-days: 7
