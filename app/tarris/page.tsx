@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { ChassisPreview } from "./chassis-preview";
 import BookingForm from "./book/booking-form";
-import officialPublicMerch from "@/public/tb3/merch/official-public-catalog.json";
+import { tb3MerchCatalog } from "@/lib/tb3/merch-catalog";
 import { Tb3FilmGrid } from "./tb3-film";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -37,7 +37,7 @@ const pillarAssets: Record<string, ImageAsset[]> = {
   ],
 };
 type MerchProduct = { id: string; image: string; label: string; price: string; redImage?: string };
-const merchProducts: MerchProduct[] = officialPublicMerch.map(product => ({
+const merchProducts: MerchProduct[] = tb3MerchCatalog.map(product => ({
   id: product.id,
   image: product.image,
   label: product.name,
