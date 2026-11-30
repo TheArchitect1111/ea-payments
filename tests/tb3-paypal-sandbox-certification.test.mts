@@ -74,7 +74,8 @@ test("private test page remains gated and storefront Coming Soon remains untouch
   const storefront = readFileSync("app/tarris/page.tsx", "utf8");
   assert.match(storefront, /COMING SOON/);
   assert.match(storefront, /Merchandise ordering coming soon/);
-  assert.match(storefront, /REQUEST FIRST ACCESS/);
+  assert.match(storefront, /href="\/tarris\/book\?type=merch"[^>]*>DROP ALERT/);
+  assert.doesNotMatch(storefront, /type=merch&product=/);
   assert.doesNotMatch(storefront, /href=\{?["\x27]\/tarris\/paypal-checkout/);
   assert.doesNotMatch(storefront, /sandbox-certification/);
 });
