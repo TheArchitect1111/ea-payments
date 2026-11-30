@@ -120,3 +120,51 @@ jobs:
             tb3-dependency-fix.patch
           if-no-files-found: ignore
           retention-days: 7
+
+  postcss-security-candidate:
+    name: Validate isolated patched PostCSS
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+      TB3_PAYPAL_ENABLED: "false"
+      TB3_MERCH_DRAFT_FULFILLMENT_APPROVED: "false"
+      TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED: "false"
+    steps:
+      - name: Check out TB3 branch
+        uses: actions/checkout@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Apply isolated PostCSS security override (not committed)
+        run: |
+          npm pkg set "overrides.postcss=^8.5.34"
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm ci --ignore-scripts
+          npm audit --omit=dev --json > tb3-postcss-audit.json || true
+          node -e 'const a=require("./tb3-postcss-audit.json");console.log("PostCSS candidate vulnerabilities:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
+          git diff -- package.json package-lock.json > tb3-postcss-candidate.patch
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Validate TB3 simulations and integrations
+        run: |
+          node --import tsx --test tests/tb3-paypal.test.mts
+          npm run test:tb3-commerce-hq
+          npm run test:tb3-brick-wire
+          node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
+      - name: Validate build
+        run: npm run build
+      - name: Save isolated remediation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tb3-postcss-security-candidate
+          path: |
+            tb3-postcss-audit.json
+            tb3-postcss-candidate.patch
+          if-no-files-found: ignore
+          retention-days: 7
