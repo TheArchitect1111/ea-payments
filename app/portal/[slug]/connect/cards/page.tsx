@@ -5,6 +5,8 @@ import {findMembership} from '@/lib/memberships';
 import {loadTenantInstall} from '@/lib/modules/tenant-install';
 import {roleAtLeast,PLATFORM_ROLES} from '@/lib/rbac';
 import CardPreview from './CardPreview';
+import CardEditor from './CardEditor';
+import {cardFeatureEnabled} from '@/src/bricks/ea-connect-digital-cards/runtime.mjs';
 export const dynamic='force-dynamic';
 export default async function DigitalCardPreview({params}:{params:Promise<{slug:string}>}){
  const {slug}=await params;
@@ -16,5 +18,5 @@ export default async function DigitalCardPreview({params}:{params:Promise<{slug:
  const membership=await findMembership(session.email,org.id);
  const install=await loadTenantInstall(org.id);
  if(membership?.status!=='active'||!roleAtLeast(membership.role,'staff')||!install||install.portalSlug!==slug||install.state!=='installed'||!install.admitted.includes('connect'))notFound();
- return <CardPreview/>;
+ return cardFeatureEnabled(slug)? <CardEditor slug={slug}/> : <CardPreview/>;
 }
