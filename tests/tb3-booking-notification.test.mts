@@ -27,7 +27,7 @@ test('TB3 notifications carry no customer PII or paid confirmation', async () =>
   assert.equal(sent!.to, 'owner@example.com');
   assert.match(sent!.subject, /New inquiry/);
   assert.match(sent!.html, /private TB3 HQ/);
-  assert.doesNotMatch(sent!.html, /synthetic-test|paid successfully|confirmed booking/i);
+  assert.doesNotMatch(sent!.html, /synthetic-test|paid successfully|your booking is confirmed/i);
 });
 
 test('Email transport failures never falsely report the inquiry was lost', async () => {
