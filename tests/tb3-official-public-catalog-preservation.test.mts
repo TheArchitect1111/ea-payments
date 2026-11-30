@@ -2,31 +2,28 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-test("the public TB3 storefront retains the original 14 published products and local images", () => {
-  const products = JSON.parse(readFileSync("public/tb3/merch/official-public-catalog.json", "utf8")) as Array<{
-    id: string; name: string; color: string; price: number; image: string; status: string;
+test("TB3 storefront uses approved Printful catalog of 14 products, not deprecated legacy merch", () => {
+  const products = JSON.parse(readFileSync("public/tb3/merch/manifest.json", "utf8")) as Array<{
+    id: string; name: string; provider: string; printfulProductId: number; image: string;
+    status: string; fulfillmentMappingVerified: boolean; variants: Array<{ id: number }>;
   }>;
   assert.equal(products.length, 14);
-  assert.deepEqual(products.map((p) => p.price), [35,35,45,45,30,30,75,75,85,65,65,75,65,75]);
-  assert.ok(products.some((p) => /cap/i.test(p.name)));
-  assert.ok(products.some((p) => /premium/i.test(p.name)));
-  assert.ok(products.some((p) => /red/i.test(p.name)));
-  assert.ok(products.every((p) => p.status === "coming_soon"));
-  assert.ok(products.every((p) => existsSync("public/" + p.image.replace(/^\//, ""))));
-  assert.ok(products.every((p) => !("fourthwall_url" in p)));
+  assert.equal(products.reduce((n, p) => n + p.variants.length, 0), 82);
+  assert.ok(products.every(p => p.provider === "printful"));
+  assert.ok(products.every(p => Number.isInteger(p.printfulProductId) && p.printfulProductId > 0));
+  assert.ok(products.every(p => p.status === "coming_soon"));
+  assert.ok(products.every(p => existsSync("public/" + p.image.replace(/^\//, ""))));
+  assert.equal(products.filter(p => p.fulfillmentMappingVerified).length, 13);
+  assert.deepEqual(products.filter(p => !p.fulfillmentMappingVerified).map(p => p.id), ["tb3-official-duffel-black"]);
 });
 
-test("public storefront and unapproved provider draft remain separate and checkout cannot open", () => {
+test("public catalog is linked to live Printful provider draft without enabling checkout", () => {
   const page = readFileSync("app/tarris/page.tsx", "utf8");
-  assert.match(page, /official-public-catalog\.json/);
-  assert.match(page, /officialPublicMerch\.map/);
+  assert.match(page, /import \{ tb3MerchCatalog \} from "@\/lib\/tb3\/merch-catalog"/);
+  assert.match(page, /tb3MerchCatalog\.map/);
+  assert.doesNotMatch(page, /official-public-catalog\.json/);
   assert.match(page, /Merchandise ordering coming soon/);
   assert.match(page, />COMING SOON<\/span>/);
-  assert.doesNotMatch(page, /tb3MerchCatalog\.map/);
-  const candidate = JSON.parse(readFileSync("public/tb3/merch/manifest.json", "utf8")) as Array<{
-    id: string; status: string; fulfillmentMappingVerified: boolean;
-  }>;
-  assert.equal(candidate.length, 14);
-  assert.ok(candidate.every((p) => p.status === "coming_soon"));
-  assert.deepEqual(candidate.filter((p) => !p.fulfillmentMappingVerified).map((p) => p.id), ["tb3-official-duffel-black"]);
+  const prod = JSON.parse(readFileSync("public/tb3/merch/manifest.json","utf8"));
+  assert.ok(prod.every((x: {status: string}) => x.status==="coming_soon"));
 });
