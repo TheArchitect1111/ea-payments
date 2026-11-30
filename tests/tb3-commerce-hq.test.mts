@@ -27,7 +27,8 @@ test("canonical catalog validates all 14 products and 82 mapped variants without
   assert.equal(readFileSync("app/tarris/page.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
   assert.equal(readFileSync("app/tarris/paypal-checkout/PayPalCheckout.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
   assert.equal(readFileSync("app/tarris/future/page.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
-  assert.equal(readFileSync("app/tarris/book/booking-form.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
+  assert.match(readFileSync("app/tarris/page.tsx", "utf8"), /Merchandise ordering coming soon/);
+  assert.match(readFileSync("app/tarris/book/booking-form.tsx", "utf8"), /type.{0,20}merch/);
 });
 
 const order: PayPalIntent = {

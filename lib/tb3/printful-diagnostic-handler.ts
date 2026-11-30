@@ -67,7 +67,7 @@ export function createTb3PrintfulDiagnosticHandler(deps: {
         storeIdentity: result.sync_product?.id === PROBE_SYNC_PRODUCT_ID ? 'VERIFIED' : 'UNVERIFIED',
       });
     } catch (error) {
-      const status = error instanceof PrintfulError ? error.status : 0;
+      const status = error instanceof PrintfulError ? error.status : error instanceof Error && error.name === 'PrintfulError' && typeof (error as PrintfulError).status === 'number' ? (error as PrintfulError).status : 0;
       return json({
         keyAvailable: true,
         authentication: status === 401 || status === 403 ? 'FAIL' : 'NOT TESTED',
