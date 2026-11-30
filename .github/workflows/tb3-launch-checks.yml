@@ -47,6 +47,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Validate PayPal simulated checkout and webhook protections
         run: node --import tsx --test tests/tb3-paypal.test.mts
+      - name: Verify owner-approved booking notification behavior
+        run: node --import tsx --test tests/tb3-booking-notification.test.mts
       - name: Validate TB3 HQ and commerce
         run: npm run test:tb3-commerce-hq
       - name: Validate TB3 chassis wiring
