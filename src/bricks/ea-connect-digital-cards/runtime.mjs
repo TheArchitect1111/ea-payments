@@ -24,25 +24,34 @@ function getPool(){
  const url=new URL(process.env.EA_FACTORY_PREVIEW_DATABASE_URL||'');
  const name=decodeURIComponent(url.username);
  const host=url.hostname;
- if(!['postgres:','postgresql:'].includes(url.protocol)||!url.password||!(url.pathname==='/postgres')||
- !((host==='db.'+project+'.supabase.co'&&name==='ea_factory_preview_runtime')||(/^[a-z0-9-]+\.pooler\.supabase\.com$/.test(host)&&name==='ea_factory_preview_runtime.'+project)))throw Error('Unexpected Preview database target');
+ if(!['postgres:','postgresql:'].includes(url.protocol)||!url.password||url.pathname!=='/postgres'||url.port!=='5432'||url.search||url.hash||host!=='db.'+project+'.supabase.co'||name!=='ea_factory_preview_runtime')throw Error('Unexpected Preview database target');
  const ca=process.env.EA_FACTORY_PREVIEW_DATABASE_CA_PEM;
  if(!ca||!ca.includes('BEGIN CERTIFICATE'))throw Error('Preview CA missing');
  // Do not pass connectionString: URL SSL parameters must never override TLS verification.
  pool=new pg.Pool({host,port:Number(url.port||5432),user:name,password:decodeURIComponent(url.password),database:'postgres',ssl:{ca,rejectUnauthorized:true},max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000,statement_timeout:5000});
  return pool;
 }
+const privateSchemas=['ayf_client_private','ayf_delivery_private','ayf_workflow_private'];
+async function verifyBoundary(client){
+ const {rows}=await client.query(`select session_user as login_role, r.rolsuper, r.rolbypassrls,
+ exists(select 1 from pg_namespace n where n.nspname=any($1::text[]) and
+ (has_schema_privilege(session_user,n.oid,'USAGE,CREATE') or has_schema_privilege('ea_factory_preview_app',n.oid,'USAGE,CREATE'))) as private_schema,
+ exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=any($1::text[]) and c.relkind in ('r','p','v','m','f') and
+ (has_table_privilege(session_user,c.oid,'SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('ea_factory_preview_app',c.oid,'SELECT,INSERT,UPDATE,DELETE'))) as private_table
+ from pg_roles r where r.rolname=session_user`,[privateSchemas]);
+ const v=rows[0];if(!v||v.login_role!=='ea_factory_preview_runtime'||v.rolsuper||v.rolbypassrls||v.private_schema||v.private_table)throw Error('Preview role boundary denied');
+}
 async function transaction(work){
  const client=await getPool().connect();
- try{await client.query('BEGIN');await client.query('SET LOCAL ROLE ea_factory_preview_app');const role=await client.query('SELECT current_user as role');if(role.rows[0]?.role!=='ea_factory_preview_app')throw Error('Unexpected runtime role');
+ try{await client.query('BEGIN');await verifyBoundary(client);await client.query('SET LOCAL ROLE ea_factory_preview_app');const role=await client.query('SELECT current_user as role');if(role.rows[0]?.role!=='ea_factory_preview_app')throw Error('Unexpected runtime role');
  const result=await work(client);await client.query('COMMIT');return result;
  }catch(e){try{await client.query('ROLLBACK')}catch{}throw e}finally{client.release()}
 }
 async function withSignedTransaction(actor,work){
  if(actor.tenantId!==synthetic||!actor.ownerId||actor.ownerId!==actor.ownerId.toLowerCase()||actor.active!==true||actor.admitted!==true)throw Error('Preview actor denied');
  const raw=process.env.EA_FACTORY_PREVIEW_CONTEXT_SECRET;
- if(!raw||!/^[A-Za-z0-9_-]{43}$/.test(raw))throw Error('Preview signing context unavailable');
- const key=Buffer.from(raw,'base64url');if(key.length!==32)throw Error('Invalid signing context');
+ if(!raw||!/^[A-Za-z0-9_-]{43,}$/.test(raw))throw Error('Preview signing context unavailable');
+ const key=Buffer.from(raw,'base64url');if(key.length<32||key.toString('base64url')!==raw)throw Error('Invalid signing context');
  const exp=String(Math.floor(Date.now()/1000)+120);
  const sig=createHmac('sha256',key).update(['ea_factory_preview:v1',actor.tenantId,actor.ownerId,exp].join('\n')).digest('hex');
  return transaction(async db=>{
