@@ -27,6 +27,8 @@ test('14 product prices, artwork and Coming Soon controls',async({page,request})
     await expect(card).toContainText(item.name);
     await expect(card).toContainText('$'+item.price.toFixed(2)+' USD');
     await expect(card.locator('[aria-label="Merchandise ordering coming soon"]')).toBeVisible();
+    await expect(card.getByRole('link')).toHaveCount(0);
+    await expect(card.getByRole('button')).toHaveCount(0);
     const artwork=await request.head(item.image);
     expect(artwork.status(),item.image).toBe(200);
     expect(artwork.headers()['content-type']).toMatch(/^image\//);
@@ -35,22 +37,24 @@ test('14 product prices, artwork and Coming Soon controls',async({page,request})
   await expect(page.locator('#merch')).toContainText('Online checkout is not open yet');
   await expect(page.getByRole('button',{name:/buy now|secure checkout|pay now/i})).toHaveCount(0);
 });
-test('item-specific inquiry follows existing booking tracking contract',async({page})=>{
-  const product=catalog[0];
+test('Drop Alert follows the availability inquiry tracking contract',async({page})=>{
   let received:any=null;
   await page.route('**/api/opportunities/create',async r=>{
     received=r.request().postDataJSON();
     await r.fulfill({status:201,contentType:'application/json',body:'{"ok":true,"result":{"id":"fixture"}}'});
   });
-  await page.goto('/tarris/book?type=merch&product='+product.id);
-  await expect(page.getByRole('heading',{name:'TB3 MERCHANDISE INQUIRY'})).toBeVisible();
-  await expect(page.locator('textarea[name="message"]')).toHaveValue(new RegExp(product.name));
-  await page.locator('input[name="name"]').fill('Phase Two Buyer');
-  await page.locator('input[name="email"]').fill('buyer@example.org');
-  await page.getByRole('button',{name:'Submit Inquiry →'}).click();
-  await expect(page.getByRole('status')).toContainText('request was received');
+  await enter(page);
+  await page.getByRole('link',{name:'DROP ALERT'}).click();
+  await expect(page).toHaveURL(/\/tarris\/book\?type=merch$/);
+  await expect(page.getByText('Ordering is not yet open.',{exact:false})).toBeVisible();
+  const dialog=page.getByRole('dialog',{name:'Merchandise first access'});
+  await expect(dialog.locator('textarea[name="message"]')).toHaveValue(/TB3 merchandise availability/);
+  await dialog.locator('input[name="name"]').fill('Phase Two Buyer');
+  await dialog.locator('input[name="email"]').fill('buyer@example.org');
+  await dialog.getByRole('button',{name:/Send inquiry/}).click();
+  await expect(dialog.getByRole('status')).toContainText('Inquiry received');
   expect(received).toMatchObject({contact_name:'Phase Two Buyer',contact_email:'buyer@example.org',company_name:'Individual customer',type:'Other',budget_range:'$0-1k',date_requested:null});
-  expect(received.message).toContain(product.name);
+  expect(received.message).toContain('TB3 merchandise availability');
   expect(received.request_id).toMatch(/^[\da-f-]{36}$/i);
 });
 test('normal partnership booking submits independently',async({page})=>{
@@ -60,20 +64,21 @@ test('normal partnership booking submits independently',async({page})=>{
     await r.fulfill({status:201,contentType:'application/json',body:'{"ok":true,"result":{"id":"fixture"}}'});
   });
   await page.goto('/tarris/book');
+  await page.getByRole('button',{name:/Brand Partnership/}).click();
+  const dialog=page.getByRole('dialog',{name:'Brand Partnership'});
   await page.locator('input[name="name"]').fill('Coach Example');
   await page.locator('input[name="company"]').fill('Youth Education Group');
   await page.locator('input[name="email"]').fill('coach@example.org');
-  await page.locator('select[name="type"]').selectOption('Camp/Clinic');
   await page.locator('textarea[name="vision"]').fill('Education and community for young athletes.');
-  await page.getByRole('button',{name:'Submit Inquiry →'}).click();
-  await expect(page.getByRole('status')).toContainText('request was received');
-  expect(received).toMatchObject({company_name:'Youth Education Group',type:'Camp/Clinic',contact_email:'coach@example.org'});
+  await dialog.getByRole('button',{name:/Send inquiry/}).click();
+  await expect(dialog.getByRole('status')).toContainText('Inquiry received');
+  expect(received).toMatchObject({company_name:'Youth Education Group',type:'Brand Partnership',contact_email:'coach@example.org'});
 });
 test('blank inquiry does not call backend',async({page})=>{
   let calls=0;
   await page.route('**/api/opportunities/create',async r=>{calls++;await r.fulfill({status:201,body:'{"ok":true}'});});
   await page.goto('/tarris/book?type=merch');
-  await page.getByRole('button',{name:'Submit Inquiry →'}).click();
+  await page.getByRole('button',{name:/Send inquiry/}).click();
   expect(calls).toBe(0);
   await expect(page.locator('input[name="name"]')).toHaveAttribute('required','');
 });
