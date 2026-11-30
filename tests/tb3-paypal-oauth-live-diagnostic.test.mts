@@ -74,7 +74,7 @@ test("Production OAuth config rejects local Secret placeholders and encoded Conf
     process.env.TB3_PAYPAL_CLIENT_SECRET = "synthetic-test-secret";
     assert.equal(tb3PayPalOAuthConfig(), null, "redacted client ID must be blocked");
 
-    process.env.TB3_PAYPAL_CLIENT_ID = "synthetic-test-client";
+    process.env.TB3_PAYPAL_CLIENT_ID = "test-client";
     process.env.TB3_PAYPAL_CLIENT_SECRET = "[SENSITIVE]";
     assert.equal(tb3PayPalOAuthConfig(), null, "redacted client secret must be blocked");
 
