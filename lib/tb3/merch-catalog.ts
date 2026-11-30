@@ -6,6 +6,8 @@ export type Tb3MerchVariant = {
   size: string;
   price: number;
   sku?: string;
+  /** Explicit live-provider exclusion. Absence is not proof of availability. */
+  availabilityStatus?: string;
 };
 
 export type Tb3MerchProduct = {
@@ -51,6 +53,7 @@ export function isTb3ProductPurchaseReady(
       Number.isSafeInteger(item.id) && item.id > 0 &&
       Number.isSafeInteger(item.catalogVariantId) && item.catalogVariantId > 0 &&
       item.price === product.price &&
+      !["out_of_stock", "temporary_out_of_stock", "discontinued", "ignored"].includes(item.availabilityStatus ?? "") &&
       (item.sku === undefined || (typeof item.sku === "string" && item.sku.trim().length > 0)),
     );
 }
