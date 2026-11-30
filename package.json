@@ -133,7 +133,7 @@
     "test:client-factory": "node --import tsx --test tests/client-factory.test.mts",
     "test:amanda-wiring": "node --import tsx --test tests/amanda-wiring.test.mts",
     "test:comms-brick": "node --import tsx --test src/chassis/ea-comms-brick/__tests__/comms.brick.test.ts",
-    "postbuild": "node --import tsx scripts/tb3-printful-preview-build-audit.mts && node --import tsx scripts/tb3-paypal-preview-build-diagnostic.mts"
+    "postbuild": "node --import tsx scripts/tb3-printful-preview-build-audit.mts && node --import tsx scripts/tb3-paypal-preview-build-diagnostic.mts && node --import tsx scripts/tb3-printful-preview-cost-audit.mts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.9",
