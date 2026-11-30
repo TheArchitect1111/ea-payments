@@ -27,10 +27,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Owner-controlled notification tests
         run: node --import tsx --test tests/tb3-booking-notification.test.mts
-      - name: Existing TB3 commerce/HQ and tenant safety
+      - name: Existing master TB3 registrar and shared tenant safety
         run: |
-          npm run test:tb3-commerce-hq
           npm run test:tb3-brick-wire
+          npm run test:tb3-merch-registrar
+          npm run test:commerce-family
           npm run test:tenant-safety
       - name: Production dependency security audit
         run: |
