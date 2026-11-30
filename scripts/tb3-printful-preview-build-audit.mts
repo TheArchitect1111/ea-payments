@@ -61,6 +61,20 @@ if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !=
             failures: failures.sort((a,b) => a.product.localeCompare(b.product)),
           });
         } else {
+          // Compact per-product provider metadata for human comparison; no file URLs or raw provider payloads.
+          for (const product of catalog) {
+            const source = remote.get(product.printfulProductId);
+            print("PRODUCT_METADATA", {
+              product: product.id,
+              remoteName: source?.sync_product?.name ?? null,
+              variants: source?.sync_variants?.map((v) => ({
+                id: v.id, name: v.name ?? null, retailPrice: v.retail_price ?? null,
+                currency: v.currency ?? null, availability: v.availability_status ?? null,
+                ignored: v.is_ignored === true,
+                fileTypes: Array.isArray(v.files) ? v.files.map((file) => file.type ?? "unspecified") : [],
+              })) ?? [],
+            });
+          }
           const result = auditTb3PrintfulCatalog(catalog, remote);
           print("READ_ONLY_AUDIT_COMPLETE", {
             storeId: 18945233,
