@@ -134,3 +134,12 @@ test("exact AOP duffel variant uses a white printable blank with black panel fil
   remoteItem.sync_variants![0]!.id = 5593683592;
   assert.equal(auditTb3PrintfulCatalog([item], new Map([[item.printfulProductId, remoteItem]])).readyToReview, false);
 });
+
+test("base cost audit uses provider GET-only reads and never prints credentials", () => {
+  const script = readFileSync("scripts/tb3-printful-preview-cost-audit.mts","utf8");
+  assert.match(script, /VERCEL_ENV !== "preview"/);
+  assert.match(script, /method: "GET"/);
+  assert.match(script, /estimateOnly: true/);
+  assert.doesNotMatch(script, /method: "POST"|\/orders|\/confirm/);
+  assert.doesNotMatch(script, /console\.log\(.*key|output\(.*key/);
+});
