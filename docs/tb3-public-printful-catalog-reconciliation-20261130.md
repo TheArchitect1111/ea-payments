@@ -17,6 +17,33 @@ The existing Vercel Preview credential successfully authenticated with Printful 
 - The original duffel mockup was visually inspected and depicts a black bag with the TB3 art, but independent approval of a physical production sample is not evidenced. **Provider mapping verified does not mean finished-product quality approved.**
 - All 14 products are now marked `fulfillmentMappingVerified: true` in the draft manifest, and **all 14 remain `status: "coming_soon"`**. Zero products are purchase-ready. The public site currently in Production was not changed.
 
+## Current Printful base-cost estimates (read-only Preview API, 2026-11-30)
+
+The existing Printful credential queried catalog base prices for all **82/82** variants across six underlying blank product types. Provider calculations returned **zero negative retail-minus-base-cost spreads**. These amounts are only a floor on production charges; **do not interpret them as certified margins or profit**. Additional print placements, account discounts, shipping, tax, payment-processing fees, and refunds are excluded.
+
+| Approved product | Retail (USD) | Highest variant base cost (USD) | Smallest retail-minus-base spread (USD) |
+|---|---:|---:|---:|
+| Signature Tee — Black | 50.00 | 15.92 | 34.08 |
+| Signature Tee — White | 50.00 | 15.92 | 34.08 |
+| Official Tee — Black | 35.00 | 15.92 | 19.08 |
+| Official Tee — White | 35.00 | 15.92 | 19.08 |
+| Official Hoodie — Black | 75.00 | 26.63 | 48.37 |
+| Official Hoodie — White | 75.00 | 26.63 | 48.37 |
+| Official Crewneck — Black | 65.00 | 23.17 | 41.83 |
+| Signature Collage Hoodie — Black | 65.00 | 26.63 | 38.37 |
+| Signature Collage Hoodie — White | 65.00 | 26.63 | 38.37 |
+| Official Long Sleeve — Black | 45.00 | 20.66 | 24.34 |
+| Official Long Sleeve — White | 45.00 | 20.66 | 24.34 |
+| Official Crewneck — White | 65.00 | 23.17 | 41.83 |
+| Official Joggers — Black | 60.00 | 25.00 | 35.00 |
+| Official Duffel Bag — Black AOP | 110.00 | 66.29 | 43.71 |
+
+Printful's shipping rate docs explicitly warn that dynamic carrier and fulfillment rates change rapidly and should be requested immediately before order placement, using actual recipient details. A location-free estimate is not a valid final shipping-rate certification.
+
+## PayPal credential isolation check
+
+A **non-transactional**, no-secret-printing PayPal OAuth diagnostic ran in the protected Preview build. It confirmed `TB3_PAYPAL_CLIENT_ID` and `TB3_PAYPAL_CLIENT_SECRET` are **both unavailable to that Preview branch**, and `TB3_PAYPAL_ENV` is not set there. This is **not** evidence that Production Live credentials are absent or invalid. An authorized **Production-scoped** diagnostic is required; connected Vercel project-env inventory currently returns HTTP 403 to the integration identity. Checkout remains disabled.
+
 ## Remaining actual launch gates (not invented catalog gaps)
 
 1. **PayPal Live merchant**: OAuth diagnostic returning HTTP 200, merchant/payout identity, correct signed webhook credentials and event subscriptions, refund and settlement verification.
