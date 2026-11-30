@@ -56,3 +56,9 @@ A green offline GitHub Actions result means **offline regression and build verif
 - Screenshot artifact: [GitHub action](https://github.com/TheArchitect1111/ea-payments/actions/runs/46496550314). Visual review found desktop merchandise promotional overlay and small two-column mobile product cards; the developer branch has now changed `app/tarris/page.tsx` to single-column cards below 480px for readability. **Not live until an approved Production release**; customer-facing mobile design needs post-deploy comparison.
 - Headless browser checks used no login, no real inquiry submission, no checkout, no PayPal API, and no Printful API write.
 - Neither the public tests nor the protected HQ redirect prove that an authorized TB3 member can sign in and perform HQ actions. That remains an authenticated hosted acceptance requirement.
+
+## Final authenticated-independent public visual evidence
+- [Read-only live browser run](https://github.com/TheArchitect1111/ea-payments/actions/runs/46497115291) **3/3 PASS** after waiting for the intro overlay to dismiss and a mobile merchandise image to load.
+- This validates the current deployed public site only; the development branch's 390px one-column merch improvement is not live.
+- **Visual review note:** current live phone screenshot shows a prominent `DROP ALERT` promotional graphic overlaying part of the merchandise grid; evaluate placement/contrast/occlusion in release candidate before go-live. This is not a payment blocker but is a storefront UX concern.
+- Screenshots are attached to the successful GitHub Actions run as `tb3-live-desktop-mobile-evidence`.
