@@ -1,0 +1,44 @@
+name: TB3 Cross-Tenant Regression Review
+
+on:
+  push:
+    branches:
+      - work/tb3-live-launch-20261130
+    paths:
+      - ".github/workflows/tb3-cross-tenant-regression.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-tenant:
+    name: Shared EA contract regression (no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      TB3_PAYPAL_ENABLED: "false"
+      TB3_MERCH_DRAFT_FULFILLMENT_APPROVED: "false"
+      TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Shared commerce contracts
+        run: npm run test:commerce-family
+      - name: Capture and customer route contracts
+        run: |
+          npm run test:capture-family
+          npm run test:capture-customer-routes
+      - name: Content contracts
+        run: npm run test:content-family
+      - name: Client factory and tenant wiring
+        run: |
+          npm run test:client-factory
+          npm run test:amanda-wiring
+      - name: Shared tenant safety
+        run: npm run test:tenant-safety
