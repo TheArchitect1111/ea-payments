@@ -37,8 +37,9 @@ test("all 14 storefront products remain not approved for actual purchase", () =>
   assert.equal(tb3MerchCatalog.length, 14);
   assert.equal(tb3MerchCatalog.every(product =>
     product.status === "coming_soon" &&
-    product.fulfillmentMappingVerified === false &&
     !isTb3ProductPurchaseReady(product)), true);
+  assert.equal(tb3MerchCatalog.filter(product => product.fulfillmentMappingVerified).length, 13);
+  assert.deepEqual(tb3MerchCatalog.filter(product => !product.fulfillmentMappingVerified).map(product => product.id), ["tb3-official-duffel-black"]);
   assert.throws(() => resolveTb3Cart([{ variantId: 5593588484, quantity: 1 }]), /mapping is not verified/);
   assert.throws(() => resolveTb3Cart([{ variantId: 5593590082, quantity: 1 }]), /mapping is not verified/);
 });
