@@ -5,6 +5,7 @@ export type Tb3PrintfulSyncProduct = {
   sync_variants?: Array<{
     id?: number;
     variant_id?: number;
+    product?: { product_id?: number; variant_id?: number };
     sku?: string | null;
     name?: string | null;
     retail_price?: string | null;
