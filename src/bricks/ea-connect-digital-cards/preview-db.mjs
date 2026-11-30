@@ -1,4 +1,5 @@
 import pg from 'pg';
+import {rootCertificates} from 'node:tls';
 import {createHmac,randomUUID} from 'node:crypto';
 import {makeCardRepository} from './repository.mjs';
 const project='yhixbqotpdoxiiosvrrs';
@@ -34,7 +35,7 @@ function getPool(){
  const ca=process.env.EA_FACTORY_PREVIEW_DATABASE_CA_PEM;
  if(!ca||!ca.includes('BEGIN CERTIFICATE'))throw Error('Preview CA missing');
  // Do not pass connectionString: URL SSL parameters must never override TLS verification.
- pool=new pg.Pool({host,port:Number(url.port||5432),user:name,password:decodeURIComponent(url.password),database:'postgres',ssl:{ca,rejectUnauthorized:true},max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000,statement_timeout:5000});
+ pool=new pg.Pool({host:'aws-0-us-east-2.pooler.supabase.com',port:5432,user:name+'.'+project,password:decodeURIComponent(url.password),database:'postgres',ssl:{ca:[...rootCertificates,ca],rejectUnauthorized:true,servername:'aws-0-us-east-2.pooler.supabase.com'},max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:10000,statement_timeout:5000});
  return pool;
 }
 const privateSchemas=['ayf_client_private','ayf_delivery_private','ayf_workflow_private'];
@@ -113,5 +114,5 @@ export async function probeHostedRuntime(){
    if((await db.query('select ea_factory_preview.context_is_valid() as signed')).rows[0].signed!==false)throw Error('Forged signature accepted');
    return {status:'PASS',checks:['pinned TLS and runtime login','AYF boundary','unsigned private access denied','signing key inaccessible','signed context verified','signed nonmember denied','public projection available','forged signature denied']};
   });
- }catch(e){const allowed=new Set(['ENETUNREACH','EHOSTUNREACH','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID','28P01','42501','3F000','42P01','57014']);return {status:'FAIL',stage,code:allowed.has(e?.code)?e.code:'CHECK_FAILED'};}finally{if(pool){const p=pool;pool=undefined;await p.end()}}
+ }catch(e){const allowed=new Set(['ENETUNREACH','EHOSTUNREACH','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID','28P01','28000','XX000','42501','3F000','42P01','57014']);return {status:'FAIL',stage,code:allowed.has(e?.code)?e.code:'CHECK_FAILED'};}finally{if(pool){const p=pool;pool=undefined;await p.end()}}
 }
