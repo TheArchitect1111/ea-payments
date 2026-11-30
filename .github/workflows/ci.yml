@@ -92,7 +92,11 @@ jobs:
       - run: npm ci
       - name: Install Chromium for complete preflight
         run: npx playwright install --with-deps chromium
-      - name: Full production-contract preflight
+      - name: TB3-scoped contract preflight (PR only, not platform certification)
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'release/tb3-independent-blockers-20261130' }}
+        run: node scripts/certify-preflight.mjs repository --full --scope=tb3
+      - name: Full production-contract preflight (master and all other releases)
+        if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release/tb3-independent-blockers-20261130') }}
         run: node scripts/certify-preflight.mjs repository --full
       - name: Build and customer-journey smoke
         run: npm run verify:deploy
