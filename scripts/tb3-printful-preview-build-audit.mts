@@ -97,6 +97,15 @@ if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !=
               })) ?? [],
             });
           }
+          // Only the publicly served Printful CDN product thumbnail, never print-file URLs.
+          const duffelThumbnail = remote.get(485116492)?.sync_product?.thumbnail_url;
+          if (typeof duffelThumbnail === "string") {
+            try {
+              const u = new URL(duffelThumbnail);
+              if (u.protocol === "https:" && ["files.cdn.printful.com", "files.printful.com"].includes(u.hostname) && !u.search)
+                print("DUFFEL_PUBLIC_THUMBNAIL", { url: duffelThumbnail });
+            } catch { /* Ignore unexpected provider thumbnail URL */ }
+          }
           const result = auditTb3PrintfulCatalog(catalog, remote);
           print("READ_ONLY_AUDIT_COMPLETE", {
             storeId: 18945233,
