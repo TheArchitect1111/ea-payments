@@ -1,0 +1,55 @@
+name: TB3 Scoped Release Security Candidate
+on:
+  push:
+    branches: [release/tb3-independent-blockers-20261130]
+    paths: [.github/workflows/tb3-scoped-security-fix.yml]
+permissions:
+  contents: read
+jobs:
+  security:
+    name: Evaluate dependency fix against scoped master baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      CI: "true"
+      TB3_PAYPAL_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Derive auditable candidate only on GitHub ephemeral machine
+        run: |
+          npm pkg set 'dependencies.zod=^4.6.7' 'overrides.zod=^4.6.7' 'overrides.postcss=^8.5.34' 'overrides.minimatch=^11.0.9' 'overrides.uuid=^11.1.1'
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm ci --ignore-scripts
+          npm audit --omit=dev --json > tb3-release-security.json || true
+          node -e 'const a=require("./tb3-release-security.json");console.log("Candidate vulnerabilities:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
+      - name: Verify narrow release and shared tenants
+        run: |
+          node --import tsx --test tests/tb3-booking-notification.test.mts
+          npm run test:tb3-brick-wire
+          npm run test:tb3-merch-registrar
+          npm run test:commerce-family
+          npm run test:tenant-safety
+      - name: Verify platform Production build
+        run: npm run build
+      - name: Publish patch branch only if zero vulnerabilities and all checks pass
+        run: |
+          node -e 'const a=require("./tb3-release-security.json");if(a.metadata?.vulnerabilities?.total!==0)process.exit(1)'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git diff --cached --quiet && exit 1
+          git commit -m "security(tb3): reviewed scoped release dependency updates"
+          git push origin HEAD:refs/heads/release/tb3-independent-security-candidate-20261130
+      - name: Preserve audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tb3-release-security-review
+          path: tb3-release-security.json
+          retention-days: 7
