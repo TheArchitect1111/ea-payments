@@ -71,6 +71,7 @@ function MerchProductCard({ product, index }: { product: MerchProduct; index: nu
       {image ? <img src={image.startsWith("/") ? image : image.startsWith("tb3/") ? `/${image}` : `/merch/${image}`} alt={label} className="h-full w-full object-contain" loading="lazy" /> : <div role="img" aria-label={`${label} artwork pending`} className="flex h-full w-full items-center justify-center bg-black px-4 text-center text-sm font-bold tracking-wider text-white">TB3 SIGNATURE COLLECTION</div>}
     </div>
     <p className="mt-3 text-[9px] font-bold tracking-wider">{product.label} <span className="font-normal">{product.price}</span></p>
+    <span aria-label="Merchandise ordering coming soon" className="mt-3 inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md bg-[#A51C30]/80 px-3 py-2 text-xs font-bold tracking-[0.12em] text-white">COMING SOON</span>
     {product.redImage && <div className="mt-2 flex items-center gap-2 text-[9px]">
       <span className="text-black/60">COLOR</span>
       <button type="button" onClick={() => setRed(false)} aria-pressed={!red} className={`border px-2 py-1 ${!red ? "border-black" : "border-black/20"}`}>WHITE</button>
