@@ -32,6 +32,8 @@ jobs:
         run: node scripts/test-tenant-release-safety.mjs
       - name: TB3 PayPal ledger environment isolation
         run: node --import tsx --test tests/tb3-paypal-database-config.test.mts
+      - name: TB3 PayPal and Printful integration contracts
+        run: node --import tsx --test tests/tb3-commerce-hq.test.mts tests/tb3-paypal-ledger-diagnostic.test.mts tests/tb3-paypal-sandbox-certification.test.mts tests/tb3-printful-diagnostic.test.mts tests/tb3-printful-restricted-variants.test.mts
       - name: Release guardrails
         run: node scripts/test-release-guardrails.mjs
       - name: Master guard contract
