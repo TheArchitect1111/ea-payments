@@ -1,14 +1,17 @@
 import type { Tb3MerchProduct } from "./merch-catalog";
 
 export type Tb3PrintfulSyncProduct = {
-  sync_product?: { id?: number };
+  sync_product?: { id?: number; name?: string };
   sync_variants?: Array<{
     id?: number;
     variant_id?: number;
     sku?: string | null;
+    name?: string | null;
+    retail_price?: string | null;
+    currency?: string | null;
     is_ignored?: boolean;
     availability_status?: string | null;
-    files?: Array<unknown> | null;
+    files?: Array<{ type?: string | null }> | null;
   }>;
 };
 
