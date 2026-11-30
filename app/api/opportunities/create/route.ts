@@ -15,7 +15,9 @@ export async function POST(req: NextRequest) { return handled(async () => {
   const tracked=await registerTb3Event({brick_type:'booking',brick_id:record.type,registration_id:record.request_id,
     name:record.contact_name,email:record.contact_email,phone:record.phone,status:'submitted',
     source:manual?'tb3-hq-booking':'tb3-public-booking'});
-  if(!tracked.ok)throw new Tb3Error(503,'Booking saved, tracking delivery unavailable.');
+  // The opportunity is already persisted: tracking failure must not tell the visitor
+  // their submission failed or encourage a duplicate inquiry.
+  if (!tracked.ok) console.warn('TB3 booking event tracking unavailable after saved opportunity');
   // Saved inquiry and chassis event are authoritative; do not turn a mail
   // failure into a false "booking not saved" response.
   const notification = await sendTb3BookingNotice(record.request_id);
