@@ -1,0 +1,47 @@
+name: TB3 Scoped Release Safety
+
+on:
+  push:
+    branches: [release/tb3-independent-blockers-20261130]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    name: Release candidate - no deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      TB3_PAYPAL_ENABLED: "false"
+      TB3_MERCH_DRAFT_FULFILLMENT_APPROVED: "false"
+      TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Owner-controlled notification tests
+        run: node --import tsx --test tests/tb3-booking-notification.test.mts
+      - name: Existing TB3 commerce/HQ and tenant safety
+        run: |
+          npm run test:tb3-commerce-hq
+          npm run test:tb3-brick-wire
+          npm run test:tenant-safety
+      - name: Production dependency security audit
+        run: |
+          npm audit --omit=dev --json > tb3-release-audit.json || true
+          node -e 'const a=require("./tb3-release-audit.json");console.log("Release dependencies:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
+      - name: Shared Next.js build
+        run: npm run build
+      - name: Preserve release audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tb3-scoped-release-audit
+          path: tb3-release-audit.json
+          if-no-files-found: ignore
