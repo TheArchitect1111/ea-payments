@@ -91,7 +91,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Attempt compatible security fixes in disposable runner
         run: |
-          npm audit fix --omit=dev > tb3-audit-fix-output.txt 2>&1 || true
+          npm audit fix > tb3-audit-fix-output.txt 2>&1 || true
+          # Restore development-only test tools if npm's audit resolution prunes them.
+          npm install --include=dev --ignore-scripts --no-audit
           npm audit --omit=dev --json > tb3-audit-after.json || true
           node -e 'const a=require("./tb3-audit-after.json"); console.log("After candidate fix:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
           git diff -- package.json package-lock.json > tb3-dependency-fix.patch
