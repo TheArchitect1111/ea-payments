@@ -26,7 +26,7 @@ test("canonical catalog validates all 14 products and 82 mapped variants without
   assert.equal(catalog.filter((product) => product.fulfillmentMappingVerified).length, 14);
   assert.deepEqual(catalog.filter((product) => !product.fulfillmentMappingVerified).map((product) => product.id), []);
   assert.throws(() => resolveTb3Cart([{ variantId: variants[0].id, quantity: 1 }]), /mapping is not verified/);
-  assert.equal(readFileSync("app/tarris/page.tsx", "utf8").includes("official-public-catalog.json"), true);
+  assert.equal(readFileSync("app/tarris/page.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
   assert.equal(readFileSync("app/tarris/paypal-checkout/PayPalCheckout.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
   assert.equal(readFileSync("app/tarris/future/page.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
   assert.match(readFileSync("app/tarris/page.tsx", "utf8"), /Merchandise ordering coming soon/);
