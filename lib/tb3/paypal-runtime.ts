@@ -150,6 +150,10 @@ export function getPayPalRuntime() {
     autoConfirm: process.env.TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED === "true",
     fundingVerified: true,
     costCap: Number(process.env.TB3_MERCH_MAX_PRINTFUL_COST_CENTS),
+    // This must be a top-level PayPalPorts callback. The fulfillment service
+    // checks it before every Printful request, independently of approval().
+    commerceEnabled: () => process.env.TB3_PAYPAL_ENABLED === "true" &&
+      process.env.VERCEL_ENV === "production",
     approval: () => ({
       autoConfirm: process.env.TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED === "true",
       fundingVerified: process.env.TB3_PRINTFUL_FUNDING_VERIFIED === "true",
