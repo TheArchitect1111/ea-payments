@@ -35,3 +35,9 @@
 
 ## Status interpretation
 A green offline GitHub Actions result means **offline regression and build verified**; it does not mean **merchant-connected, tax-compliant, fulfillment-funded, live launch certified**.
+
+## Final verified code and shared-platform audit (2026-11-30)
+- [Permanent TB3 Launch Checks](https://github.com/TheArchitect1111/ea-payments/actions/runs/46494522306): SUCCESS. PayPal 35/35, all 48 TB3 checks, tenant safety, Next build, and enforced production-dependency audit all passed.
+- `npm audit --omit=dev`: **0 vulnerabilities** on the isolated TB3 development branch. Full `npm audit`: **1 low-severity development-only esbuild finding**, 0 moderate/high/critical. The low finding is specifically [GHSA-g7r4-m6w7-qqqr](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr) for an esbuild development server on Windows; not a direct TB3 hosted checkout finding. Do not claim the full audit is zero.
+- [Cross-tenant regression](https://github.com/TheArchitect1111/ea-payments/actions/runs/46494685923): commerce, capture, content, client factory checks passed; Amanda CTA identity assertion failed in `app/amanda-catherine/page.tsx`. **Independently reproduced the identical failure** using exact pre-security source commit `995805d0ab7e8e42719f57885ae696503519df9e` in [baseline run](https://github.com/TheArchitect1111/ea-payments/actions/runs/46494913739). Both Amanda page and wiring test Git blob SHA are unchanged across those revisions. This is a pre-existing issue, not evidence of a new security dependency regression; it remains an open shared-site defect.
+- Production's live deployment has **not** been changed by these development-branch GitHub security merges.
