@@ -20,7 +20,8 @@ test("TB3 public homepage and 14-card Coming Soon collection load without broken
     await mkdir(out, { recursive: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await visit(page, "/");
-    await page.locator("#enter-site-btn").click({ timeout: 12000 }).catch(() => {});
+    await page.locator("#enter-site-btn").click({ timeout: 12000 });
+    await page.locator("#tarris-splash-intro").waitFor({ state: "hidden", timeout: 13000 });
     await page.locator("#merch").scrollIntoViewIfNeeded({ timeout: 15000 });
     const cards = page.locator("article[data-product-id]");
     assert.equal(await cards.count(), 14, "The storefront must show 14 products");
@@ -51,7 +52,8 @@ test("TB3 mobile public shop has no accidental horizontal overflow", { timeout: 
     await mkdir(out, { recursive: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1, hasTouch: true });
     await visit(page, "/tarris");
-    await page.locator("#enter-site-btn").click({ timeout: 12000 }).catch(() => {});
+    await page.locator("#enter-site-btn").click({ timeout: 12000 });
+    await page.locator("#tarris-splash-intro").waitFor({ state: "hidden", timeout: 13000 });
     await page.locator("#merch").scrollIntoViewIfNeeded({ timeout: 15000 });
     const overflow = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: window.innerWidth }));
     console.log("MOBILE_WIDTH:", JSON.stringify(overflow));
