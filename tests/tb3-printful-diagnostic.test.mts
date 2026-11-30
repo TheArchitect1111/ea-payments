@@ -34,6 +34,26 @@ test('diagnostic is branch and Preview scoped before auth or provider access', a
   assert.equal(providerCalls, 0);
 });
 
+test('draft release Preview permits authenticated read-only product lookup', async () => {
+  let reads = 0;
+  const handler = createTb3PrintfulDiagnosticHandler({
+    environment: () => ({ vercel: 'preview', branch: 'release/tb3-independent-blockers-20261130' }),
+    authorize: async () => undefined,
+    diagnosticTokenSha256: () => undefined,
+    keyAvailable: () => true,
+    readCatalogProduct: async (storeId, productId) => {
+      assert.equal(storeId, 18945233);
+      assert.equal(productId, 485112609);
+      reads++;
+      return { sync_product: { id: productId } };
+    },
+  });
+  const response = await handler(request);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).storeIdentity, 'VERIFIED');
+  assert.equal(reads, 1);
+});
+
 test('valid diagnostic token cannot authorize another Preview branch', async () => {
   let verifierCalls = 0;
   let providerCalls = 0;
