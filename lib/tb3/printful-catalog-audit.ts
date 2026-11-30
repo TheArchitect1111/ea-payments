@@ -41,6 +41,14 @@ export function auditTb3PrintfulCatalog(
       matchedVariants++;
       const sku = typeof actual.sku === "string" ? actual.sku.trim() : "";
       if (sku) skuPresent++;
+      if (unavailable.has(variant.availabilityStatus ?? "")) {
+        issues.push("locally_restricted_variant:" + variant.id);
+        continue;
+      }
+      if (!sku) {
+        issues.push("sku_unverified:" + variant.id);
+        continue;
+      }
       if (actual.is_ignored === true) {
         issues.push("ignored_variant:" + variant.id);
         continue;
