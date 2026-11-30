@@ -1,91 +1,35 @@
-# TB3 catalog authority and provider reconciliation — 2026-11-30
+# TB3 official catalog and live Printful reconciliation | 2026-11-30
 
-## Release decision: HOLD (do not promote PR #629)
+## Decision: the approved Printful collection is authoritative
 
-Read-only verified sources:
+The previous document incorrectly treated the older red-and-white public Coming Soon assortment, which originated before the Bonfire/Fourthwall retirement, as the final approved Printful catalog. **That is incorrect.** The approved TB3 merchandise setup (October 25, 2026) is the **14-product, 82-variant catalog in Printful store 18945233**, 10 core plus 4 signature products, Printful only. The previous public assortment is historical and must not be recreated as new Printful products without a separate product decision.
 
-- Current public storefront: https://tb3.online/tarris, "TB3 STORE" 14-piece Coming Soon collection (no checkout).
-- Connected Printful store `18945233`, authenticated with existing scoped Vercel Preview integration; GET `/store/products?limit=100&offset=0` reported **14 total**.
-- Vercel Preview deployment `dpl_EwtLiEVZF5Y9hgxmNSV8QV3xL`, source branch `release/tb3-independent-blockers-20261130`, sanitized `TB3_PRINTFUL_PROVIDER_AUDIT` build events.
+The original approved Printful asset branch `assets/tb3-printful-20261024` contains `public/tb3/merch/manifest.json` and 14 corresponding mockups. All 14 mockup image blobs were recovered to this TB3 release branch using a single fast-forward Git commit. The public `/tarris` storefront was restored to the provider-approved manifest and all items remain **Coming Soon**, with checkout locked.
 
-### A. Published storefront (the existing public launch promise)
+## Printful provider-backed audit
 
-| # | Published TB3 item | Published retail |
-|---|---|---:|
-| 1 | TB3 Official Tee — Red | $35 |
-| 2 | TB3 Official Tee — White | $35 |
-| 3 | TB3 Official Long Sleeve — Red | $45 |
-| 4 | TB3 Official Long Sleeve — White | $45 |
-| 5 | TB3 Official Cap — White & Red | $30 |
-| 6 | TB3 Cap — Red | $30 |
-| 7 | TB3 Hoodie — Red | $75 |
-| 8 | TB3 Hoodie — White | $75 |
-| 9 | TB3 Signature Logo Hoodie — Premium Edition | $85 |
-| 10 | TB3 Official Crewneck — Red | $65 |
-| 11 | TB3 Collage Signature Tee — Black | $65 |
-| 12 | TB3 Collage Signature Hoodie — Black | $75 |
-| 13 | TB3 Collage Signature Tee — White | $65 |
-| 14 | TB3 Collage Signature Hoodie — White | $75 |
+The existing Vercel Preview credential successfully authenticated with Printful store **18945233**. Read-only GET `/store/products?limit=100&offset=0` returned **14 total products**. Read-only GET of all 14 product details reconciled **82/82 sync variant IDs and catalog variant IDs**, product names, USD retail prices, size, manufacturing file placements, and inventory restrictions.
 
-These are the published Coming Soon product descriptions, **not** proof of live Printful sync mappings.
+- 14/14 original approved Printful products map to the live store; 82/82 variants match.
+- The two temporary out-of-stock White XS variants remain explicitly blocked.
+- Printful v1 returns null SKU for the sync variants. A SKU is optional when fulfillment uses the verified Printful sync variant ID.
+- The **TB3 Official Duffel Bag - Black** uses Printful's **All-Over Print Duffle Bag (White / One size)** printable substrate, with `duffel-black-panel.png` on the back/sides/top/bottom/pocket and distinct front artwork. This explains the `White` variant value while preserving the black finished design. Its 14th mapping is accepted only by an exact ID/product/placement contract; arbitrary White-for-Black substitutions are prohibited.
+- The original duffel mockup was visually inspected and depicts a black bag with the TB3 art, but independent approval of a physical production sample is not evidenced. **Provider mapping verified does not mean finished-product quality approved.**
+- All 14 products are now marked `fulfillmentMappingVerified: true` in the draft manifest, and **all 14 remain `status: "coming_soon"`**. Zero products are purchase-ready. The public site currently in Production was not changed.
 
-### B. Connected Printful store (authoritative provider evidence, not automatically the approved public lineup)
+## Remaining actual launch gates (not invented catalog gaps)
 
-Store `18945233` lists exactly these 14 sync products, with 82 variants:
+1. **PayPal Live merchant**: OAuth diagnostic returning HTTP 200, merchant/payout identity, correct signed webhook credentials and event subscriptions, refund and settlement verification.
+2. **Commercial settings**: Printful billing/funding, accurate production costs and margins, live shipping rates, tax, returns and cancellation disclosures.
+3. **Physical/design acceptance**: Printful product image/print-file placements and final artwork quality, including the duffel mockup/sample, plus merchant signoff on products/prices.
+4. **Order path**: authorized controlled purchase, PayPal capture/ledger reconciliation, signed webhook validation, Printful order acceptance, tracking and refund handling.
+5. **Production release safety**: isolated/attributed source, cross-tenant contract tests and explicit checkout activation after successful certification; never replace the shared multi-tenant Production CLI build with the broad draft branch without proving safe provenance.
 
-1. TB3 Signature Tee — Black; 7 variants
-2. TB3 Signature Tee — White; 7
-3. TB3 Official Tee — Black; 7
-4. TB3 Official Tee — White; 7
-5. TB3 Official Hoodie — Black; 6
-6. TB3 Official Hoodie — White; 6
-7. TB3 Official Crewneck — Black; 6
-8. TB3 Signature Collage Hoodie — Black; 6
-9. TB3 Signature Collage Hoodie — White; 6
-10. TB3 Official Long Sleeve — Black; 6
-11. TB3 Official Long Sleeve — White; 6
-12. TB3 Official Crewneck — White; 6
-13. TB3 Official Joggers — Black; 5
-14. TB3 Official Duffel Bag — Black; 1
+The Production Supabase constraint migration `tb3_paypal_order_states_failed_refunded_20261130` was explicitly approved and applied: state constraint permits `creating`, `created`, `paid`, `hold`, `failed`, `refunded`; 0 orders, RLS forced. No manufacturing orders, charges, or Production deploy occurred during the Printful checks.
 
-Exact product and sync variant ID pairs matched 14/14 and 82/82; 81 variants also matched size, color, USD retail and manufacturing-file presence. The duffel's sole provider variant is **White** even though its sync product and local storefront candidate are labeled **Black**. Historical Printful-export metadata (`tb3-product-data.txt`, 2026-10-24) confirms this is **All-Over Print Duffle Bag with a White printable blank** replacing the unavailable Liberty Bags 225; the rear/sides/top/bottom/pocket use a named `duffel-black-panel.png` black print file, and the front has a separate logo print file. I visually inspected the black panel source, which is solid black. This explains the apparent supplier color mismatch **without proving the finished physical bag visual or making it suitable for release**: the historical export explicitly says `visualVerified:false` and the connected Printful sync product has no usable thumbnail. Keep duffel quarantined pending a current approved mockup/visual. Two XS variants are `temporary_out_of_stock` and remain restricted. Printful returned no SKU fields; SKUs are optional where order fulfillment uses verified sync variant IDs.
+## Evidence
 
-As of this review, 13 product records in the PR candidate are marked `fulfillmentMappingVerified=true` on the strength of live provider evidence; the duffel remains false. **All 14 remain `coming_soon`**. This mapping verification is for the **alternate provider catalog only**, not authorization to replace the public collection or activate checkout.
-
-### C. Published-to-Printful crosswalk (no substitutions authorized)
-
-| Public product | Current provider match | Status |
-|---|---|---|
-| Official Tee Red ($35) | No Red product | Needs synced red design and variants |
-| Official Tee White ($35) | Official Tee White ($35) | Name/price match; artwork still requires published-mockup approval |
-| Official Long Sleeve Red ($45) | No Red product | Needs synced red design and variants |
-| Official Long Sleeve White ($45) | Official Long Sleeve White ($45) | Name/price match; artwork still requires published-mockup approval |
-| Official Cap White & Red ($30) | No cap product | Needs product, print-ready cap artwork and variants |
-| Cap Red ($30) | No cap product | Needs product, print-ready cap artwork and variants |
-| Hoodie Red ($75) | No Red hoodie | Needs product or synced red design |
-| Hoodie White ($75) | Official Hoodie White ($75) | Name/price match; artwork still requires published-mockup approval |
-| Premium Logo Hoodie ($85) | No premium-logo hoodie | Needs product and approved print-ready premium artwork |
-| Official Crewneck Red ($65) | No Red crewneck | Needs red color and synced design |
-| Collage Signature Tee Black ($65) | No Collage Tee; Signature Tee Black ($50) is different | Must not substitute |
-| Collage Signature Hoodie Black ($75) | Signature Collage Hoodie Black ($65) | Artwork/name candidate but retail price conflicts by $10 |
-| Collage Signature Tee White ($65) | No Collage Tee; Signature Tee White ($50) is different | Must not substitute |
-| Collage Signature Hoodie White ($75) | Signature Collage Hoodie White ($65) | Artwork/name candidate but retail price conflicts by $10 |
-
-**Crosswalk:** three provisional name/price matches; two possible design matches with $10 retail conflicts; nine products without a suitable current provider sync item. No public product is authorized for checkout by this crosswalk alone.
-
-### D. Required to safely complete official storefront mapping
-
-- Treat the published red/white, caps and premium-hoodie assortment as the default intended public catalog until the product owner explicitly approves otherwise.
-- The connected Printful store currently contains no additional synced products outside the 14 listed above. Matching the published collection requires creating or reconciling its missing red items, caps, premium hoodie and collateral, with original print-ready artwork, appropriate provider blank variants and explicit price/margin approval. Do not fabricate sync IDs, provider artwork, placements or SKUs.
-- Verify each new/reconciled item read-only against Printful before marking the **published** manifest mapping verified.
-- Preserve the existing shared Production deployment, hosted storefront, tenant isolation and checkout-off state. Do not create manufacturing orders or charge cards.
-- PayPal Live OAuth, merchant/webhook identity, Printful billing/funding, shipping/tax/returns, controlled order and settlement remain separate launch gates.
-- TB3 exclusively uses Printful. Bonfire support for other EA tenants remains unaffected.
-
-## Separate Production ledger result
-
-The explicitly approved Supabase Production migration `tb3_paypal_order_states_failed_refunded_20261130` succeeded and was read back: allowed states are `creating`, `created`, `paid`, `hold`, `refunded`, `failed`. TB3 ledger order count remained **0**, and RLS remained enforced.
-
-## Evidence integrity and permitted use
-
-Production merchant credentials are not reproduced. All Printful audits used only provider **GET** endpoints and sanitized build logs under a protected Preview. A green CI/build or a verified alternate Printful mapping **does not** certify the original 14-piece published assortment or authorize replacing it.
+- GitHub approved historical Printful source: `assets/tb3-printful-20261024`.
+- Current manifest: `public/tb3/merch/manifest.json`.
+- Latest Vercel Preview build logs include `TB3_PRINTFUL_PROVIDER_AUDIT` metadata for all 14 store products and variants.
+- Earlier archived export: `tb3-product-data.txt`, dated October 24, 2026. Historical mockups/source artwork used for appearance evidence only, not proof of a paid manufacturing sample.
