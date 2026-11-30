@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - name: Use npm 11 for secure cross-Node lockfile
+        run: npm install -g npm@11
       - run: npm ci
       - name: Verify Run 2 fail-closed Assembly Engine
         run: npx tsx scripts/test-modular-assembly-run2.ts
