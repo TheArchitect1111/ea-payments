@@ -5,8 +5,15 @@ import {makeCardRepository} from './repository.mjs';
 const project='yhixbqotpdoxiiosvrrs';
 const synthetic='org_preview_ea-factory-synthetic';
 let pool;
+export const SYNTHETIC_PORTAL_SLUG='ea-factory-preview-synthetic';
+const CONNECT_PREVIEW_BRANCH='feature/ea-connect-digital-cards-20261130';
 export function cardFeatureEnabled(slug){
- return process.env.VERCEL_ENV==='preview' && process.env.EA_FACTORY_PREVIEW_STORAGE==='1' && process.env.EA_CONNECT_CARD_PREVIEW==='true' && !!process.env.EA_CONNECT_CARD_PREVIEW_TENANT && (slug===undefined||slug===process.env.EA_CONNECT_CARD_PREVIEW_TENANT);
+ if(process.env.VERCEL!=='1'||process.env.VERCEL_ENV!=='preview'||process.env.EA_FACTORY_PREVIEW_STORAGE!=='1'||process.env.EA_CONNECT_CARD_PREVIEW==='false')return false;
+ // Only the exact isolated development branch can inherit the established Factory Preview enablement.
+ // No production or unrelated branch may opt in; a configured tenant must match the verified synthetic tenant.
+ if(process.env.VERCEL_GIT_COMMIT_REF!==CONNECT_PREVIEW_BRANCH)return false;
+ if(process.env.EA_CONNECT_CARD_PREVIEW_TENANT&&process.env.EA_CONNECT_CARD_PREVIEW_TENANT!==SYNTHETIC_PORTAL_SLUG)return false;
+ return slug===undefined||slug===SYNTHETIC_PORTAL_SLUG;
 }
 export function previewOrigin(){
  const host=process.env.VERCEL_URL;
