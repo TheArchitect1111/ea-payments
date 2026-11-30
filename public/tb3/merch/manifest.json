@@ -70,7 +70,8 @@
         "id": 5593588484,
         "catalogVariantId": 9526,
         "size": "XS",
-        "price": 50
+        "price": 50,
+        "availabilityStatus": "temporary_out_of_stock"
       },
       {
         "id": 5593588485,
@@ -182,7 +183,8 @@
         "id": 5593590082,
         "catalogVariantId": 9526,
         "size": "XS",
-        "price": 35
+        "price": 35,
+        "availabilityStatus": "temporary_out_of_stock"
       },
       {
         "id": 5593590083,
