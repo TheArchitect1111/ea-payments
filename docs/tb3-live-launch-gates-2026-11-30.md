@@ -11,17 +11,20 @@
 - Catalog status remains `coming_soon`; `fulfillmentMappingVerified=false` for all 14 products. No Printful orders or live charges were created by the review.
 - The Production PayPal OAuth diagnostic returned HTTP 401 `INVALID_CLIENT_CREDENTIALS`; this was an authenticated request to Live PayPal, not a simulated test.
 - Vercel Production project `ea-payments` has a READY deployment; `tb3.online` and `www.tb3.online` are attached to the same production deployment. READY is not proof that live commerce is activated.
-- Baseline `npm audit --omit=dev`: 13 findings (5 high; 8 moderate). Generic `npm audit fix` produced no improvement; targeted PostCSS remediation is being evaluated separately. Do not use `npm audit fix --force` on the shared platform without dedicated breakage review.
+- Dependency security resolved on **isolated development branch**, not Production: baseline `npm audit --omit=dev` 13 findings (5 high, 8 moderate); validated PostCSS update 11 (4 high, 7 moderate); tested combined PostCSS/Zod/minimatch/UUID upgrade **0 findings** (0 high, 0 moderate, 0 low). [Combined evidence](https://github.com/TheArchitect1111/ea-payments/actions/runs/46493764954) and [review PR #628](https://github.com/TheArchitect1111/ea-payments/pull/628). Entire launch branch not yet deployed to Production.
+- Shared experience-engine public-copy test has a **pre-existing** failure at `scripts/test-experience-creation-engine.ts:150`, independently confirmed on [unchanged baseline run](https://github.com/TheArchitect1111/ea-payments/actions/runs/46493566890). This is a separate defect and must not be described as passing; combined security workflow allowed only that exact known failure.
 
 ## Release blockers
 - [ ] PayPal merchant owner supplies matching **Live** REST app Client ID and Secret via a private Vercel secret channel; rerun Live OAuth and require HTTP 200.
 - [ ] Verify Live PayPal Merchant ID and Webhook ID, signed webhook delivery, replay rejection and refund handling.
-- [ ] Confirm Production durable payment ledger migration, DB role, tenant isolation, and restart/idempotency persistence on the hosted deployment.
+- [x] Locate and inspect a TB3 PayPal ledger table in connected Supabase project `dwygvwnjjaennksddniu` (`EA People Production`). The `public.tb3_paypal_orders` table exists, with forced RLS, unique PayPal/capture ID indexes, tenant-only `ea_merchant_api` policy and no public read grants. Zero rows at verification (2026-11-30).
+- [ ] Verify Vercel Production is connected to **that** database using the restricted merchant role; test hosted persistence, restart/idempotency and runtime connection. Vercel environment listing currently returns 403.
 - [ ] Obtain fulfillment owner approval of print artwork, correct placements, permitted destinations, live shipping and cost quotes, supplier funding method and spending cap.
 - [ ] Authorize appropriate destination/customer sales-tax policy; never assume Printful supplier tax is customer tax and never invent zero tax.
 - [ ] Explicitly review and approve purchase-ready product/size mappings, excluding restricted variants.
 - [ ] Run controlled live payment, receipt, Printful order, refund and fulfillment acceptance with merchant authorization.
-- [ ] Complete dependency security assessment/remediation and release gate signoff.
+- [x] Resolve `npm audit --omit=dev` findings on the TB3 development branch (0 findings, independently tested with full build and 48 TB3 tests).
+- [ ] Complete Production-target dependency audit, shared EA compatibility acceptance and explicit release signoff; do not equate branch-only audit with deployed environment.
 - [ ] Deploy only a reviewed, tested Production candidate after shared-tenant impact review, then validate `tb3.online`, HQ routing and other EA tenants.
 
 ## Do not relax these protections
