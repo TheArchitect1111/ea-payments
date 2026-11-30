@@ -1,0 +1,67 @@
+name: TB3 Launch Checks
+
+on:
+  push:
+    branches:
+      - work/tb3-live-launch-20261130
+    paths:
+      - "app/tarris/**"
+      - "app/api/tb3/**"
+      - "lib/tb3/**"
+      - "public/tb3/**"
+      - "tests/tb3-*.test.mts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/tb3-launch-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tb3-launch-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-validation:
+    name: TB3 offline commerce and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      TB3_PAYPAL_ENABLED: "false"
+      TB3_MERCH_DRAFT_FULFILLMENT_APPROVED: "false"
+      TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED: "false"
+    steps:
+      - name: Check out TB3 branch
+        uses: actions/checkout@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Validate PayPal simulated checkout and webhook protections
+        run: node --import tsx --test tests/tb3-paypal.test.mts
+      - name: Validate TB3 HQ and commerce
+        run: npm run test:tb3-commerce-hq
+      - name: Validate TB3 chassis wiring
+        run: npm run test:tb3-brick-wire
+      - name: Verify Printful restricted size protections
+        run: node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
+      - name: Build application (no deploy)
+        run: npm run build
+      - name: Security audit report (advisory, non-blocking)
+        if: always()
+        run: |
+          npm audit --omit=dev --json > tb3-dependency-audit.json || true
+          node -e 'const a=require("./tb3-dependency-audit.json");console.log("Production dependency vulnerabilities:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
+      - name: Save dependency audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tb3-dependency-audit
+          path: tb3-dependency-audit.json
+          if-no-files-found: ignore
+          retention-days: 7
