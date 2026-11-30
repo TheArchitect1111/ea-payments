@@ -62,3 +62,18 @@ Verified in the connected EA Airtable **Efficiency Architects - Payments & Clien
 - No account was created, no membership elevated, and no authentication bypass added. Secure resolution requires verifying the intended operator identity/role and connecting it through the ordinary authorized provisioning/sign-in flow; never simply grant arbitrary admin access because an owner says login is broken.
 
 This remains separate from Production PayPal OAuth operator-token authorization. The latter must not be routed through an unverified TB3 HQ session.
+
+## 2026-11-30: Production Config values appear to be encrypted envelopes rather than usable literals
+
+The owner-provided, authenticated `vercel env ls production` output exposes **Config** previews (not Secret values) for the keys `TB3_PAYPAL_ENV`, `TB3_PAYPAL_ENABLED`, `TB3_PAYPAL_ORIGIN`, and `TB3_PRINTFUL_CATALOG_VERIFIED`. All four previews begin `eyJ2IjoidjIiLCJjIj…`; decoding only that already-visible, nonsecret prefix yields `{"v":"v2","c"`. This is the beginning of a **base64 JSON envelope**, not the plain literals expected by the current application. The full Config values were not retrieved, decrypted, or altered.
+
+Code contracts:
+- `lib/tb3/paypal-oauth-config.ts` requires `TB3_PAYPAL_ENV === "live"` to even attempt read-only Production OAuth.
+- `lib/tb3/paypal-config.ts` requires `TB3_PAYPAL_ENABLED === "true"`, a literal `"live"` mode in Production, and `TB3_PAYPAL_ORIGIN` to parse as a real HTTPS origin.
+- `lib/tb3/paypal-runtime.ts` requires `TB3_PRINTFUL_CATALOG_VERIFIED === "true"`, plus funding, tax and ledger release gates.
+
+**Likely Production misconfiguration, high confidence from the visible prefix but not yet confirmed by a live variable-value read.** If these Config variables are actually delivered to the runtime as the same base64 envelope, even valid stored Live Client ID/Secret would fail the application gate before calling PayPal. Never interpret the earlier local OAuth 401 obtained with `[SENSITIVE]` placeholders as a merchant failure.
+
+**Required remediation** when owner-authenticated Production environment-variable write access is available: verify the intended real values in the authorized configuration workflow, restore only the approved literal Config values (not decoded guesswork), preserve Secrets as Secrets, and deploy a provenance-verified/staged TB3 release before retesting the protected Production OAuth diagnostic. Do not reset live secrets, enable checkout, or copy Sandbox keys. The required Merchant ID and Webhook ID, tax-policy, funding, approval and ledger gates remain separate.
+
+Because connected Vercel env-read calls still return 403, **no live variables were modified** as part of this finding.
