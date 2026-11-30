@@ -42,6 +42,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
+      - name: Install Playwright Chromium for browser simulation
+        run: npx playwright install --with-deps chromium
       - name: Validate PayPal simulated checkout and webhook protections
         run: node --import tsx --test tests/tb3-paypal.test.mts
       - name: Validate TB3 HQ and commerce
