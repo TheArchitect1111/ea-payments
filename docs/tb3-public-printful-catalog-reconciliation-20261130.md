@@ -52,7 +52,28 @@ Exact product and sync variant ID pairs matched 14/14 and 82/82; 81 variants als
 
 As of this review, 13 product records in the PR candidate are marked `fulfillmentMappingVerified=true` on the strength of live provider evidence; the duffel remains false. **All 14 remain `coming_soon`**. This mapping verification is for the **alternate provider catalog only**, not authorization to replace the public collection or activate checkout.
 
-### C. Required to safely complete official storefront mapping
+### C. Published-to-Printful crosswalk (no substitutions authorized)
+
+| Public product | Current provider match | Status |
+|---|---|---|
+| Official Tee Red ($35) | No Red product | Needs synced red design and variants |
+| Official Tee White ($35) | Official Tee White ($35) | Name/price match; artwork still requires published-mockup approval |
+| Official Long Sleeve Red ($45) | No Red product | Needs synced red design and variants |
+| Official Long Sleeve White ($45) | Official Long Sleeve White ($45) | Name/price match; artwork still requires published-mockup approval |
+| Official Cap White & Red ($30) | No cap product | Needs product, print-ready cap artwork and variants |
+| Cap Red ($30) | No cap product | Needs product, print-ready cap artwork and variants |
+| Hoodie Red ($75) | No Red hoodie | Needs product or synced red design |
+| Hoodie White ($75) | Official Hoodie White ($75) | Name/price match; artwork still requires published-mockup approval |
+| Premium Logo Hoodie ($85) | No premium-logo hoodie | Needs product and approved print-ready premium artwork |
+| Official Crewneck Red ($65) | No Red crewneck | Needs red color and synced design |
+| Collage Signature Tee Black ($65) | No Collage Tee; Signature Tee Black ($50) is different | Must not substitute |
+| Collage Signature Hoodie Black ($75) | Signature Collage Hoodie Black ($65) | Artwork/name candidate but retail price conflicts by $10 |
+| Collage Signature Tee White ($65) | No Collage Tee; Signature Tee White ($50) is different | Must not substitute |
+| Collage Signature Hoodie White ($75) | Signature Collage Hoodie White ($65) | Artwork/name candidate but retail price conflicts by $10 |
+
+**Crosswalk:** three provisional name/price matches; two possible design matches with $10 retail conflicts; nine products without a suitable current provider sync item. No public product is authorized for checkout by this crosswalk alone.
+
+### D. Required to safely complete official storefront mapping
 
 - Treat the published red/white, caps and premium-hoodie assortment as the default intended public catalog until the product owner explicitly approves otherwise.
 - The connected Printful store currently contains no additional synced products outside the 14 listed above. Matching the published collection requires creating or reconciling its missing red items, caps, premium hoodie and collateral, with original print-ready artwork, appropriate provider blank variants and explicit price/margin approval. Do not fabricate sync IDs, provider artwork, placements or SKUs.
