@@ -20,6 +20,8 @@ test("public storefront and unapproved provider draft remain separate and checko
   const page = readFileSync("app/tarris/page.tsx", "utf8");
   assert.match(page, /official-public-catalog\.json/);
   assert.match(page, /officialPublicMerch\.map/);
+  assert.match(page, /Merchandise ordering coming soon/);
+  assert.match(page, />COMING SOON<\/span>/);
   assert.doesNotMatch(page, /tb3MerchCatalog\.map/);
   const candidate = JSON.parse(readFileSync("public/tb3/merch/manifest.json", "utf8")) as Array<{
     id: string; status: string; fulfillmentMappingVerified: boolean;
