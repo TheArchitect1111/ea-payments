@@ -475,18 +475,7 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
     if (!settled.paid) return { status: "pending", fulfillment: "pending" };
     return { status: "paid", fulfillment: await fulfill(settled.row.id) };
   }
-  async function webhook(event: PayPalObject) {
-    const approved = event.event_type === "CHECKOUT.ORDER.APPROVED",
-      completed = event.event_type === "PAYMENT.CAPTURE.COMPLETED";
-    const refund = event.event_type === "PAYMENT.CAPTURE.REFUNDED";
-    const reversed = event.event_type === "PAYMENT.CAPTURE.REVERSED";
-    const denied = event.event_type === "PAYMENT.CAPTURE.DENIED";
-    if (!approved && !completed && !reversed && !denied && !refund) return { ignored: true };
-    const resource = event.resource || {},
-      orderId = approved
-        ? resource.id
-        : resource.supplementary_data?.related_ids?.order_id;
-    let linkedCapture = "";
+  function linkedCaptureId(resource: PayPalObject) {
     for (const link of Array.isArray(resource.links) ? resource.links : []) {
       try {
         const u = new URL(link.href);
@@ -504,11 +493,25 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
           ].includes(u.hostname) &&
           match
         )
-          linkedCapture = match[1]!;
+          return match[1]!;
       } catch {
         /* Never fetch a webhook-supplied URL. */
       }
     }
+    return "";
+  }
+  async function webhook(event: PayPalObject) {
+    const approved = event.event_type === "CHECKOUT.ORDER.APPROVED",
+      completed = event.event_type === "PAYMENT.CAPTURE.COMPLETED";
+    const refund = event.event_type === "PAYMENT.CAPTURE.REFUNDED";
+    const reversed = event.event_type === "PAYMENT.CAPTURE.REVERSED";
+    const denied = event.event_type === "PAYMENT.CAPTURE.DENIED" || event.event_type === "PAYMENT.CAPTURE.DECLINED";
+    if (!approved && !completed && !reversed && !denied && !refund) return { ignored: true };
+    const resource = event.resource || {},
+      orderId = approved
+        ? resource.id
+        : resource.supplementary_data?.related_ids?.order_id;
+    const linkedCapture = linkedCaptureId(resource);
     const row = await ports.ledger.find(
       idOK(orderId) ? orderId : "",
       linkedCapture ||
@@ -522,25 +525,44 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
     provenance(row);
     if (refund) {
       const eventId = typeof event.id === "string" && /^[A-Za-z0-9_-]{6,128}$/.test(event.id) ? event.id : "";
-      if (!eventId || !row.captureId || resource.id !== row.captureId)
+      const legacyCaptureEvent = resource.id === row.captureId && !linkedCapture;
+      if (!eventId || !row.captureId || (!legacyCaptureEvent && (linkedCapture !== row.captureId || !idOK(resource.id))))
         throw Error("Refund identity requires review");
+      if (idOK(orderId) && orderId !== row.paypalId) throw Error("Refund order identity requires review");
       const capture = await ports.request("/v2/payments/captures/" + row.captureId);
       if (capture.id !== row.captureId || capture.amount?.currency_code !== "USD" || cents(capture.amount.value) !== row.total || !["PARTIALLY_REFUNDED", "REFUNDED"].includes(capture.status))
         throw Error("Refund settlement requires review");
+      const full = capture.status === "REFUNDED";
+      let cumulative: number | null = null;
+      if (!legacyCaptureEvent) {
+        const actual = await ports.request("/v2/payments/refunds/" + resource.id);
+        if (actual.id !== resource.id || actual.status !== "COMPLETED" || linkedCaptureId(actual) !== row.captureId || actual.amount?.currency_code !== "USD" || cents(actual.amount.value) <= 0 || cents(actual.amount.value) > row.total)
+          throw Error("Refund record requires verification");
+        const total = actual.seller_payable_breakdown?.total_refunded_amount;
+        if (total?.currency_code === "USD") {
+          const value = cents(total.value);
+          if (value < cents(actual.amount.value) || value > row.total)
+            throw Error("Refund total requires verification");
+          cumulative = value;
+        }
+      }
       await ports.ledger.lock(row.id, async (current, save) => {
         if (!current || current.captureId !== row.captureId) throw Error("Refund ledger identity changed");
         const seen = current.refundEventIds || [];
         if (seen.includes(eventId)) return;
-        const full = capture.status === "REFUNDED";
-        let amount: number | null = full ? current.total : null;
+        let amount: number | null = null;
         const explicit = resource.refund_amount?.value ?? resource.refund?.amount?.value;
-        if (!full && typeof explicit === "string") {
+        if (!full && legacyCaptureEvent && typeof explicit === "string") {
           try { amount = cents(explicit); } catch { amount = null; }
           if (resource.refund_amount?.currency_code && resource.refund_amount.currency_code !== "USD") amount = null;
           if (resource.refund?.amount?.currency_code && resource.refund.amount.currency_code !== "USD") amount = null;
         }
         const previous = current.refundTotalCents;
-        const nextAmount = amount === null || previous === null || amount <= 0 ? null : (previous || 0) + amount;
+        const nextAmount = full || current.state === "refunded"
+          ? current.total
+          : cumulative !== null
+            ? Math.max(previous ?? 0, cumulative)
+            : amount === null || previous === null || amount <= 0 ? null : (previous || 0) + amount;
         const overRefunded = nextAmount !== null && nextAmount > current.total;
         await save({
           ...current,

@@ -13,7 +13,7 @@ CREATE TABLE public.tb3_paypal_orders (
  CHECK (payload ?& ARRAY['id','tenant','mode','state','merchantId','inputHash','total','subtotal','shipping','tax','createdAt']),
  CHECK (payload->>'id'=id AND payload->>'tenant'=tenant_slug),
  CHECK (payload->>'mode' IN ('live','sandbox')),
- CHECK (payload->>'state' IN ('creating','created','paid','hold'))
+ CONSTRAINT tb3_paypal_orders_payload_check2 CHECK (payload->>'state' IN ('creating','created','paid','hold','refunded','failed'))
 );
 ALTER TABLE public.tb3_paypal_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tb3_paypal_orders FORCE ROW LEVEL SECURITY;

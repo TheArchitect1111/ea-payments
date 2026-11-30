@@ -85,6 +85,7 @@ function fixture(autoConfirm = false, mode: "live" | "sandbox" = "live", commerc
     },
   };
   let order: PayPalObject, capture: PayPalObject, pf: PayPalObject;
+  const refunds = new Map<string, PayPalObject>();
   const reads: string[] = [];
   let changeFresh: ((order: PayPalObject) => void) | undefined;
   let approval = { autoConfirm, fundingVerified: true, costCap: 2000 };
@@ -126,6 +127,8 @@ function fixture(autoConfirm = false, mode: "live" | "sandbox" = "live", commerc
     }
     if (path.startsWith("/v2/payments/captures/"))
       return structuredClone(capture);
+    if (path.startsWith("/v2/payments/refunds/"))
+      return structuredClone(refunds.get(path.split("/").at(-1)!) || {});
     return structuredClone(order);
   };
   const printful = async (path: string, init?: RequestInit) => {
@@ -213,6 +216,7 @@ function fixture(autoConfirm = false, mode: "live" | "sandbox" = "live", commerc
     ledger,
     request,
     reads,
+    refunds,
     get quotes() {
       return quotes;
     },
@@ -407,6 +411,39 @@ test("full and partial PayPal refund webhooks are idempotent and block further f
   assert.equal(overRefunded.state, "hold");
   assert.equal(overRefunded.refundStatus, "review");
   assert.equal(overRefunded.refundTotalCents, null);
+});
+
+test("PayPal v2 refund resources keep cumulative refunds exact across replays and out-of-order delivery", async () => {
+  const f = fixture();
+  await f.service.create(input);
+  await f.service.capture(input.checkoutToken, "ORDER123");
+  const links = [{ rel: "up", href: "https://api.paypal.com/v2/payments/captures/CAPTURE123" }];
+  const publishRefund = (id: string, value: string, total: string, eventId: string) => {
+    const resource = {
+      id,
+      status: "COMPLETED",
+      amount: { value, currency_code: "USD" },
+      seller_payable_breakdown: { total_refunded_amount: { value: total, currency_code: "USD" } },
+      links,
+    };
+    f.refunds.set(id, resource);
+    return f.service.webhook({ id: eventId, event_type: "PAYMENT.CAPTURE.REFUNDED", resource });
+  };
+
+  f.capture.status = "PARTIALLY_REFUNDED";
+  await publishRefund("REFUND2", "2.00", "5.00", "WH-REFUND-2");
+  await publishRefund("REFUND1", "3.00", "3.00", "WH-REFUND-1");
+  await publishRefund("REFUND2", "2.00", "5.00", "WH-REFUND-2");
+  assert.equal([...f.rows.values()][0]!.refundTotalCents, 500);
+
+  f.capture.status = "REFUNDED";
+  await publishRefund("REFUND3", "50.00", "55.00", "WH-REFUND-3");
+  const row = [...f.rows.values()][0]!;
+  assert.equal(row.state, "refunded");
+  assert.equal(row.refundStatus, "refunded");
+  assert.equal(row.refundTotalCents, row.total);
+  assert.equal(row.fulfillment, "review");
+  assert.equal(f.calls.confirm, 0);
 });
 test("verified PayPal capture-denied webhook marks the order failed without Printful access", async () => {
   const f = fixture(false, "live", false);
@@ -992,7 +1029,7 @@ function matchingSchema(): LedgerSchema {
         "CHECK (tenant_slug='tarris')",
         "CHECK(payload->>'id'=id AND payload->>'tenant'=tenant_slug)",
         "CHECK(payload->>'mode' IN ('live','sandbox'))",
-        "CHECK(payload->>'state' IN ('creating','created','paid','hold'))",
+        "CHECK(payload->>'state' IN ('creating','created','paid','hold','refunded','failed'))",
         "CHECK(payload ?& ARRAY['id','tenant','mode','state','merchantId','inputHash','total','subtotal','shipping','tax','createdAt'])",
       ].map((definition) => ({ type: "c", columns: [], definition })),
     ],
@@ -1036,6 +1073,13 @@ test("migration preflight distinguishes absence, compatible collision and incomp
     );
   }
   assert.equal(assessLedgerSchema(matchingSchema()).schemaCompatible, true);
+  const legacySchema = matchingSchema();
+  legacySchema.constraints = legacySchema.constraints.map((constraint) => ({
+    ...constraint,
+    definition: constraint.definition.replace(",'refunded','failed'", ""),
+  }));
+  assert.equal(assessLedgerSchema(legacySchema).schemaCompatible, false);
+  assert.ok(assessLedgerSchema(legacySchema).issues.some((issue) => issue.includes("refunded")));
 });
 test("migration preflight rejects missing roles and rolls back incomplete inspection", async () => {
   const missing = await preflightPayPalMigration({

@@ -95,7 +95,7 @@ export function assessLedgerSchema(schema: LedgerSchema | null) {
     /tenant_slug.*tarris/,
     /payload.*id.*tenant/,
     /mode.*live.*sandbox/,
-    /state.*creating.*created.*paid.*hold/,
+    /state.*'creating'.*'created'.*'paid'.*'hold'.*'refunded'.*'failed'/,
   ])
     if (!checks.some((x) => pattern.test(x)))
       issues.push("Required check constraint differs: " + pattern.source);
