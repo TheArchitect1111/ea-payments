@@ -14,34 +14,39 @@ const catalog: Tb3MerchProduct[] = [{
   ],
 }];
 const remote = (): Tb3PrintfulSyncProduct => ({
-  sync_product: { id: 123 },
+  sync_product: { id: 123, name: "Synthetic tee" },
   sync_variants: [
-    { id: 1001, variant_id: 2001, sku: "TEST-1", files: [{ id: 1 }] },
-    { id: 1002, variant_id: 2002, sku: "TEST-2", files: [{ id: 2 }] },
+    { id: 1001, variant_id: 2001, name: "Synthetic tee / Black / S", retail_price: "50.00", currency: "USD", sku: "", availability_status: "active", files: [{ type: "default" }, { type: "preview" }] },
+    { id: 1002, variant_id: 2002, name: "Synthetic tee / Black / M", retail_price: "50.00", currency: "USD", sku: "", availability_status: "active", files: [{ type: "default" }, { type: "preview" }] },
   ],
 });
 const audit = (value: Tb3PrintfulSyncProduct | undefined) =>
   auditTb3PrintfulCatalog(catalog, value ? new Map([[123, value]]) : new Map());
 
-test("correct Printful sync IDs and artwork pass without marking draft merch for sale", () => {
+test("exact sync mappings, color, size, retail, artwork pass even if Printful omits optional SKU", () => {
   const result = audit(remote());
   assert.deepEqual([
     result.productCount, result.expectedVariantCount, result.matchedVariantCount,
     result.verifiedVariantCount, result.verifiedProductCount, result.skuPresentCount,
-    result.readyToReview,
-  ], [1, 2, 2, 2, 1, 2, true]);
+    result.restrictedVariantCount, result.readyToReview,
+  ], [1, 2, 2, 2, 1, 0, 0, true]);
   assert.equal(catalog[0]!.status, "coming_soon");
   assert.equal(catalog[0]!.fulfillmentMappingVerified, false);
 });
 
-test("missing product, variant mismatch, duplicate remote, missing artwork and restricted status all fail closed", () => {
+test("missing/extra product variant, wrong identity, color, size, retail, or missing print artwork fail closed", () => {
   assert.equal(audit(undefined).readyToReview, false);
   for (const mutation of [
     (v: Tb3PrintfulSyncProduct) => { v.sync_product!.id = 9; },
+    (v: Tb3PrintfulSyncProduct) => { v.sync_product!.name = "Some other product"; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.variant_id = 999; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants!.push({ ...v.sync_variants![0]! }); },
+    (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.name = "Synthetic tee / White / S"; },
+    (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.name = "Synthetic tee / Black / L"; },
+    (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.retail_price = "49.00"; },
+    (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.currency = "CAD"; },
+    (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.files = [{ type: "preview" }]; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.files = []; },
-    (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.sku = ""; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.is_ignored = true; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.availability_status = "temporary_out_of_stock"; },
   ]) {
@@ -50,7 +55,32 @@ test("missing product, variant mismatch, duplicate remote, missing artwork and r
   }
 });
 
-test("catalog audit endpoint never operates in Production or submits any orders", () => {
+test("restricted inventory remains mapped, but cannot be sold under local stock rules", () => {
+  const restricted = structuredClone(catalog);
+  restricted[0]!.variants[0]!.availabilityStatus = "temporary_out_of_stock";
+  const provider = remote();
+  provider.sync_variants![0]!.availability_status = "temporary_out_of_stock";
+  const result = auditTb3PrintfulCatalog(restricted, new Map([[123, provider]]));
+  assert.equal(result.readyToReview, true);
+  assert.equal(result.verifiedVariantCount, 2);
+  assert.equal(result.restrictedVariantCount, 1);
+  assert.equal(result.products[0]!.issues.length, 0);
+});
+
+test("TB3 duffel 'Black' local listing must not be marked mapped if Printful variant says White", () => {
+  const duffel = structuredClone(catalog);
+  duffel[0]!.color = "Black";
+  duffel[0]!.variants = [{ id: 1001, catalogVariantId: 2001, size: "One size", price: 50 }];
+  const provider = remote();
+  provider.sync_variants = [{ id: 1001, variant_id: 2001,
+    name: "Synthetic tee / White / One size", retail_price: "50.00", currency: "USD",
+    files: [{ type: "default" }, { type: "preview" }] }];
+  const result = auditTb3PrintfulCatalog(duffel, new Map([[123, provider]]));
+  assert.equal(result.readyToReview, false);
+  assert.deepEqual(result.products[0]!.issues, ["provider_color_mismatch:1001"]);
+});
+
+test("catalog audit endpoint is Preview-only, credential-gated, GET-only", () => {
   const route = readFileSync("app/api/tb3/printful/catalog-audit/route.ts", "utf8");
   assert.match(route, /VERCEL_ENV !== "preview"/);
   assert.match(route, /release\/tb3-independent-blockers-20261130/);
@@ -60,11 +90,11 @@ test("catalog audit endpoint never operates in Production or submits any orders"
   assert.doesNotMatch(route, /export\s+(?:async\s+)?function\s+POST|export\s+const\s+POST|\/orders|\/confirm|TB3_PAYPAL_ENABLED\s*=/);
 });
 
-test("canonical local restricted availability takes precedence over remote stock state", () => {
-  const restricted = structuredClone(catalog);
-  restricted[0]!.variants[0]!.availabilityStatus = "temporary_out_of_stock";
-  const result = auditTb3PrintfulCatalog(restricted, new Map([[123, remote()]]));
-  assert.equal(result.readyToReview, false);
-  assert.equal(result.verifiedVariantCount, 1);
-  assert.equal(result.products[0]!.issues.includes("locally_restricted_variant:1001"), true);
+test("build-time provider audit cannot run in Production and never sends orders or secrets to logs", () => {
+  const script = readFileSync("scripts/tb3-printful-preview-build-audit.mts", "utf8");
+  assert.match(script, /process\.env\.VERCEL_ENV !== "preview"/);
+  assert.match(script, /process\.env\.VERCEL_GIT_COMMIT_REF !== BRANCH/);
+  assert.match(script, /method: "GET"/);
+  assert.doesNotMatch(script, /method: "POST"|\/orders|\/confirm/);
+  assert.doesNotMatch(script, /console\.log\(.*credential|print\(.*credential/);
 });
