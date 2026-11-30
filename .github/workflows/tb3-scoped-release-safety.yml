@@ -34,7 +34,7 @@ jobs:
       - name: Production dependency security audit
         run: |
           npm audit --omit=dev --json > tb3-release-audit.json || true
-          node -e 'const a=require("./tb3-release-audit.json");console.log("Release dependencies:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
+          node -e 'const a=require("./tb3-release-audit.json"),v=a.metadata?.vulnerabilities;console.log("Release dependencies:",JSON.stringify(v??{}));if(!v||v.total!==0)process.exit(1)'
       - name: Shared Next.js build
         run: npm run build
       - name: Preserve release audit
