@@ -132,7 +132,8 @@
     "test:brick-chassis-guard": "node scripts/guard-brick-chassis.mjs",
     "test:client-factory": "node --import tsx --test tests/client-factory.test.mts",
     "test:amanda-wiring": "node --import tsx --test tests/amanda-wiring.test.mts",
-    "test:comms-brick": "node --import tsx --test src/chassis/ea-comms-brick/__tests__/comms.brick.test.ts"
+    "test:comms-brick": "node --import tsx --test src/chassis/ea-comms-brick/__tests__/comms.brick.test.ts",
+    "postbuild": "node --import tsx scripts/tb3-printful-preview-build-audit.mts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.9",
