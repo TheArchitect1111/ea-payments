@@ -54,7 +54,18 @@ test("TB3 mobile public shop has no accidental horizontal overflow", { timeout: 
     await visit(page, "/tarris");
     await page.locator("#enter-site-btn").click({ timeout: 12000 });
     await page.locator("#tarris-splash-intro").waitFor({ state: "hidden", timeout: 13000 });
-    await page.locator("#merch").scrollIntoViewIfNeeded({ timeout: 15000 });
+    await page.locator("#merch-store article[data-product-id]").first().scrollIntoViewIfNeeded({ timeout: 15000 });
+    const firstMobileImage = page.locator("#merch-store article[data-product-id] img").first();
+    await firstMobileImage.evaluate(async (img: HTMLImageElement) => {
+      if (!img.complete) await Promise.race([
+        new Promise<void>((resolve) => {
+          img.addEventListener("load", () => resolve(), { once: true });
+          img.addEventListener("error", () => resolve(), { once: true });
+        }),
+        new Promise<void>(resolve => setTimeout(resolve, 12000)),
+      ]);
+    });
+    assert.ok(await firstMobileImage.evaluate((img: HTMLImageElement) => img.naturalWidth > 0), "Visible mobile product image failed to load");
     const overflow = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: window.innerWidth }));
     console.log("MOBILE_WIDTH:", JSON.stringify(overflow));
     assert.ok(overflow.content <= overflow.viewport + 8, `Horizontal overflow: ${JSON.stringify(overflow)}`);
