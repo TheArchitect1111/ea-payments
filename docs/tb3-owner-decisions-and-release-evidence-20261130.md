@@ -16,7 +16,7 @@ Status: **DRAFT / NO LIVE CHECKOUT AUTHORIZATION**. This records explicit decisi
 - The scoped release remains a DRAFT PR [#629](https://github.com/TheArchitect1111/ea-payments/pull/629). This is not a live release certification.
 
 ## Release blocks remaining
-- [ ] Merchant corrects PayPal Live OAuth (prior `INVALID_CLIENT_CREDENTIALS` 401), provides valid Live webhook/merchant identifiers privately and confirms payout authority.
+- [ ] Verify the *existing Production* PayPal Live Client ID/Secret using the authorized server-side diagnostic. An older HTTP 401 tested Preview credentials against Live and does **not** prove Production credentials invalid. Confirm actual Live merchant and webhook IDs and payout authority without repeating previously completed credential entry.
 - [ ] Establish **hosted** payment-ledger connectivity/tenant/restart/idempotency and webhook authenticity; Vercel environment read/write APIs currently return **403**.
 - [ ] Use an authorized Tarris viewer session to check actual HQ modules/navigation, role boundaries and booking inbox.
 - [ ] Confirm owner inbox deliverability with a real approved test email and shared sender configuration; do not count simulated sender tests as delivery.
