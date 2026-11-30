@@ -99,12 +99,38 @@ test("build-time provider audit cannot run in Production and never sends orders 
   assert.doesNotMatch(script, /console\.log\(.*credential|print\(.*credential/);
 });
 
-test("live-verified catalog preserves Coming Soon and quarantines the provider color-mismatched duffel", () => {
+test("live-verified Printful catalog retains checkout disabled after all 14 mappings", () => {
   const manifest = JSON.parse(readFileSync("public/tb3/merch/manifest.json", "utf8")) as Tb3MerchProduct[];
   assert.equal(manifest.length, 14);
   assert.equal(manifest.reduce((sum, p) => sum + p.variants.length, 0), 82);
-  assert.equal(manifest.filter((p) => p.fulfillmentMappingVerified === true).length, 13);
-  assert.deepEqual(manifest.filter((p) => p.fulfillmentMappingVerified !== true).map((p) => p.id), ["tb3-official-duffel-black"]);
+  assert.equal(manifest.filter((p) => p.fulfillmentMappingVerified === true).length, 14);
+  assert.deepEqual(manifest.filter((p) => p.fulfillmentMappingVerified !== true).map((p) => p.id), []);
   assert.ok(manifest.every((p) => p.status === "coming_soon"));
   assert.equal(manifest.flatMap((p) => p.variants).filter((v) => v.availabilityStatus === "temporary_out_of_stock").length, 2);
+});
+
+test("exact AOP duffel variant uses a white printable blank with black panel files", () => {
+  const item: Tb3MerchProduct = {
+    ...catalog[0]!, id: "tb3-official-duffel-black", name: "TB3 Official Duffel Bag - Black",
+    printfulProductId: 485116492, color: "Black", price: 110,
+    variants: [{ id: 5593683591, catalogVariantId: 12021, size: "One size", price: 110 }],
+  };
+  const remoteItem: Tb3PrintfulSyncProduct = {
+    sync_product: { id: 485116492, name: item.name },
+    sync_variants: [{
+      id: 5593683591, variant_id: 12021,
+      name: "TB3 Official Duffel Bag - Black / White / One size", retail_price: "110.00", currency: "USD",
+      availability_status: "active",
+      files: ["default", "back", "sides", "top", "bottom", "pocket", "preview"].map((type) => ({ type })),
+    }],
+  };
+  const yes = auditTb3PrintfulCatalog([item], new Map([[item.printfulProductId, remoteItem]]));
+  assert.equal(yes.verifiedProductCount, 1);
+  assert.equal(yes.readyToReview, true);
+  // No generalized color bypass: removing a black print panel or changing product ID fails.
+  remoteItem.sync_variants![0]!.files = [{ type: "default" }, { type: "preview" }];
+  assert.equal(auditTb3PrintfulCatalog([item], new Map([[item.printfulProductId, remoteItem]])).readyToReview, false);
+  remoteItem.sync_variants![0]!.files = ["default", "back", "sides", "top", "bottom", "pocket"].map(type => ({ type }));
+  remoteItem.sync_variants![0]!.id = 5593683592;
+  assert.equal(auditTb3PrintfulCatalog([item], new Map([[item.printfulProductId, remoteItem]])).readyToReview, false);
 });
