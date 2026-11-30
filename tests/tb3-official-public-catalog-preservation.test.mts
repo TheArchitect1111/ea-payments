@@ -13,8 +13,8 @@ test("TB3 storefront uses approved Printful catalog of 14 products, not deprecat
   assert.ok(products.every(p => Number.isInteger(p.printfulProductId) && p.printfulProductId > 0));
   assert.ok(products.every(p => p.status === "coming_soon"));
   assert.ok(products.every(p => existsSync("public/" + p.image.replace(/^\//, ""))));
-  assert.equal(products.filter(p => p.fulfillmentMappingVerified).length, 13);
-  assert.deepEqual(products.filter(p => !p.fulfillmentMappingVerified).map(p => p.id), ["tb3-official-duffel-black"]);
+  assert.equal(products.filter(p => p.fulfillmentMappingVerified).length, 14);
+  assert.equal(products.filter(p => !p.fulfillmentMappingVerified).length, 0);
 });
 
 test("public catalog is linked to live Printful provider draft without enabling checkout", () => {
