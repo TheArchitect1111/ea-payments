@@ -62,7 +62,16 @@ export function auditTb3PrintfulCatalog(
       matchedVariants++;
       if (typeof actual.sku === "string" && actual.sku.trim()) skuPresent++;
       const segments = typeof actual.name === "string" ? actual.name.split("/").map((s) => s.trim()) : [];
-      if (!same(segments.at(-2), product.color))
+      // This specific AOP duffel prints black panel art onto the supplier's WHITE base.
+      // Require all known panel placements; never generally treat White as Black.
+      const duffelWhitePrintBlank = product.id === "tb3-official-duffel-black" &&
+        product.printfulProductId === 485116492 && variant.id === 5593683591 &&
+        variant.catalogVariantId === 12021 && same(product.color, "Black") &&
+        same(remote?.sync_product?.name, "TB3 Official Duffel Bag - Black") &&
+        same(segments.at(-2), "White") &&
+        ["default", "back", "sides", "top", "bottom", "pocket"].every((type) =>
+          actual.files?.some((file) => file?.type === type));
+      if (!same(segments.at(-2), product.color) && !duffelWhitePrintBlank)
         issues.push("provider_color_mismatch:" + variant.id);
       if (!same(segments.at(-1), variant.size))
         issues.push("provider_size_mismatch:" + variant.id);
