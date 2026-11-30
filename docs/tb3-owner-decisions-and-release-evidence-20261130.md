@@ -26,3 +26,10 @@ Status: **DRAFT / NO LIVE CHECKOUT AUTHORIZATION**. This records explicit decisi
 - [ ] Approve and run a controlled real payment -> persistence -> signed webhook -> Printful -> refund path before enabling general checkout.
 
 **No live charges, fulfillment orders, secrets disclosed, or Production deployment are authorized by this document.**
+
+## TB3 Printful-only release hardening
+- Read-only hosted Preview audit found stale SEO and social metadata referring to **Bonfire** and 12 items, despite the verified 14-product Printful collection with checkout closed. Scoped release `app/tarris/layout.tsx` was updated to accurately describe the planned 14-product Printful collection and Coming Soon status. This remains Preview until release approval.
+- Generic `/portal/tarris` TB3 merch panel still offered a Bonfire CSV import and linked to retired Bonfire APIs; it has been converted to an explicitly closed PayPal-ready reporting placeholder. No sales, payments or reports are fabricated.
+- TB3-only legacy CSV POST route `/api/bricks/bonfire-csv-import` now responds **HTTP 410** without parsing or persisting records; GET remains **404**. External TB3 Bonfire sales/webhook routes are absent from this release source. Other tenants' Bonfire integrations remain untouched.
+- Replaced outdated TB3-only Bonfire-positive regression suite with negative policy checks for no imports, no provider UI, absent legacy webhook/sales endpoints and unaffected shared commerce module. The old positive suite had a failing mock import for `persistTenantInstall`; no security bypass was added to satisfy it.
+- The independent development branch remains separate from this scoped draft release. Customer checkout and Printful order creation stay disabled pending Live PayPal and merchant approvals.
