@@ -63,17 +63,26 @@ Verified in the connected EA Airtable **Efficiency Architects - Payments & Clien
 
 This remains separate from Production PayPal OAuth operator-token authorization. The latter must not be routed through an unverified TB3 HQ session.
 
-## 2026-11-30: Production Config values appear to be encrypted envelopes rather than usable literals
+## 2026-11-30: Production Config values: owner-confirmed literals (CORRECTION)
 
-The owner-provided, authenticated `vercel env ls production` output exposes **Config** previews (not Secret values) for the keys `TB3_PAYPAL_ENV`, `TB3_PAYPAL_ENABLED`, `TB3_PAYPAL_ORIGIN`, and `TB3_PRINTFUL_CATALOG_VERIFIED`. All four previews begin `eyJ2IjoidjIiLCJjIj…`; decoding only that already-visible, nonsecret prefix yields `{"v":"v2","c"`. This is the beginning of a **base64 JSON envelope**, not the plain literals expected by the current application. The full Config values were not retrieved, decrypted, or altered.
+**Owner verified the actual Production values directly in Vercel** after the earlier variable-listing artifact:
+- `TB3_PAYPAL_ENV` = `live` (confirmed)
+- `TB3_PAYPAL_ENABLED` = `false` (confirmed; **keep disabled** until all release gates pass)
+- `TB3_PAYPAL_ORIGIN` = `https://tb3.online` (confirmed)
+- `TB3_PRINTFUL_CATALOG_VERIFIED` = **not checked in that conversation**
 
-Code contracts:
-- `lib/tb3/paypal-oauth-config.ts` requires `TB3_PAYPAL_ENV === "live"` to even attempt read-only Production OAuth.
-- `lib/tb3/paypal-config.ts` requires `TB3_PAYPAL_ENABLED === "true"`, a literal `"live"` mode in Production, and `TB3_PAYPAL_ORIGIN` to parse as a real HTTPS origin.
-- `lib/tb3/paypal-runtime.ts` requires `TB3_PRINTFUL_CATALOG_VERIFIED === "true"`, plus funding, tax and ledger release gates.
+The earlier `eyJ2IjoidjIiLCJjIj…` prefix shown in an environment listing is **not** reliable evidence that the actual deployed values are encrypted JSON. Earlier language calling this a high-confidence Production misconfiguration was unsupported. **Do not ask the owner to recheck these three values or change them.** This correction supersedes the earlier inference.
 
-**Likely Production misconfiguration, high confidence from the visible prefix but not yet confirmed by a live variable-value read.** If these Config variables are actually delivered to the runtime as the same base64 envelope, even valid stored Live Client ID/Secret would fail the application gate before calling PayPal. Never interpret the earlier local OAuth 401 obtained with `[SENSITIVE]` placeholders as a merchant failure.
+The Production PayPal Live OAuth result is still unverified. Missing `TB3_PAYPAL_MERCHANT_ID` and `TB3_PAYPAL_WEBHOOK_ID` in the complete previously supplied Production key inventory, plus funding, tax, fulfillment authorization, merchant ledger and protected-runtime verification gates, continue to block general checkout. Because `TB3_PAYPAL_ENABLED=false`, checkout must stay closed by design.
 
-**Required remediation** when owner-authenticated Production environment-variable write access is available: verify the intended real values in the authorized configuration workflow, restore only the approved literal Config values (not decoded guesswork), preserve Secrets as Secrets, and deploy a provenance-verified/staged TB3 release before retesting the protected Production OAuth diagnostic. Do not reset live secrets, enable checkout, or copy Sandbox keys. The required Merchant ID and Webhook ID, tax-policy, funding, approval and ledger gates remain separate.
+## 2026-11-30: Latest verified non-merchant test and release status
 
-Because connected Vercel env-read calls still return 403, **no live variables were modified** as part of this finding.
+- Draft PR #629 at `791973e28f8f2ea96c2548b7d1fd21f53192ca5d` has GitHub CI run [46535847883](https://github.com/TheArchitect1111/ea-payments/actions/runs/46535847883): **platform-core, certified-assembly and platform-build all SUCCESS**.
+- Git-linked Vercel Preview for this commit, deployment `dpl_HNdKByV89CACHCossmZRA3Ujf3UA`, **READY**. Its `GET /api/tb3/paypal/config` returns HTTP 200 `{"available":false}`; the storefront correctly refuses to advertise checkout.
+- The Live Production deployment `dpl_5p6hfvfCyQ3rBH9E3M9oWFoNeuCM` remains READY, separate and unchanged. Its `GET /api/tb3/paypal/config` returns 404, indicating the commerce route is absent from its current build. **No deployment to Production was made**.
+- Read-only Supabase check: `public.tb3_workspaces` contains both Preview and Production TB3 workspace bindings for organization `recxUohHc16hPk1T3`; `public.tb3_paypal_orders` contains **zero** rows. This validates workspace registration, **not** the hosted payment runtime connection.
+- Read-only Airtable check: Tarris organization and portal Client Record are Active; one Active viewer membership exists for the org, but its identity does not match the EA operator login. This is a concrete login provisioning gap; owner access must use valid user provisioning, not bypass.
+- The draft OAuth config was tightened to reject literal `[SENSITIVE]` Vercel Secret export placeholders and regression tests added. These are dry-run synthetic tests, not a Live PayPal authentication result.
+- **Remaining merchant-owned dependencies:** authorized Live merchant account identification (including real merchant ID and webhook ID), payout ability, Printful funding/spend cap, concrete tax jurisdictions/rules, and approval/observation of a controlled real charge/refund/order test. **Do not assume the mother must repeat credential entry** when the real Production Client ID and Secret are already stored.
+- **Remaining independently fixable, but permission-gated:** Production environment write/secret-execution permission, authenticated read-only PayPal diagnostic, release provenance and cross-tenant staged deployment certification, authenticated HQ verification, hosted ledger / email / webhook integration checks. The connected Vercel environment API returns HTTP 403 and there is no protected operator token or tenant-admin session accessible to this agent; authorized intent does not grant an authentication credential.
+- **LAUNCH READY: NO.** Live checkout remains disabled intentionally. No further screenshots or repetitive checking of known settings is warranted.
