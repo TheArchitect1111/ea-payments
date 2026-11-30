@@ -1,0 +1,74 @@
+name: TB3 Combined Dependency Security Certification
+
+on:
+  push:
+    branches:
+      - work/tb3-live-launch-20261130
+    paths:
+      - ".github/workflows/tb3-combined-security-candidate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  combined-security:
+    name: Validate combined security upgrade, no deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      CI: "true"
+      TB3_PAYPAL_ENABLED: "false"
+      TB3_MERCH_DRAFT_FULFILLMENT_APPROVED: "false"
+      TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED: "false"
+    steps:
+      - name: Check out TB3 development branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Apply independently validated dependency updates in disposable runner
+        run: |
+          npm pkg set 'dependencies.zod=^4.6.7' 'overrides.zod=^4.6.7' 'overrides.minimatch=^11.0.9' 'overrides.uuid=^11.1.1'
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm ci --ignore-scripts
+          npm audit --omit=dev --json > tb3-combined-security-audit.json || true
+          node -e 'const a=require("./tb3-combined-security-audit.json");console.log("Combined production vulnerabilities:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
+          git diff -- package.json package-lock.json > tb3-combined-security.patch
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Validate TB3 PayPal, HQ, chassis and Printful tests
+        run: |
+          node --import tsx --test tests/tb3-paypal.test.mts
+          npm run test:tb3-commerce-hq
+          npm run test:tb3-brick-wire
+          node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
+      - name: Check shared tenant safety
+        run: npm run test:tenant-safety
+      - name: Check experience creation engine
+        run: npm run test:experience-creation-engine
+      - name: Validate full Next.js application build
+        run: npm run build
+      - name: Publish tested combined patch only if production high severity is zero
+        run: |
+          node -e 'const a=require("./tb3-combined-security-audit.json");const v=a.metadata?.vulnerabilities;if(!v||v.high!==0||v.total>=11){console.error("Combined candidate not certified",v);process.exit(1)}'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git diff --cached --quiet && { echo "No combined changes"; exit 1; }
+          git commit -m "security(tb3): candidate combined dependency hardening"
+          git push origin HEAD:refs/heads/work/tb3-combined-security-candidate-20261130
+      - name: Preserve full audit and patch evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tb3-combined-dependency-security
+          path: |
+            tb3-combined-security-audit.json
+            tb3-combined-security.patch
+          if-no-files-found: ignore
+          retention-days: 7
