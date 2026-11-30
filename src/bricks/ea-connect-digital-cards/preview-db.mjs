@@ -48,10 +48,10 @@ async function verifyBoundary(client){
  from pg_roles r where r.rolname=session_user`,[privateSchemas]);
  const v=rows[0];if(!v||v.login_role!=='ea_factory_preview_runtime'||v.rolsuper||v.rolbypassrls||v.private_schema||v.private_table)throw Error('Preview role boundary denied');
 }
-async function transaction(work){
+async function transaction(work,{rollbackOnly=false}={}){
  const client=await getPool().connect();
  try{await client.query('BEGIN');await verifyBoundary(client);await client.query('SET LOCAL ROLE ea_factory_preview_app');const role=await client.query('SELECT current_user as role');if(role.rows[0]?.role!=='ea_factory_preview_app')throw Error('Unexpected runtime role');
- const result=await work(client);await client.query('COMMIT');return result;
+ const result=await work(client);await client.query(rollbackOnly?'ROLLBACK':'COMMIT');return result;
  }catch(e){try{await client.query('ROLLBACK')}catch{}throw e}finally{client.release()}
 }
 async function withSignedTransaction(actor,work){
@@ -115,4 +115,40 @@ export async function probeHostedRuntime(){
    return {status:'PASS',checks:['pinned TLS and runtime login','AYF boundary','unsigned private access denied','signing key inaccessible','signed context verified','signed nonmember denied','public projection available','forged signature denied']};
   });
  }catch(e){const allowed=new Set(['ENETUNREACH','EHOSTUNREACH','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID','28P01','28000','XX000','42501','3F000','42P01','57014']);return {status:'FAIL',stage,code:allowed.has(e?.code)?e.code:'CHECK_FAILED'};}finally{if(pool){const p=pool;pool=undefined;await p.end()}}
+}
+
+/** Hosted fixture test. One transaction, always rolled back; never creates portal users or sends messages. */
+export async function probeHostedCardLifecycle(){
+ if(!cardFeatureEnabled())return {status:'DISABLED'};
+ const fixture='ea-connect-hosted-probe@example.invalid';
+ let stage='fixture-membership';
+ try{
+  const key=Buffer.from(process.env.EA_FACTORY_PREVIEW_CONTEXT_SECRET||'','base64url');
+  if(key.length<32)throw Error('Signing configuration missing');
+  const actor={tenantId:synthetic,ownerId:fixture,role:'admin',active:true,admitted:true};
+  const exp=String(Math.floor(Date.now()/1000)+120);
+  const sig=createHmac('sha256',key).update(['ea_factory_preview:v1',synthetic,fixture,exp].join('\n')).digest('hex');
+  return await transaction(async db=>{
+   await db.query("select set_config('ea_factory_preview.organization_id',$1,true),set_config('ea_factory_preview.actor_email',$2,true),set_config('ea_factory_preview.context_expires_at',$3,true),set_config('ea_factory_preview.context_signature',$4,true)",[synthetic,fixture,exp,sig]);
+   const m=await db.query("select role from ea_factory_preview.memberships where organization_id=$1 and actor_email=$2 and status='active'",[synthetic,fixture]);
+   if(!m.rows.length)return {status:'NOT_PROVISIONED'};
+   if(m.rows[0].role!=='admin')throw Error('Unexpected fixture role');
+   const repo=makeCardRepository(async(a,work)=>{if(a.tenantId!==synthetic||a.ownerId!==fixture)throw Error('Fixture mismatch');return work(db)});
+   const check=(ok)=>{if(!ok)throw Error('Fixture assertion failed')};
+   check(await repo.current(actor)===null);
+   const id=randomUUID(), fields={name:'EA Connect Test',title:'Synthetic',organization:'EA Fixture',phone:'+15550123456',email:'card@example.invalid',website:'https://example.invalid',showPhone:false,showEmail:true,showWebsite:false};
+   stage='create';let card=await repo.mutate(actor,id,0,'create',fields);check(card.revision===1&&card.published===null);
+   check((await db.query('select id from ea_factory_preview.connect_public_cards where id=$1',[id])).rowCount===0);
+   stage='publish';card=await repo.mutate(actor,id,1,'publish');check(card.revision===2);
+   const publicRow=(await db.query('select name,phone,email,website from ea_factory_preview.connect_public_cards where id=$1',[id])).rows[0];
+   check(publicRow?.name===fields.name&&publicRow.phone===''&&publicRow.email===fields.email&&publicRow.website==='');
+   stage='edit';card=await repo.mutate(actor,id,2,'save',{...fields,name:'Private Draft Edit'});check(card.revision===3);
+   check((await db.query('select name from ea_factory_preview.connect_public_cards where id=$1',[id])).rows[0].name===fields.name);
+   stage='stale';let stale=false;try{await repo.mutate(actor,id,2,'save',fields)}catch(e){stale=/revision conflict/i.test(String(e))}check(stale);
+   stage='revoke';card=await repo.mutate(actor,id,3,'unpublish');check(card.revision===4&&card.published===null);
+   check((await db.query('select id from ea_factory_preview.connect_public_cards where id=$1',[id])).rowCount===0);
+   stage='rollback';
+   return {status:'PASS',checks:['draft created','draft not public','publish','contact privacy','private revision','stale revision denied','unpublish','public revocation'],retention:'transaction rolled back'};
+  },{rollbackOnly:true});
+ }catch{return {status:'FAIL',stage}}finally{if(pool){const p=pool;pool=undefined;await p.end()}}
 }
