@@ -41,6 +41,7 @@ test("missing product, variant mismatch, duplicate remote, missing artwork and r
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.variant_id = 999; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants!.push({ ...v.sync_variants![0]! }); },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.files = []; },
+    (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.sku = ""; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.is_ignored = true; },
     (v: Tb3PrintfulSyncProduct) => { v.sync_variants![0]!.availability_status = "temporary_out_of_stock"; },
   ]) {
@@ -57,4 +58,13 @@ test("catalog audit endpoint never operates in Production or submits any orders"
   assert.match(route, /authorize\(request, false\)/);
   assert.match(route, /method: "GET"/);
   assert.doesNotMatch(route, /export\s+(?:async\s+)?function\s+POST|export\s+const\s+POST|\/orders|\/confirm|TB3_PAYPAL_ENABLED\s*=/);
+});
+
+test("canonical local restricted availability takes precedence over remote stock state", () => {
+  const restricted = structuredClone(catalog);
+  restricted[0]!.variants[0]!.availabilityStatus = "temporary_out_of_stock";
+  const result = auditTb3PrintfulCatalog(restricted, new Map([[123, remote()]]));
+  assert.equal(result.readyToReview, false);
+  assert.equal(result.verifiedVariantCount, 1);
+  assert.equal(result.products[0]!.issues.includes("locally_restricted_variant:1001"), true);
 });
