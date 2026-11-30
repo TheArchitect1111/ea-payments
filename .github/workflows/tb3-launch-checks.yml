@@ -12,6 +12,7 @@ on:
       - "tests/tb3-*.test.mts"
       - "package.json"
       - "package-lock.json"
+      - "scripts/tb3-*.mjs"
       - ".github/workflows/tb3-launch-checks.yml"
   workflow_dispatch:
 
@@ -54,7 +55,7 @@ jobs:
         run: node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
       - name: Build application (no deploy)
         run: npm run build
-      - name: Security audit report (advisory, non-blocking)
+      - name: Dependency security audit (report only, not release approval)
         if: always()
         run: |
           npm audit --omit=dev --json > tb3-dependency-audit.json || true
@@ -68,113 +69,3 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  security-remediation-preview:
-    name: Preview dependency security fixes (no push)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    env:
-      CI: "true"
-      TB3_PAYPAL_ENABLED: "false"
-      TB3_MERCH_DRAFT_FULFILLMENT_APPROVED: "false"
-      TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED: "false"
-    steps:
-      - name: Check out TB3 branch
-        uses: actions/checkout@v4
-      - name: Install Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-      - name: Install locked dependencies
-        run: npm ci --ignore-scripts
-      - name: Attempt compatible security fixes in disposable runner
-        run: |
-          npm audit fix > tb3-audit-fix-output.txt 2>&1 || true
-          # Restore development-only test tools if npm's audit resolution prunes them.
-          npm install --include=dev --ignore-scripts --no-audit
-          npm audit --omit=dev --json > tb3-audit-after.json || true
-          node -e 'const a=require("./tb3-audit-after.json"); console.log("After candidate fix:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
-          git diff -- package.json package-lock.json > tb3-dependency-fix.patch
-          git status --short package.json package-lock.json
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Verify payment simulation with attempted security fixes
-        run: node --import tsx --test tests/tb3-paypal.test.mts
-      - name: Verify TB3 commerce, HQ and restricted variants
-        run: |
-          npm run test:tb3-commerce-hq
-          npm run test:tb3-brick-wire
-          node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
-      - name: Verify production build
-        run: npm run build
-      - name: Save candidate security evidence, without committing
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tb3-security-remediation-preview
-          path: |
-            tb3-audit-fix-output.txt
-            tb3-audit-after.json
-            tb3-dependency-fix.patch
-          if-no-files-found: ignore
-          retention-days: 7
-
-  postcss-security-candidate:
-    name: Validate isolated patched PostCSS
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: write
-    env:
-      CI: "true"
-      TB3_PAYPAL_ENABLED: "false"
-      TB3_MERCH_DRAFT_FULFILLMENT_APPROVED: "false"
-      TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED: "false"
-    steps:
-      - name: Check out TB3 branch
-        uses: actions/checkout@v4
-      - name: Install Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-      - name: Apply isolated PostCSS security override (not committed)
-        run: |
-          npm pkg set "overrides.postcss=^8.5.34"
-          npm install --package-lock-only --ignore-scripts --no-audit
-          npm ci --ignore-scripts
-          npm audit --omit=dev --json > tb3-postcss-audit.json || true
-          node -e 'const a=require("./tb3-postcss-audit.json");console.log("PostCSS candidate vulnerabilities:",JSON.stringify(a.metadata?.vulnerabilities??{}))'
-          git diff -- package.json package-lock.json > tb3-postcss-candidate.patch
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Validate TB3 simulations and integrations
-        run: |
-          node --import tsx --test tests/tb3-paypal.test.mts
-          npm run test:tb3-commerce-hq
-          npm run test:tb3-brick-wire
-          node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
-      - name: Validate build
-        run: npm run build
-      - name: Publish verified security fix to an isolated branch
-        if: success()
-        run: |
-          node -e 'const a=require("./tb3-postcss-audit.json");if((a.metadata?.vulnerabilities?.high??99)>=5){console.error("High-severity findings did not decrease; no candidate branch is published");process.exit(1)}'
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          git diff --cached --quiet && { echo "No dependency patch was generated"; exit 1; }
-          git commit -m "security(tb3): test-scoped PostCSS dependency patch"
-          git push origin HEAD:refs/heads/work/tb3-postcss-security-candidate-20261130
-      - name: Save isolated remediation evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tb3-postcss-security-candidate
-          path: |
-            tb3-postcss-audit.json
-            tb3-postcss-candidate.patch
-          if-no-files-found: ignore
-          retention-days: 7
