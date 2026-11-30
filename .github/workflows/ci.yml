@@ -21,6 +21,8 @@ jobs:
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
+      - name: Use npm 11 for secure cross-Node lockfile
+        run: npm install -g npm@11
       - run: npm ci
       - name: Airtable read hardening
         run: npm run test:airtable-read-hardening
@@ -45,6 +47,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
+      - name: Use npm 11 for secure cross-Node lockfile
+        run: npm install -g npm@11
       - run: npm ci
       - name: Capability standard
         run: node scripts/test-capability-standard.mjs
@@ -83,6 +87,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
+      - name: Use npm 11 for secure cross-Node lockfile
+        run: npm install -g npm@11
       - run: npm ci
       - name: Install Chromium for complete preflight
         run: npx playwright install --with-deps chromium
