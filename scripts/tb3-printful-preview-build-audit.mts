@@ -25,6 +25,28 @@ if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !=
         catalog.some((p) => p.provider !== "printful" || !Number.isSafeInteger(p.printfulProductId) || p.printfulProductId <= 0)) {
         print("LOCAL_CATALOG_INCOMPLETE");
       } else {
+        // Confirm whether the public TB3 red/white catalog also exists anywhere in this store.
+        // Product names and IDs only; no account, billing, order, or customer information.
+        try {
+          const inventoryResponse = await fetch("https://api.printful.com/store/products?limit=100&offset=0", {
+            method: "GET",
+            headers: { Authorization: "Bearer " + credential, "X-PF-Store-Id": "18945233", Accept: "application/json" },
+            redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+          });
+          if (!inventoryResponse.ok) throw new Error("inventory HTTP status " + inventoryResponse.status);
+          const inventory = await inventoryResponse.json() as {
+            code?: number; result?: Array<{ id?: number; name?: string; variants?: number }>;
+            paging?: { total?: number; limit?: number; offset?: number };
+          };
+          if (inventory.code !== 200 || !Array.isArray(inventory.result)) throw new Error("inventory response invalid");
+          print("STORE_PRODUCT_INVENTORY", {
+            storeId: 18945233, totalReported: inventory.paging?.total ?? null,
+            returnedCount: inventory.result.length,
+            products: inventory.result.map((p) => ({ id: p.id, name: p.name, variants: p.variants })),
+          });
+        } catch {
+          print("STORE_PRODUCT_INVENTORY_UNAVAILABLE");
+        }
         const remote = new Map<number, Tb3PrintfulSyncProduct>();
         const failures: Array<{ product: string; httpStatus: number }> = [];
         // Concurrency cap: 3 GET-only metadata calls at a time.
