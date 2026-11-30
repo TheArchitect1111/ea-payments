@@ -51,3 +51,14 @@ Evidence: owner-authenticated Vercel CLI `vercel env ls production --scope the-a
 **What requires merchant input:** A merchant with authority must confirm or provision the proper Live PayPal REST application/merchant and webhook identifiers using secure Vercel settings, and approve any controlled real money test. Do not ask for credentials already stored; do not request them in chat. Printful's 14 products/82 variants have been independently verified, but manufacturing account funding and paid live fulfillment have not.
 
 **Status: LAUNCH READY = NO.** No new live charges, refunds, merchandise orders, webhook integrations or Production deployment occurred in this reconciliation.
+
+## 2026-11-30: TB3 HQ membership reconciliation (read-only)
+
+Verified in the connected EA Airtable **Efficiency Architects - Payments & Clients** base:
+- Organizations record `recxUohHc16hPk1T3`: portal slug `tarris`, **Active**.
+- The Memberships table, filtered to the exact organization record ID, returns **one** record, role `viewer`, status `active`.
+- That active viewer's account is **not** the EA operator login email used in this project's owner correspondence. The organization's `Owner Email` field is not populated in the inspected record.
+- This gives concrete evidence of an **identity/membership mismatch** explaining why the EA operator cannot simply log into Tarris HQ. It does **not** prove the viewer lacks access or the complete login flow is broken.
+- No account was created, no membership elevated, and no authentication bypass added. Secure resolution requires verifying the intended operator identity/role and connecting it through the ordinary authorized provisioning/sign-in flow; never simply grant arbitrary admin access because an owner says login is broken.
+
+This remains separate from Production PayPal OAuth operator-token authorization. The latter must not be routed through an unverified TB3 HQ session.
