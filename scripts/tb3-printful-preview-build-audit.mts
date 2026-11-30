@@ -102,7 +102,7 @@ if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !=
           if (typeof duffelThumbnail === "string") {
             try {
               const u = new URL(duffelThumbnail);
-              if (u.protocol === "https:" && ["files.cdn.printful.com", "files.printful.com"].includes(u.hostname) && !u.search)
+              if (u.protocol === "https:" && ["files.cdn.printful.com", "files.printful.com"].includes(u.hostname) && u.pathname !== "/" && /\.(png|jpe?g|webp)$/i.test(u.pathname) && !u.search)
                 print("DUFFEL_PUBLIC_THUMBNAIL", { url: duffelThumbnail });
             } catch { /* Ignore unexpected provider thumbnail URL */ }
           }
