@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createTb3PayPalOAuthDiagnostic } from "../lib/tb3/paypal-oauth-diagnostic";
+import { tb3PayPalOAuthConfig } from "../lib/tb3/paypal-oauth-config";
 
 const config = { mode: "live" as const, clientId: "test-client", secret: "synthetic-test-secret" };
 
@@ -62,4 +63,33 @@ test("OAuth diagnostic classifies invalid client credentials without returning s
 test("OAuth diagnostic sanitizes other provider errors and transport outages", async () => {
   assert.deepEqual(await harness({ status: 503 }).diagnostic(), { status: "FAIL", httpStatus: 503, errorCategory: "OAUTH_REJECTED" });
   assert.deepEqual(await harness({ reject: true }).diagnostic(), { status: "FAIL", httpStatus: 0, errorCategory: "OAUTH_UNAVAILABLE" });
+});
+
+test("Production OAuth config rejects local Secret placeholders and encoded Config envelopes", () => {
+  const names = ["TB3_PAYPAL_ENV", "TB3_PAYPAL_CLIENT_ID", "TB3_PAYPAL_CLIENT_SECRET"] as const;
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]])) as Record<string, string | undefined>;
+  try {
+    process.env.TB3_PAYPAL_ENV = "live";
+    process.env.TB3_PAYPAL_CLIENT_ID = "[SENSITIVE]";
+    process.env.TB3_PAYPAL_CLIENT_SECRET = "synthetic-test-secret";
+    assert.equal(tb3PayPalOAuthConfig(), null, "redacted client ID must be blocked");
+
+    process.env.TB3_PAYPAL_CLIENT_ID = "synthetic-test-client";
+    process.env.TB3_PAYPAL_CLIENT_SECRET = "[SENSITIVE]";
+    assert.equal(tb3PayPalOAuthConfig(), null, "redacted client secret must be blocked");
+
+    // A base64-encoded JSON envelope is not the literal live mode.
+    process.env.TB3_PAYPAL_CLIENT_SECRET = "synthetic-test-secret";
+    process.env.TB3_PAYPAL_ENV = "eyJ2IjoidjIiLCJjIj";
+    assert.equal(tb3PayPalOAuthConfig(), null, "opaque Config envelope must not select live");
+
+    process.env.TB3_PAYPAL_ENV = "live";
+    assert.deepEqual(tb3PayPalOAuthConfig(), config, "valid synthetic literal config still works");
+  } finally {
+    for (const name of names) {
+      const old = previous[name];
+      if (old === undefined) delete process.env[name];
+      else process.env[name] = old;
+    }
+  }
 });
