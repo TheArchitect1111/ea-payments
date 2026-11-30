@@ -63,10 +63,12 @@ if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !=
           // Print placement fees, taxes, payment fees, shipping, discounts NOT included.
         };
       });
+      for (const item of report) output("PRODUCT_BASE_COST_ESTIMATE", item);
       output("BASE_COST_ESTIMATE", {
         estimateOnly: true, excludes: ["additional_print_placements", "shipping", "tax", "payment_fees", "discounts"],
         productCount: products.length, catalogProductCount: productIds.length,
-        mappedCostVariants: report.reduce((n, p) => n + p.knownBaseCosts, 0), products: report,
+        mappedCostVariants: report.reduce((n, p) => n + p.knownBaseCosts, 0),
+        negativeBaseCostSpreadProducts: report.filter((p) => p.minimumGrossSpreadUsd !== null && p.minimumGrossSpreadUsd < 0).map((p) => p.product),
       });
     } catch {
       output("BASE_COST_UNAVAILABLE");
