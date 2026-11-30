@@ -1,4 +1,5 @@
 import { registerTb3Event } from '@/lib/tb3/brick-events';
+import { sendTb3BookingNotice } from '@/lib/tb3/booking-notification';
 import type { NextRequest } from 'next/server';
 import { bookingSchema } from '@/lib/tb3/contracts';
 import { db, workspace, handled, json, body, sameOrigin, authorize, Tb3Error } from '@/lib/tb3/server';
@@ -15,7 +16,9 @@ export async function POST(req: NextRequest) { return handled(async () => {
     name:record.contact_name,email:record.contact_email,phone:record.phone,status:'submitted',
     source:manual?'tb3-hq-booking':'tb3-public-booking'});
   if(!tracked.ok)throw new Tb3Error(503,'Booking saved, tracking delivery unavailable.');
-  // Notification is a log only, no outbound email or contact details in logs.
-  console.info('TB3 inquiry email notification queued as log only');
+  // Saved inquiry and chassis event are authoritative; do not turn a mail
+  // failure into a false "booking not saved" response.
+  const notification = await sendTb3BookingNotice(record.request_id);
+  if (notification === 'not_configured') console.warn('TB3 booking notifications require an approved TB3_BOOKING_NOTIFICATION_EMAIL');
   return json({ok:true,result},201);
 }); }
