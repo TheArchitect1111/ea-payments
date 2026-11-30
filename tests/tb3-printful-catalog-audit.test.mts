@@ -98,3 +98,13 @@ test("build-time provider audit cannot run in Production and never sends orders 
   assert.doesNotMatch(script, /method: "POST"|\/orders|\/confirm/);
   assert.doesNotMatch(script, /console\.log\(.*credential|print\(.*credential/);
 });
+
+test("live-verified catalog preserves Coming Soon and quarantines the provider color-mismatched duffel", () => {
+  const manifest = JSON.parse(readFileSync("public/tb3/merch/manifest.json", "utf8")) as Tb3MerchProduct[];
+  assert.equal(manifest.length, 14);
+  assert.equal(manifest.reduce((sum, p) => sum + p.variants.length, 0), 82);
+  assert.equal(manifest.filter((p) => p.fulfillmentMappingVerified === true).length, 13);
+  assert.deepEqual(manifest.filter((p) => p.fulfillmentMappingVerified !== true).map((p) => p.id), ["tb3-official-duffel-black"]);
+  assert.ok(manifest.every((p) => p.status === "coming_soon"));
+  assert.equal(manifest.flatMap((p) => p.variants).filter((v) => v.availabilityStatus === "temporary_out_of_stock").length, 2);
+});
