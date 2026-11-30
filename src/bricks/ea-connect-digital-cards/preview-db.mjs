@@ -35,7 +35,7 @@ function getPool(){
  const ca=process.env.EA_FACTORY_PREVIEW_DATABASE_CA_PEM;
  if(!ca||!ca.includes('BEGIN CERTIFICATE'))throw Error('Preview CA missing');
  // Do not pass connectionString: URL SSL parameters must never override TLS verification.
- pool=new pg.Pool({host:'aws-0-us-east-2.pooler.supabase.com',port:5432,user:name+'.'+project,password:decodeURIComponent(url.password),database:'postgres',ssl:{ca:[...rootCertificates,ca],rejectUnauthorized:true,servername:'aws-0-us-east-2.pooler.supabase.com'},max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:10000,statement_timeout:5000});
+ pool=new pg.Pool({host:'aws-1-us-east-2.pooler.supabase.com',port:5432,user:name+'.'+project,password:decodeURIComponent(url.password),database:'postgres',ssl:{ca:[...rootCertificates,ca],rejectUnauthorized:true,servername:'aws-1-us-east-2.pooler.supabase.com'},max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:10000,statement_timeout:5000});
  return pool;
 }
 const privateSchemas=['ayf_client_private','ayf_delivery_private','ayf_workflow_private'];
