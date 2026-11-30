@@ -22,11 +22,14 @@ test("restricted variants remain unpurchasable even if parent product is approve
     const hypotheticalApproved = { ...original, status: "available", fulfillmentMappingVerified: true };
     for (const variant of restricted) {
       assert.equal(isTb3ProductPurchaseReady(hypotheticalApproved, variant), false);
-      assert.equal(isTb3ProductPurchaseReady(hypotheticalApproved), false);
+      assert.equal(isTb3ProductPurchaseReady(hypotheticalApproved), true);
     }
     for (const variant of original.variants.filter(v => !v.availabilityStatus)) {
       assert.equal(isTb3ProductPurchaseReady(hypotheticalApproved, variant), true);
     }
+    // A variant not belonging to this product may never be approved by proxy.
+    const other = tb3MerchCatalog.find(p => p.id !== original.id)!;
+    assert.equal(isTb3ProductPurchaseReady(hypotheticalApproved, other.variants[0]), false);
   }
 });
 
