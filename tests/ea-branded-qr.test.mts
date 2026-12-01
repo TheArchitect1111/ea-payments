@@ -24,3 +24,13 @@ test('both PNG and SVG artwork are generated', async () => {
 
 import { logoPlacement } from '../lib/bricks/ea-branded-qr';
 test('logo knockout is centered and at most 14 percent of symbol width',()=>{for(let n=21;n<=177;n+=4){const p=logoPlacement(n);assert.ok(p.size/n<=0.14);assert.equal(p.start+p.size/2,4+n/2);}});
+
+import { createBrandedQrSvg } from '../lib/bricks/ea-branded-qr';
+test('branded SVG embeds only a bounded PNG and emits synthetic scan fixture',async()=>{
+ const logo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAX0lEQVR4nO2WQQoAIAgE2+j/X7ZbBEFKaLLgnILAhdEwiEiLpIdW/xEw1gmAY91lnl9RBaiMy539DV4mkF9Rag92TsvGDvErqgAV6xQ9b1Z+Rak9cNnS/IoqQAX1+dWYXM4SQxqFEkkAAAAASUVORK5CYII=';
+ const svg=await createBrandedQrSvg('https://efficiencyarchitects.online/',logo);
+ assert.match(svg,/<image href="data:image\/png;base64,/);
+ assert.match(svg,/<rect x=/);
+ await assert.rejects(()=>createBrandedQrSvg('https://efficiencyarchitects.online/','data:image/svg+xml,<svg/>'));
+ if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='feature/ea-branded-qr-20261201') console.log('[EA-QR-SCAN-FIXTURE]',Buffer.from(svg).toString('base64'));
+});
