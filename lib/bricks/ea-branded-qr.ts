@@ -23,3 +23,42 @@ export async function createQrArtwork(raw: string) {
   ]);
   return { destination, png, svg };
 }
+
+/** Normalize user-selected raster artwork locally. Never embed arbitrary SVG or remote URLs. */
+export async function normalizeQrLogo(file: File): Promise<string> {
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Choose a PNG, JPEG or WebP image under 5 MB.');
+ const bitmap=await createImageBitmap(file);
+ try {
+  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image processing unavailable.');
+  const ratio=Math.min(128/bitmap.width,128/bitmap.height);
+  const w=bitmap.width*ratio,h=bitmap.height*ratio;
+  ctx.drawImage(bitmap,(128-w)/2,(128-h)/2,w,h);
+  const data=canvas.toDataURL('image/png');if(data.length>100000)throw Error('Logo is too complex.');
+  return data;
+ }finally{bitmap.close();}
+}
+export function logoPlacement(modules:number){
+ // Keep the white knockout below 15% of symbol width and away from finder patterns.
+ const size=Math.max(1,Math.floor(modules*0.14));
+ return {size,start:4+(modules-size)/2};
+}
+export async function createBrandedQrArtwork(raw:string,logo:string=''){
+ const art=await createQrArtwork(raw);
+ if(!logo)return art;
+ if(logo.length>100000||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logo))throw Error('Invalid logo.');
+ const modules=QRCode.create(art.destination,{errorCorrectionLevel:'H'}).modules.size;
+ const {size,start}=logoPlacement(modules);
+ const pad=size*0.1;
+ const svg=art.svg.replace('</svg>',`<rect x="${start}" y="${start}" width="${size}" height="${size}" fill="#fff"/><image href="${logo}" x="${start+pad}" y="${start+pad}" width="${size-2*pad}" height="${size-2*pad}" preserveAspectRatio="xMidYMid meet"/></svg>`);
+ const img=new Image();
+ const loaded=new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(Error('Logo render failed.'));});
+ const src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+ try{
+  img.src=src;await loaded;
+  const canvas=document.createElement('canvas');canvas.width=(modules+8)*12;canvas.height=canvas.width;
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image processing unavailable.');
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  return {...art,svg,png:canvas.toDataURL('image/png')};
+ }finally{URL.revokeObjectURL(src);}
+}
