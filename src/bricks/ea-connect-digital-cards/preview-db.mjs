@@ -125,14 +125,14 @@ export async function probeHostedCardLifecycle(){
  try{
   const key=Buffer.from(process.env.EA_FACTORY_PREVIEW_CONTEXT_SECRET||'','base64url');
   if(key.length<32)throw Error('Signing configuration missing');
-  const actor={tenantId:synthetic,ownerId:fixture,role:'admin',active:true,admitted:true};
+  const actor={tenantId:synthetic,ownerId:fixture,role:'staff',active:true,admitted:true};
   const exp=String(Math.floor(Date.now()/1000)+120);
   const sig=createHmac('sha256',key).update(['ea_factory_preview:v1',synthetic,fixture,exp].join('\n')).digest('hex');
   return await transaction(async db=>{
    await db.query("select set_config('ea_factory_preview.organization_id',$1,true),set_config('ea_factory_preview.actor_email',$2,true),set_config('ea_factory_preview.context_expires_at',$3,true),set_config('ea_factory_preview.context_signature',$4,true)",[synthetic,fixture,exp,sig]);
    const m=await db.query("select role from ea_factory_preview.memberships where organization_id=$1 and actor_email=$2 and status='active'",[synthetic,fixture]);
    if(!m.rows.length)return {status:'NOT_PROVISIONED'};
-   if(m.rows[0].role!=='admin')throw Error('Unexpected fixture role');
+   if(m.rows[0].role!=='staff')throw Error('Unexpected fixture role');
    const repo=makeCardRepository(async(a,work)=>{if(a.tenantId!==synthetic||a.ownerId!==fixture)throw Error('Fixture mismatch');return work(db)});
    const check=(ok)=>{if(!ok)throw Error('Fixture assertion failed')};
    check(await repo.current(actor)===null);
