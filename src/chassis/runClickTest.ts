@@ -1,6 +1,6 @@
 import { createStagingAdapters } from './adapters/staging.adapter';
 import { clickTest } from './clickTest';
-import type { Brick, BrickHealth } from './BrickInterface';
+import { BRICK_IDS, type Brick } from './BrickInterface';
 import type { CatalogSource } from './adapters/catalog.adapter';
 import { authAdapter } from './adapters/auth.adapter';
 import { lmsAdapter } from './adapters/lms.adapter';
@@ -29,6 +29,11 @@ export async function runClickTest(clientConfig: ClientConfig, mode: 'live' | 'c
   const courseId = Object.keys(clientConfig.prices)[0];
   if (!courseId || !Number.isSafeInteger(clientConfig.prices[courseId]) ||
       clientConfig.prices[courseId] <= 0) throw Error('Positive client price contract required');
+  if (mode === 'contract') {
+    const sockets = BRICK_IDS.map(id => ({ id }));
+    const result = await clickTest(await createStagingAdapters(clientConfig, sockets), courseId);
+    return { ...result, clientId: clientConfig.id, verificationType: 'CONTRACT ONLY', productionEligible: false };
+  }
   const bricks: Brick[] = [
     authAdapter, lmsAdapter, createBillingAdapter(clientConfig.prices),
     createCatalogAdapter(clientConfig.catalogSource), menuAdapter,
@@ -36,9 +41,8 @@ export async function runClickTest(clientConfig: ClientConfig, mode: 'live' | 'c
     createJaneAdapter(clientConfig), amazonAdapter, previewAdapter,
     productionGateAdapter, chassisCertAdapter,
   ];
-  const checkedBricks = mode === 'contract' ? await createStagingAdapters(clientConfig, bricks) : bricks;
-  const result = await clickTest(checkedBricks, courseId, 'stripe-test');
-  return { ...result, clientId: clientConfig.id, verificationType: mode === 'contract' ? 'CONTRACT ONLY' : 'live', productionEligible: mode === 'live' && result.passed };
+  const result = await clickTest(bricks, courseId, 'stripe-test');
+  return { ...result, clientId: clientConfig.id, verificationType: 'live', productionEligible: result.passed };
 }
 
 /** CLI: npx tsx src/chassis/runClickTest.ts --client=<client-id> */
