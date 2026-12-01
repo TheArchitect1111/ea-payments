@@ -10,6 +10,8 @@ import { invitedAmandaPortalIdentity } from '@/lib/amanda-catherine/invited-lear
 import { getAmandaAssignedAudience } from '@/lib/amanda-catherine/client-access';
 import { amandaOwnerPortalIdentity } from '@/lib/amanda-catherine/owner-identities';
 
+import { isFactoryPreviewPortalTarget, resolveFactoryPreviewPortalLogin } from '@/lib/factory-preview-portal-login';
+
 export const dynamic = 'force-dynamic';
 
 const PORTAL_AUTH_DEAD_ENDS = new Set([
@@ -104,6 +106,16 @@ export async function POST(req: NextRequest) {
   }
 
   if (realm === 'portal') {
+    if (isFactoryPreviewPortalTarget(next)) {
+      const preview = await resolveFactoryPreviewPortalLogin(email);
+      if (!preview) return NextResponse.json({ error: 'Active Factory Preview portal membership is required.' }, { status: 403 });
+      try {
+        const started = await begin2FA({ realm: 'portal', email, data: { slug: preview.slug, next } });
+        return NextResponse.json({ ok: true, mode: 'otp', pendingToken: started.pendingToken, maskedEmail: started.maskedEmail });
+      } catch {
+        return NextResponse.json({ error: 'Could not send login code.' }, { status: 503 });
+      }
+    }
     const ownerIdentity = amandaOwnerPortalIdentity(email);
     const assignedAmandaAccess = isAmandaLearningTarget(next)
       ? await getAmandaAssignedAudience('amanda-catherine', email)

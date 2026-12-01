@@ -11,6 +11,8 @@ import { resolveAdminIdentity, resolvePortalIdentity } from '@/lib/org-provision
 import { resolvePortalPostLoginPath } from '@/lib/portal-post-login';
 import { getAmandaAssignedAudience } from '@/lib/amanda-catherine/client-access';
 
+import { isFactoryPreviewPortalTarget, resolveFactoryPreviewPortalLogin } from '@/lib/factory-preview-portal-login';
+
 export const dynamic = 'force-dynamic';
 
 function isAmandaLearningTarget(next?: string) {
@@ -59,6 +61,20 @@ export async function POST(req: NextRequest) {
     if (payload.realm === 'portal') {
       const originalSlug = payload.data.slug;
       if (!originalSlug) return NextResponse.json({ error: 'Invalid session.' }, { status: 400 });
+
+      if (isFactoryPreviewPortalTarget(payload.data.next)) {
+        const preview = await resolveFactoryPreviewPortalLogin(payload.email);
+        if (!preview || originalSlug !== preview.slug) {
+          return NextResponse.json({ error: 'Active Factory Preview portal membership is required.' }, { status: 403 });
+        }
+        const token = await signSession(preview);
+        if (!token) return NextResponse.json({ error: 'Session signing failed.' }, { status: 500 });
+        const next = safePortalReturnPath(payload.data.next) || `/portal/${preview.slug}`;
+        const res = NextResponse.json({ ok: true, slug: preview.slug, next });
+        res.cookies.set(makeSessionCookie(token));
+        return res;
+      }
+
 
       // Normalize Amanda course access at verification time too. This makes OTP
       // login resilient to an older EA portal identity or a pending token that
