@@ -221,13 +221,27 @@ export function createPayPalHandlers(
         );
         return reply(result, result.status === "pending" ? 202 : 200);
       } catch (error) {
+        const sandboxReason = error instanceof Error && [
+          "Order unavailable",
+          "Invalid order identity",
+          "Payment requires review",
+          "Provider order unavailable",
+          "PayPal merchant or amount mismatch",
+          "PayPal breakdown mismatch",
+          "PayPal delivery address mismatch",
+          "PayPal capture mismatch",
+          "PayPal capture not settled or reversed",
+          "Capture identity changed",
+        ].includes(error.message) ? error.message : error instanceof PayPalError ? "PayPal provider request failed" : "Sandbox ledger or provider verification failed";
         return reply(
           {
             error:
               error instanceof PayPalError &&
               error.issue === "INSTRUMENT_DECLINED"
                 ? "Your funding source was declined. Choose another method in PayPal."
-                : "Payment could not be verified. Check payment status before trying another checkout.",
+                : rt.sandboxTestItem && rt.config.mode === "sandbox"
+                  ? sandboxReason
+                  : "Payment could not be verified. Check payment status before trying another checkout.",
           },
           503,
         );

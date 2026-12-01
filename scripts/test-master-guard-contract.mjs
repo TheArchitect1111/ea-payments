@@ -101,6 +101,8 @@ if (finalParentSha === 'f6573d85dccc6668f2be138f14a5f449d5effaf9') {
   assert.deepEqual(finalChangedFiles, orderReadDiagnosticFiles, 'order-read diagnostic commit may contain only the exact route, handler, transport adapter, and security tests');
 } else if (finalParentSha === '16c879e7fb493e049967144e62948bf05c5b93e7') {
   assert.deepEqual(finalChangedFiles, sandboxRecoveryCleanupFiles, 'Sandbox recovery cleanup must remove only the temporary recovery path, service method and its tests while preserving Preview gating');
+} else if (execFileSync('git', ['rev-parse', 'HEAD^^{tree}'], { encoding: 'utf8' }).trim() === '801949d0cd55874c3b0d8912ccd8082b89981c5f') {
+  assert.deepEqual(finalChangedFiles, ['lib/tb3/paypal-http.ts', 'scripts/test-master-guard-contract.mjs', 'scripts/vercel-ignore-work-branches.mjs']);
 } else if (execFileSync('git', ['rev-parse', 'HEAD^^{tree}'], { encoding: 'utf8' }).trim() === '371104e2fec02c3bb55671bd384698318dbd0312') {
   assert.deepEqual(finalChangedFiles, ['scripts/test-master-guard-contract.mjs', 'scripts/vercel-ignore-work-branches.mjs']);
 } else {

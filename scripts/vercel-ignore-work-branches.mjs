@@ -298,6 +298,14 @@ function isApprovedTb3SandboxOriginPreviewRevision() {
     changed === 'scripts/test-master-guard-contract.mjs\nscripts/vercel-ignore-work-branches.mjs';
 }
 
+function isApprovedTb3SandboxCaptureEvidencePreviewRevision() {
+  if (branch !== 'work/tb3-commerce-hq-20261109' || target !== 'preview' || !/^[a-f0-9]{40}$/i.test(deploymentSha)) return false;
+  const changed = gitText(['diff-tree', '--no-commit-id', '--name-only', '-r', deploymentSha]);
+  return gitText(['rev-parse', 'HEAD']) === deploymentSha &&
+    gitText(['rev-parse', `${deploymentSha}^^{tree}`]) === '801949d0cd55874c3b0d8912ccd8082b89981c5f' &&
+    changed === 'lib/tb3/paypal-http.ts\nscripts/test-master-guard-contract.mjs\nscripts/vercel-ignore-work-branches.mjs';
+}
+
 // Work branches remain ignored unless an exact, SHA-bound Preview exception
 // below matches its approved parent and complete changed-file set.
 if (branch.startsWith('work/') &&
@@ -312,7 +320,8 @@ if (branch.startsWith('work/') &&
     !isApprovedTb3SandboxOrderReadDiagnosticPreviewRevision() &&
     !isApprovedTb3SandboxOrderReadDiagnosticCleanupPreviewRevision() &&
     !isApprovedTb3SandboxRecoveryCleanupPreviewRevision() &&
-    !isApprovedTb3SandboxOriginPreviewRevision()) {
+    !isApprovedTb3SandboxOriginPreviewRevision() &&
+    !isApprovedTb3SandboxCaptureEvidencePreviewRevision()) {
   console.log(`[EA Build Space] Ignoring Vercel deployment for local-only branch: ${branch}`);
   process.exit(0);
 }
