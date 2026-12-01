@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createQrArtwork, validateQrDestination, qrFilename } from '../lib/bricks/ea-branded-qr';
+
+test('valid destination is canonicalized', () => {
+  assert.equal(validateQrDestination(' https://efficiencyarchitects.online '), 'https://efficiencyarchitects.online/');
+  assert.equal(validateQrDestination('https://example.com/path?a=1'), 'https://example.com/path?a=1');
+});
+test('unsafe and malformed links fail closed', () => {
+  for (const link of ['', 'javascript:alert(1)', 'data:text/html,test', '//example.com', 'https://user:pass@example.com', 'https://example.com/\npath', 'https://example.com/'+ 'a'.repeat(512)]) assert.throws(()=>validateQrDestination(link));
+});
+test('filenames are bounded and safe', () => {
+  assert.equal(qrFilename('../ EA & Client', 'svg'), 'ea-client.svg');
+  assert.equal(qrFilename('!!!', 'png'), 'ea-qr.png');
+  assert.ok(qrFilename('x'.repeat(100),'svg').length <= 68);
+});
+test('both PNG and SVG artwork are generated', async () => {
+  const art = await createQrArtwork('https://efficiencyarchitects.online/');
+  assert.match(art.png, /^data:image\/png;base64,/);
+  assert.match(art.svg, /<svg\b/);
+  assert.match(art.svg, /viewBox="0 0 \d+ \d+"/);
+  assert.equal(art.destination,'https://efficiencyarchitects.online/');
+});
