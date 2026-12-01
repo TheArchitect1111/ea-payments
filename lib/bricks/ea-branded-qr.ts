@@ -43,14 +43,20 @@ export function logoPlacement(modules:number){
  const size=Math.max(1,Math.floor(modules*0.14));
  return {size,start:4+(modules-size)/2};
 }
-export async function createBrandedQrArtwork(raw:string,logo:string=''){
+export async function createBrandedQrSvg(raw:string,logo:string=''){
  const art=await createQrArtwork(raw);
- if(!logo)return art;
+ if(!logo)return art.svg;
  if(logo.length>100000||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logo))throw Error('Invalid logo.');
  const modules=QRCode.create(art.destination,{errorCorrectionLevel:'H'}).modules.size;
  const {size,start}=logoPlacement(modules);
  const pad=size*0.1;
- const svg=art.svg.replace('</svg>',`<rect x="${start}" y="${start}" width="${size}" height="${size}" fill="#fff"/><image href="${logo}" x="${start+pad}" y="${start+pad}" width="${size-2*pad}" height="${size-2*pad}" preserveAspectRatio="xMidYMid meet"/></svg>`);
+ return art.svg.replace('</svg>',`<rect x="${start}" y="${start}" width="${size}" height="${size}" fill="#fff"/><image href="${logo}" x="${start+pad}" y="${start+pad}" width="${size-2*pad}" height="${size-2*pad}" preserveAspectRatio="xMidYMid meet"/></svg>`);
+}
+export async function createBrandedQrArtwork(raw:string,logo:string=''){
+ const art=await createQrArtwork(raw);
+ if(!logo)return art;
+ const svg=await createBrandedQrSvg(art.destination,logo);
+ const modules=QRCode.create(art.destination,{errorCorrectionLevel:'H'}).modules.size;
  const img=new Image();
  const loaded=new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(Error('Logo render failed.'));});
  const src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
