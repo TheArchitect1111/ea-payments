@@ -11,6 +11,7 @@ export type PayPalRuntime = {
   service: ReturnType<typeof paypalService>;
   verify: (headers: Headers, event: unknown) => Promise<boolean>;
   sandboxTestItem?: boolean;
+  sandboxPreviewOrigins?: readonly string[];
   sandboxPayeeDiagnostic?: () => Promise<unknown>;
   sandboxOrderReadDiagnostic?: () => Promise<unknown>;
 };
@@ -95,9 +96,13 @@ export function createPayPalHandlers(
       return false;
     }
   };
-  const buyer = (req: Request, rt: PayPalRuntime) =>
-    req.headers.get("origin") === rt.config.origin &&
-    new URL(req.url).origin === rt.config.origin;
+  const buyer = (req: Request, rt: PayPalRuntime) => {
+    const origin = req.headers.get("origin");
+    if (!origin || new URL(req.url).origin !== origin) return false;
+    return origin === rt.config.origin ||
+      (rt.config.mode === "sandbox" && rt.sandboxTestItem === true &&
+        rt.sandboxPreviewOrigins?.includes(origin) === true);
+  };
   return {
     async sandboxPayeeDiagnostic(req: Request) {
       if (!sandboxPayeeDiagnosticScope()) return reply({ error: "Not found." }, 404);
@@ -142,7 +147,7 @@ export function createPayPalHandlers(
     async sandboxTestSession(req: Request) {
       const rt = getRuntime();
       if (!rt?.sandboxTestItem || rt.config.mode !== "sandbox") return reply({ error: "Sandbox certification is unavailable." }, 404);
-      if (new URL(req.url).origin !== rt.config.origin || req.headers.get("origin") !== rt.config.origin)
+      if (!buyer(req, rt))
         return reply({ error: "Request origin denied." }, 403);
       if (!rateAllowed("sandbox-session")) return reply({ error: "Please wait before trying again." }, 429);
       if (req.method === "DELETE") {

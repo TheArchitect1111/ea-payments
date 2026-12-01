@@ -122,6 +122,11 @@ export function getPayPalRuntime() {
       config,
       service,
       sandboxTestItem,
+      ...(sandboxTestItem ? {
+        sandboxPreviewOrigins: [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+          .filter((host): host is string => Boolean(host && /^[a-z0-9-]+\.vercel\.app$/i.test(host)))
+          .map(host => `https://${host}`),
+      } : {}),
       ...(sandboxTestItem ? { sandboxPayeeDiagnostic: () => runTb3SandboxPayeeDiagnostic(request, config.merchantId) } : {}),
       ...(sandboxTestItem ? { sandboxOrderReadDiagnostic: () => runTb3SandboxOrderReadDiagnostic(request, config.merchantId) } : {}),
       verify: (headers: Headers, event: unknown) =>

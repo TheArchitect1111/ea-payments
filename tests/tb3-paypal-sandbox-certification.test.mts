@@ -176,6 +176,17 @@ test("temporary test identity is Preview-session-only, expires, and grants no HQ
   }));
   assert.equal(create.status, 200);
   assert.equal(calls.creates, 1);
+  const alias = "https://tb3-sandbox-branch.vercel.app";
+  runtime.sandboxPreviewOrigins = [alias];
+  const aliasRequest = (origin: string, cookie?: string) => new Request(`${alias}/api/tb3/paypal/orders`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify({ cart: [{ variantId: TB3_PAYPAL_SANDBOX_TEST_VARIANT_ID, quantity: 1 }] }),
+  });
+  assert.equal((await handlers.create(aliasRequest(alias, cookiePair))).status, 200);
+  assert.equal((await handlers.create(aliasRequest("https://attacker.example", cookiePair))).status, 403);
+  assert.equal((await handlers.create(aliasRequest(alias))).status, 403);
+  assert.equal(calls.creates, 2);
   const wrongOrigin = await handlers.sandboxTestSession(new Request("https://preview.example/api/tb3/paypal/sandbox-test-session", {
     method: "POST", headers: { origin: "https://attacker.example", "content-type": "application/json" }, body: JSON.stringify({ token }),
   }));
