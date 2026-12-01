@@ -32,5 +32,5 @@ test('branded SVG embeds only a bounded PNG and emits synthetic scan fixture',as
  assert.match(svg,/<image href="data:image\/png;base64,/);
  assert.match(svg,/<rect x=/);
  await assert.rejects(()=>createBrandedQrSvg('https://efficiencyarchitects.online/','data:image/svg+xml,<svg/>'));
- if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='feature/ea-branded-qr-20261201') console.log('[EA-QR-SCAN-FIXTURE]',Buffer.from(svg).toString('base64'));
+ if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='feature/ea-branded-qr-20261201') {const fixture=Buffer.from(svg).toString('base64');for(let i=0;i<fixture.length;i+=900)console.log('[EA-QR-SCAN-CHUNK]',i/900,fixture.slice(i,i+900));}
 });
