@@ -88,6 +88,17 @@ test('pins the connection to the AYF Sandbox project and dedicated runtime role'
   assert.throws(() => validateFactoryPreviewDatabaseUrl(''), /is required/);
 });
 
+test('prepares the IPv4 session pooler for the same dedicated sandbox role', () => {
+  const host = 'aws-1-us-east-2.pooler.supabase.com';
+  const direct = new URL(url);
+  const pooled = new URL(validateFactoryPreviewDatabaseUrl(url, host));
+  assert.equal(pooled.hostname, host);
+  assert.equal(pooled.username, `${FACTORY_PREVIEW_RUNTIME_ROLE}.${FACTORY_PREVIEW_PROJECT_REF}`);
+  assert.equal(pooled.port, '5432');
+  assert.equal(pooled.password, direct.password);
+  assert.throws(() => validateFactoryPreviewDatabaseUrl(url, 'db.example.invalid'), /Connect hostname/);
+});
+
 test('signed context binds actor, tenant, expiry, and the versioned canonical payload', () => {
   const signed = signFactoryPreviewContext({ organizationId: contextA.organizationId, actorEmail: 'a@example.invalid' }, contextSecret, 1800000000);
   assert.deepEqual(signed, signFactoryPreviewContext({ organizationId: contextA.organizationId, actorEmail: 'a@example.invalid' }, contextSecret, 1800000000));
