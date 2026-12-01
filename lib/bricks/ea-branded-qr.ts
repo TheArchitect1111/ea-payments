@@ -40,7 +40,8 @@ export async function normalizeQrLogo(file: File): Promise<string> {
 }
 export function logoPlacement(modules:number){
  // Keep the white knockout below 15% of symbol width and away from finder patterns.
- const size=Math.max(1,Math.floor(modules*0.14));
+ let size=Math.max(1,Math.floor(modules*0.10));
+ if(size%2!==modules%2)size=Math.max(1,size-1);
  return {size,start:4+(modules-size)/2};
 }
 export async function createBrandedQrSvg(raw:string,logo:string=''){
@@ -50,7 +51,8 @@ export async function createBrandedQrSvg(raw:string,logo:string=''){
  const modules=QRCode.create(art.destination,{errorCorrectionLevel:'H'}).modules.size;
  const {size,start}=logoPlacement(modules);
  const pad=size*0.1;
- return art.svg.replace('</svg>',`<rect x="${start}" y="${start}" width="${size}" height="${size}" fill="#fff"/><image href="${logo}" x="${start+pad}" y="${start+pad}" width="${size-2*pad}" height="${size-2*pad}" preserveAspectRatio="xMidYMid meet"/></svg>`);
+ const pixels=(modules+8)*12;
+ return art.svg.replace('<svg ',`<svg width="${pixels}" height="${pixels}" xmlns:xlink="http://www.w3.org/1999/xlink" `).replace('</svg>',`<rect x="${start}" y="${start}" width="${size}" height="${size}" fill="#fff"/><image href="${logo}" xlink:href="${logo}" x="${start+pad}" y="${start+pad}" width="${size-2*pad}" height="${size-2*pad}" preserveAspectRatio="xMidYMid meet"/></svg>`);
 }
 export async function createBrandedQrArtwork(raw:string,logo:string=''){
  const art=await createQrArtwork(raw);
