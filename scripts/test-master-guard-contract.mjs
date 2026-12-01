@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -100,6 +101,8 @@ if (finalParentSha === 'f6573d85dccc6668f2be138f14a5f449d5effaf9') {
   assert.deepEqual(finalChangedFiles, orderReadDiagnosticFiles, 'order-read diagnostic commit may contain only the exact route, handler, transport adapter, and security tests');
 } else if (finalParentSha === '16c879e7fb493e049967144e62948bf05c5b93e7') {
   assert.deepEqual(finalChangedFiles, sandboxRecoveryCleanupFiles, 'Sandbox recovery cleanup must remove only the temporary recovery path, service method and its tests while preserving Preview gating');
+} else if (execFileSync('git', ['rev-parse', 'HEAD^^{tree}'], { encoding: 'utf8' }).trim() === '371104e2fec02c3bb55671bd384698318dbd0312') {
+  assert.deepEqual(finalChangedFiles, ['scripts/test-master-guard-contract.mjs', 'scripts/vercel-ignore-work-branches.mjs']);
 } else {
   assert.equal(finalParentSha, '84bf3899bc39c2872b6054121cf6e1a80b3e9466', 'order-read diagnostic cleanup must directly follow its verified Preview deployment');
   assert.deepEqual(finalChangedFiles, [

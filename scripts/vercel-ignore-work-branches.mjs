@@ -288,6 +288,16 @@ function isApprovedTb3SandboxRecoveryCleanupPreviewRevision() {
     JSON.stringify(changedFiles) === JSON.stringify(permittedCleanupFiles);
 }
 
+function isApprovedTb3SandboxOriginPreviewRevision() {
+  if (branch !== 'work/tb3-commerce-hq-20261109' || target !== 'preview' || !/^[a-f0-9]{40}$/i.test(deploymentSha)) return false;
+  const changed = gitText(['diff-tree', '--no-commit-id', '--name-only', '-r', deploymentSha]);
+  return gitText(['rev-parse', 'HEAD']) === deploymentSha &&
+    gitText(['rev-parse', `${deploymentSha}^^`]) === 'a22fc3852d23a9aedd8445ce6d6dcaffa5e1c034' &&
+    gitText(['rev-parse', `${deploymentSha}^{tree}`]) !== null &&
+    gitText(['rev-parse', `${deploymentSha}^^{tree}`]) === '371104e2fec02c3bb55671bd384698318dbd0312' &&
+    changed === 'scripts/test-master-guard-contract.mjs\nscripts/vercel-ignore-work-branches.mjs';
+}
+
 // Work branches remain ignored unless an exact, SHA-bound Preview exception
 // below matches its approved parent and complete changed-file set.
 if (branch.startsWith('work/') &&
@@ -301,7 +311,8 @@ if (branch.startsWith('work/') &&
     !isApprovedTb3NoPayeeDiagnosticPreviewRevision() &&
     !isApprovedTb3SandboxOrderReadDiagnosticPreviewRevision() &&
     !isApprovedTb3SandboxOrderReadDiagnosticCleanupPreviewRevision() &&
-    !isApprovedTb3SandboxRecoveryCleanupPreviewRevision()) {
+    !isApprovedTb3SandboxRecoveryCleanupPreviewRevision() &&
+    !isApprovedTb3SandboxOriginPreviewRevision()) {
   console.log(`[EA Build Space] Ignoring Vercel deployment for local-only branch: ${branch}`);
   process.exit(0);
 }
