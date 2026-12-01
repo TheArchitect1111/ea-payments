@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import FactoryPreviewRecoveryCheck from './FactoryPreviewRecoveryCheck';
 import { cookies } from 'next/headers';
 import { EA_ADMIN_COOKIE, verifyAdminSession } from '@/lib/ea-admin-auth';
 import { redirectToAdminLogin } from '@/lib/admin-redirect';
@@ -90,6 +91,7 @@ export default async function ExecutiveFactoryPage({
       </section>
 
       <div className="mx-auto max-w-6xl space-y-8 px-6 py-8">
+        {process.env.VERCEL_ENV === 'preview' && <FactoryPreviewRecoveryCheck />}
         <section className="border border-neutral-200 bg-white p-5">
           <p className="text-xs font-bold uppercase tracking-[0.24em]" style={{ color: GOLD }}>
             Begin with the opportunity
