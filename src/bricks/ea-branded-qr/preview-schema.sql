@@ -30,6 +30,8 @@ create function ea_factory_preview.qr_redirect(p_id uuid) returns text
  as $$ update ea_factory_preview.qr_campaigns set scans=scans+1 where id=p_id and active returning destination $$;
 revoke all on function ea_factory_preview.qr_redirect(uuid) from public, anon, authenticated;
 grant execute on function ea_factory_preview.qr_redirect(uuid) to ea_factory_preview_app;
+grant ea_qr_preview_redirect to postgres;
 grant create on schema ea_factory_preview to ea_qr_preview_redirect;
 alter function ea_factory_preview.qr_redirect(uuid) owner to ea_qr_preview_redirect;
 revoke create on schema ea_factory_preview from ea_qr_preview_redirect;
+revoke ea_qr_preview_redirect from postgres;
