@@ -21,3 +21,6 @@ test('both PNG and SVG artwork are generated', async () => {
   assert.match(art.svg, /viewBox="0 0 \d+ \d+"/);
   assert.equal(art.destination,'https://efficiencyarchitects.online/');
 });
+
+import { logoPlacement } from '../lib/bricks/ea-branded-qr';
+test('logo knockout is centered and at most 14 percent of symbol width',()=>{for(let n=21;n<=177;n+=4){const p=logoPlacement(n);assert.ok(p.size/n<=0.14);assert.equal(p.start+p.size/2,4+n/2);}});
