@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminActionFromRequest } from '@/lib/admin-session-guard';
 import { getOrganizationById } from '@/lib/organizations';
 import { findMembership } from '@/lib/memberships';
-import { factoryProjectWorkflowMode, isFactorySyntheticSameOrigin, resolveFactoryMembership } from '@/lib/factory-synthetic-project-access.mjs';
+import { factoryProjectWorkflowMode, isFactorySyntheticSameOrigin, resolveFactoryAdminMembership } from '@/lib/factory-synthetic-project-access.mjs';
 import { createFactoryProjectWorkflowProfile } from '@/src/chassis/factoryProjectProfile';
 import type { FactoryProjectWorkflowProfile } from '@/src/chassis/FactoryProjectInterface';
 
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const { projectId } = await params;
   let profile: FactoryProjectWorkflowProfile | undefined;
   try {
-    const scope = await resolveFactoryMembership({
+    const scope = await resolveFactoryAdminMembership({
       actor: auth.user,
       organizationId: auth.user.orgId,
       minimumRole: 'admin',
