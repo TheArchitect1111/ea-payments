@@ -69,3 +69,32 @@ export async function withSignedTransaction(actor,work){
  return work(db);
  });
 }
+
+export async function certifyQrPreview(){
+ if(!qrFeatureEnabled())throw Error('QR Preview storage configuration unavailable');
+ previewOrigin();
+ const key=Buffer.from(process.env.EA_FACTORY_PREVIEW_CONTEXT_SECRET||'','base64url');
+ if(key.length<32)throw Error('Signing configuration missing');
+ const actor='ea-connect-hosted-probe@example.invalid';
+ const exp=String(Math.floor(Date.now()/1000)+120);
+ const sig=createHmac('sha256',key).update(['ea_factory_preview:v1',synthetic,actor,exp].join('\n')).digest('hex');
+ const id=randomUUID();
+ const check=(ok,label)=>{if(!ok)throw Error('QR certification: '+label)};
+ try{return await transaction(async db=>{
+  check((await db.query('select count(*)::int as n from ea_factory_preview.qr_campaigns')).rows[0].n===0,'unsigned isolation');
+  await db.query("select set_config('ea_factory_preview.organization_id',$1,true),set_config('ea_factory_preview.actor_email',$2,true),set_config('ea_factory_preview.context_expires_at',$3,true),set_config('ea_factory_preview.context_signature',$4,true)",[synthetic,actor,exp,sig]);
+  check((await db.query('select ea_factory_preview.context_is_valid() as valid')).rows[0].valid===true,'signed context');
+  await db.query('insert into ea_factory_preview.qr_campaigns(id,organization_id,owner_email,client_name,label,destination) values($1,$2,$3,$4,$5,$6)',[id,synthetic,actor,'Synthetic','QR certification','https://example.invalid/first']);
+  const resolve=async()=> (await db.query('select ea_factory_preview.qr_redirect($1::uuid) as dest',[id])).rows[0].dest;
+  check(await resolve()==='https://example.invalid/first','first redirect');
+  check((await db.query("update ea_factory_preview.qr_campaigns set destination='https://example.invalid/second',revision=revision+1 where id=$1 and revision=1",[id])).rowCount===1,'edit');
+  check((await db.query('update ea_factory_preview.qr_campaigns set revision=revision+1 where id=$1 and revision=1',[id])).rowCount===0,'stale revision denied');
+  check(await resolve()==='https://example.invalid/second','stable redirect');
+  check(Number((await db.query('select scans from ea_factory_preview.qr_campaigns where id=$1',[id])).rows[0].scans)===2,'scan counts');
+  await db.query('update ea_factory_preview.qr_campaigns set active=false where id=$1',[id]);
+  check(await resolve()===null,'deactivation');
+  await db.query("select set_config('ea_factory_preview.context_signature',$1,true)",['0'.repeat(64)]);
+  check((await db.query('select count(*)::int as n from ea_factory_preview.qr_campaigns where id=$1',[id])).rows[0].n===0,'forged context denied');
+  return {status:'PASS',checks:9,fixture:'rollback-only'};
+ },{rollbackOnly:true});}finally{if(pool){const p=pool;pool=undefined;await p.end();}}
+}
