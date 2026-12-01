@@ -4,9 +4,9 @@
 import Link from "next/link";
 import { ChassisPreview } from "./chassis-preview";
 import BookingForm from "./book/booking-form";
-import merchCatalog from "@/public/tb3/merch/manifest.json";
+import { tb3MerchCatalog } from "@/lib/tb3/merch-catalog";
 import { Tb3FilmGrid } from "./tb3-film";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const pillars = [
   ["ATHLETE", "Discipline in the classroom. Determination on the court.", "LEARN MORE"],
@@ -36,7 +36,13 @@ const pillarAssets: Record<string, ImageAsset[]> = {
     { id: "community-secondary", asset: "OFFICIAL_12_KIDS_ART.png", alt: "Young people working on art together", ratio: "aspect-[4/3]" },
   ],
 };
-const merchProducts = merchCatalog;
+type MerchProduct = { id: string; image: string; label: string; price: string; redImage?: string };
+const merchProducts: MerchProduct[] = tb3MerchCatalog.map(product => ({
+  id: product.id,
+  image: product.image,
+  label: product.name,
+  price: "$" + product.price.toFixed(2),
+}));
 const nav = ["HOME", "ATHLETE", "STORY", "BRAND", "NIL", "COMMUNITY", "MEDIA", "MERCH", "FUTURE"];
 
 type ImageAsset = { id: string; asset: string; alt: string; ratio?: string };
@@ -56,16 +62,21 @@ function ImageSlot({ id, asset, alt, ratio = "aspect-[4/5]", hero = false }: Ima
     <img id={id} src={`/images/tb3-official/${asset}`} alt={alt} style={{ objectPosition }} className={`absolute inset-0 h-full w-full ${hero ? "object-contain" : "object-cover"}`} loading={hero ? "eager" : "lazy"} />
   </div>;
 }
-function MerchProductCard({ product, index }: { product: (typeof merchProducts)[number]; index: number }) {
-  return <article className="min-w-0" data-product-id={product.id}>
+function MerchProductCard({ product, index }: { product: MerchProduct; index: number }) {
+  const [red, setRed] = useState(false);
+  const image = red && product.redImage ? product.redImage : product.image;
+  const label = red && product.redImage ? "TB3 CAP - RED" : product.label;
+  return <article className="min-w-0">
     <div id={`merch-${index + 1}`} className="aspect-square overflow-hidden bg-[#E5E5E5] p-[10px]">
-      <img src={product.image} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
+      {image ? <img src={image.startsWith("/") ? image : image.startsWith("tb3/") ? `/${image}` : `/merch/${image}`} alt={label} className="h-full w-full object-contain" loading="lazy" /> : <div role="img" aria-label={`${label} artwork pending`} className="flex h-full w-full items-center justify-center bg-black px-4 text-center text-sm font-bold tracking-wider text-white">TB3 SIGNATURE COLLECTION</div>}
     </div>
-    <p className="mt-3 text-xs font-bold tracking-wide">{product.name} <span className="font-normal">${product.price.toFixed(2)} USD</span></p>
-    <span aria-label="Merchandise ordering coming soon"
-      className="mt-3 inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md bg-[#A51C30]/80 px-3 py-2 text-xs font-bold tracking-[0.12em] text-white">
-      COMING SOON
-    </span>
+    <p className="mt-3 text-[9px] font-bold tracking-wider">{product.label} <span className="font-normal">{product.price}</span></p>
+    <span aria-label="Merchandise ordering coming soon" className="mt-3 inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md bg-[#A51C30]/80 px-3 py-2 text-xs font-bold tracking-[0.12em] text-white">COMING SOON</span>
+    {product.redImage && <div className="mt-2 flex items-center gap-2 text-[9px]">
+      <span className="text-black/60">COLOR</span>
+      <button type="button" onClick={() => setRed(false)} aria-pressed={!red} className={`border px-2 py-1 ${!red ? "border-black" : "border-black/20"}`}>WHITE</button>
+      <button type="button" onClick={() => setRed(true)} aria-pressed={red} className={`border px-2 py-1 ${red ? "border-black" : "border-black/20"}`}>RED</button>
+    </div>}
   </article>;
 }
 function ActionLink({ children, className = "", href = "/tarris/future" }: { children: ReactNode; className?: string; href?: string }) {
@@ -146,19 +157,8 @@ export default function TarrisPublicPage() {
           <article className="flex flex-col justify-between bg-[#141414] p-7 text-white"><div><p className="text-[9px] tracking-[0.3em] text-white/60">THE NEXT CHAPTER</p><h2 className="mt-6 text-4xl font-black leading-none tracking-tight">PLAYER<br /><span className="text-[#A51C30]">ONE.</span></h2><p className="mt-5 text-xs leading-6 text-white/70">Same vision. Higher purpose.<br />Build what comes next.</p></div><div className="mt-8"><HQLink dark /></div></article>
         </section>
         <section id="merch" className="scroll-mt-5 py-10">
-          <div className="mb-6"><p className="text-[9px] tracking-[0.25em] text-[#A51C30]">TB3 STORE</p><h2 className="mt-2 text-3xl font-black tracking-tight">WEAR THE VISION.</h2><p className="mt-3 text-sm text-black/70">COMING SOON. Explore the TB3 collection while we prepare the first drop. Online checkout is not open yet. Follow the launch for the release announcement.</p></div>
-          <div id="merch-store" className="relative isolate overflow-hidden">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-hidden="true">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} />)}</div>
-            {/* Launch campaign takeover: the merchandise stays in the DOM and visible underneath, but ordering is not yet open. */}
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center overflow-hidden bg-black/40 pt-16 backdrop-blur-[1px] sm:items-center sm:pt-0" aria-label="TB3 Drop Alert. The first TB3 merch release is coming. One of one, built different.">
-              <img
-                src="/tb3/merch/tb3-drop-alert.svg"
-                alt="TB3 exclusive collection. DROP ALERT. The first TB3 merch release is coming. DROP 01. 1 of 1. Built Different. Season starts now. The gear drops next. Get first access. TB3.online."
-                className="relative block h-auto w-[114%] max-w-none -rotate-[5deg] drop-shadow-[0_30px_65px_rgba(0,0,0,0.9)] sm:w-[110%]"
-                loading="eager"
-              />
-            </div>
-          </div>
+          <div className="mb-6"><p className="text-[9px] tracking-[0.25em] text-[#A51C30]">TB3 STORE</p><h2 className="mt-2 text-3xl font-black tracking-tight">WEAR THE VISION.</h2><p className="mt-2 text-sm font-semibold">COMING SOON</p><p className="mt-1 text-xs">Merchandise ordering coming soon. Browse the official collection and request a drop alert.</p><a href="/tarris/book?type=merch" className="mt-3 inline-block border border-black px-4 py-2 text-xs font-bold">DROP ALERT</a></div>
+          <div id="merch-store" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} />)}</div>
         </section>
         <BookingForm/>
       </main>
