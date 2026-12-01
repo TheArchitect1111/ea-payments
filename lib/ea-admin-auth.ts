@@ -65,11 +65,12 @@ export function parseAdminSession(token: string | undefined): AdminSessionUser |
       exp?: number;
     };
     if (typeof payload.exp !== 'number' || payload.exp < Date.now()) return null;
-    if (!payload.email) return { email: 'admin', name: 'Admin', role: 'owner', orgId: 'ea' };
+    if (typeof payload.email !== 'string' || !payload.email.trim() ||
+        typeof payload.role !== 'string' || !['owner', 'admin', 'administrator', 'manager', 'staff', 'viewer', 'guest'].includes(payload.role.toLowerCase())) return null;
     return {
       email: payload.email,
       name: payload.name || payload.email,
-      role: payload.role || 'admin',
+      role: payload.role,
       orgId: payload.orgId,
     };
   } catch {
