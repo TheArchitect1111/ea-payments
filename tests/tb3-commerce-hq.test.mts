@@ -33,6 +33,23 @@ test("canonical catalog validates all 14 products and 82 mapped variants without
   assert.match(readFileSync("app/tarris/book/booking-form.tsx", "utf8"), /type.{0,20}merch/);
 });
 
+test("an approved live release enables mapped sizes and preserves stock restrictions", () => {
+  let purchasable = 0;
+  for (const product of catalog) {
+    for (const variant of product.variants) {
+      const selection = [{ variantId: variant.id, quantity: 1 }];
+      assert.throws(() => resolveTb3Cart(selection), /mapping is not verified/);
+      if (variant.availabilityStatus === "temporary_out_of_stock") {
+        assert.throws(() => resolveTb3Cart(selection, true), /mapping is not verified/);
+      } else {
+        assert.equal(resolveTb3Cart(selection, true)[0]!.variantId, variant.id);
+        purchasable++;
+      }
+    }
+  }
+  assert.equal(purchasable, 80);
+});
+
 const order: PayPalIntent = {
   id: "a".repeat(64), tenant: "tarris", mode: "live", merchantId: "M123456", inputHash: "h", createdAt: "2026-11-09T12:00:00.000Z",
   email: "private@example.test", recipient: { name: "Private Buyer", address1: "1 Private St", city: "Test", state_code: "NC", zip: "28201", country_code: "US" },

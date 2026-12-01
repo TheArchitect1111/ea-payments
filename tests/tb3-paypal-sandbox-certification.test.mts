@@ -63,7 +63,7 @@ test("test cart accepts only one fixed synthetic item and invents no Printful ma
   ]) assert.throws(() => resolveTb3SandboxTestCart(cart));
 });
 
-test("private test page remains gated and storefront Coming Soon remains untouched", () => {
+test("private test page remains gated and storefront checkout requires live availability", () => {
   const page = readFileSync("app/tarris/sandbox-certification/page.tsx", "utf8");
   assert.match(page, /runtime\?\.sandboxTestItem/);
   assert.match(page, /runtime\.config\.mode !== "sandbox"/);
@@ -76,7 +76,7 @@ test("private test page remains gated and storefront Coming Soon remains untouch
   assert.match(storefront, /Merchandise ordering coming soon/);
   assert.match(storefront, /href="\/tarris\/book\?type=merch"[^>]*>DROP ALERT/);
   assert.doesNotMatch(storefront, /type=merch&product=/);
-  assert.doesNotMatch(storefront, /href=\{?["\x27]\/tarris\/paypal-checkout/);
+  assert.match(storefront, /liveStoreOpen && product\.eligibleForLiveSale \? <Link href="\/tarris\/paypal-checkout"/);
   assert.doesNotMatch(storefront, /sandbox-certification/);
 });
 

@@ -19,7 +19,7 @@ test("TB3 storefront uses approved Printful catalog of 14 products, not deprecat
 
 test("public catalog is linked to live Printful provider draft without enabling checkout", () => {
   const page = readFileSync("app/tarris/page.tsx", "utf8");
-  assert.match(page, /import \{ tb3MerchCatalog \} from "@\/lib\/tb3\/merch-catalog"/);
+  assert.match(page, /import \{ isTb3ProductPurchaseReady, tb3MerchCatalog \} from "@\/lib\/tb3\/merch-catalog"/);
   assert.match(page, /tb3MerchCatalog\.map/);
   assert.doesNotMatch(page, /official-public-catalog\.json/);
   assert.match(page, /Merchandise ordering coming soon/);

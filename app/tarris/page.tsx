@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { ChassisPreview } from "./chassis-preview";
 import BookingForm from "./book/booking-form";
-import { tb3MerchCatalog } from "@/lib/tb3/merch-catalog";
+import { isTb3ProductPurchaseReady, tb3MerchCatalog } from "@/lib/tb3/merch-catalog";
 import { Tb3FilmGrid } from "./tb3-film";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -36,11 +36,12 @@ const pillarAssets: Record<string, ImageAsset[]> = {
     { id: "community-secondary", asset: "OFFICIAL_12_KIDS_ART.png", alt: "Young people working on art together", ratio: "aspect-[4/3]" },
   ],
 };
-type MerchProduct = { id: string; image: string; label: string; price: string; redImage?: string };
+type MerchProduct = { id: string; image: string; label: string; price: string; redImage?: string; eligibleForLiveSale: boolean };
 const merchProducts: MerchProduct[] = tb3MerchCatalog.map(product => ({
   id: product.id,
   image: product.image,
   label: product.name,
+  eligibleForLiveSale: isTb3ProductPurchaseReady(product, undefined, true),
   price: "$" + product.price.toFixed(2),
 }));
 const nav = ["HOME", "ATHLETE", "STORY", "BRAND", "NIL", "COMMUNITY", "MEDIA", "MERCH", "FUTURE"];
@@ -62,7 +63,7 @@ function ImageSlot({ id, asset, alt, ratio = "aspect-[4/5]", hero = false }: Ima
     <img id={id} src={`/images/tb3-official/${asset}`} alt={alt} style={{ objectPosition }} className={`absolute inset-0 h-full w-full ${hero ? "object-contain" : "object-cover"}`} loading={hero ? "eager" : "lazy"} />
   </div>;
 }
-function MerchProductCard({ product, index }: { product: MerchProduct; index: number }) {
+function MerchProductCard({ product, index, liveStoreOpen }: { product: MerchProduct; index: number; liveStoreOpen: boolean }) {
   const [red, setRed] = useState(false);
   const image = red && product.redImage ? product.redImage : product.image;
   const label = red && product.redImage ? "TB3 CAP - RED" : product.label;
@@ -71,7 +72,7 @@ function MerchProductCard({ product, index }: { product: MerchProduct; index: nu
       {image ? <img src={image.startsWith("/") ? image : image.startsWith("tb3/") ? `/${image}` : `/merch/${image}`} alt={label} className="h-full w-full object-contain" loading="lazy" /> : <div role="img" aria-label={`${label} artwork pending`} className="flex h-full w-full items-center justify-center bg-black px-4 text-center text-sm font-bold tracking-wider text-white">TB3 SIGNATURE COLLECTION</div>}
     </div>
     <p className="mt-3 text-[9px] font-bold tracking-wider">{product.label} <span className="font-normal">{product.price}</span></p>
-    <span aria-label="Merchandise ordering coming soon" className="mt-3 inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md bg-[#A51C30]/80 px-3 py-2 text-xs font-bold tracking-[0.12em] text-white">COMING SOON</span>
+    {liveStoreOpen && product.eligibleForLiveSale ? <Link href="/tarris/paypal-checkout" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-[#A51C30] px-3 py-2 text-xs font-bold tracking-[0.12em] text-white">SHOP COLLECTION</Link> : <span aria-label="Merchandise ordering coming soon" className="mt-3 inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md bg-[#A51C30]/80 px-3 py-2 text-xs font-bold tracking-[0.12em] text-white">COMING SOON</span>}
     {product.redImage && <div className="mt-2 flex items-center gap-2 text-[9px]">
       <span className="text-black/60">COLOR</span>
       <button type="button" onClick={() => setRed(false)} aria-pressed={!red} className={`border px-2 py-1 ${!red ? "border-black" : "border-black/20"}`}>WHITE</button>
@@ -86,6 +87,17 @@ function HQLink({ dark = false }: { dark?: boolean }) {
   return <Link href="/tarris/future" className={`inline-flex items-center justify-center px-5 py-3 text-[10px] font-bold tracking-[0.16em] transition hover:opacity-80 ${dark ? "bg-[#F7F5F2] text-black" : "bg-[#A51C30] text-white"}`}>ENTER TB3 HQ →</Link>;
 }
 export default function TarrisPublicPage() {
+  const [liveStoreOpen, setLiveStoreOpen] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/tb3/paypal/config", { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(config => {
+        if (!controller.signal.aborted) setLiveStoreOpen(config?.liveStoreOpen === true);
+      })
+      .catch(() => { /* Keep the storefront closed when configuration is unavailable. */ });
+    return () => controller.abort();
+  }, []);
   useEffect(() => {
     const intro = document.getElementById("tarris-splash-intro");
     if (!intro) return;
@@ -157,8 +169,8 @@ export default function TarrisPublicPage() {
           <article className="flex flex-col justify-between bg-[#141414] p-7 text-white"><div><p className="text-[9px] tracking-[0.3em] text-white/60">THE NEXT CHAPTER</p><h2 className="mt-6 text-4xl font-black leading-none tracking-tight">PLAYER<br /><span className="text-[#A51C30]">ONE.</span></h2><p className="mt-5 text-xs leading-6 text-white/70">Same vision. Higher purpose.<br />Build what comes next.</p></div><div className="mt-8"><HQLink dark /></div></article>
         </section>
         <section id="merch" className="scroll-mt-5 py-10">
-          <div className="mb-6"><p className="text-[9px] tracking-[0.25em] text-[#A51C30]">TB3 STORE</p><h2 className="mt-2 text-3xl font-black tracking-tight">WEAR THE VISION.</h2><p className="mt-2 text-sm font-semibold">COMING SOON</p><p className="mt-1 text-xs">Merchandise ordering coming soon. Browse the official collection and request a drop alert.</p><a href="/tarris/book?type=merch" className="mt-3 inline-block border border-black px-4 py-2 text-xs font-bold">DROP ALERT</a></div>
-          <div id="merch-store" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} />)}</div>
+          <div className="mb-6"><p className="text-[9px] tracking-[0.25em] text-[#A51C30]">TB3 STORE</p><h2 className="mt-2 text-3xl font-black tracking-tight">WEAR THE VISION.</h2>{!liveStoreOpen && <><p className="mt-2 text-sm font-semibold">COMING SOON</p><p className="mt-1 text-xs">Merchandise ordering coming soon. Browse the official collection and request a drop alert.</p><a href="/tarris/book?type=merch" className="mt-3 inline-block border border-black px-4 py-2 text-xs font-bold">DROP ALERT</a></>}</div>
+          <div id="merch-store" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} liveStoreOpen={liveStoreOpen} />)}</div>
         </section>
         <BookingForm/>
       </main>

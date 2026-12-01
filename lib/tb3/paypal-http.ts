@@ -132,7 +132,7 @@ export function createPayPalHandlers(
         return reply({ available: false }, 403);
       return reply(
         rt
-          ? { available: true, clientId: rt.config.clientId, currency: "USD" }
+          ? { available: true, clientId: rt.config.clientId, currency: "USD", ...(rt.config.mode === "live" ? { liveStoreOpen: true } : {}) }
           : { available: false },
       );
     },

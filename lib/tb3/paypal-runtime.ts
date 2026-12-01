@@ -98,8 +98,14 @@ export function getPayPalRuntime() {
     printfulDraftApproved: process.env.TB3_MERCH_DRAFT_FULFILLMENT_APPROVED,
     printfulAutoApproved: process.env.TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED,
   });
-  if (!config || (!sandboxTestItem && !tb3MerchCatalog.some((product) => isTb3ProductPurchaseReady(product)))) return null;
-  const resolveCart = sandboxTestItem ? resolveTb3SandboxTestCart : resolveTb3Cart;
+  const liveCatalogReleased = config?.mode === "live" &&
+    process.env.TB3_MERCH_DRAFT_FULFILLMENT_APPROVED === "true";
+  if (!config || (!sandboxTestItem && !tb3MerchCatalog.some(
+    (product) => isTb3ProductPurchaseReady(product, undefined, liveCatalogReleased),
+  ))) return null;
+  const resolveCart = sandboxTestItem
+    ? resolveTb3SandboxTestCart
+    : (input: unknown) => resolveTb3Cart(input, liveCatalogReleased);
   if (config.mode === "sandbox") {
     if (!databaseUrl) return null;
     const request = paypalTransport(config);

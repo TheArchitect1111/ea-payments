@@ -14,7 +14,7 @@ export default function Page() {
           Printful order will be created.
         </p>
       ) : null}
-      <PayPalCheckout />
+      <PayPalCheckout liveCatalogReleased={runtime.config.mode === "live"} />
     </main>
   );
 }

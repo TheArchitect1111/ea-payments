@@ -48,11 +48,11 @@ export function mapTb3CatalogSelection(input: unknown) {
 }
 
 /** Only explicitly verified, available Printful mappings may enter a PayPal order. */
-export function resolveTb3Cart(input: unknown) {
+export function resolveTb3Cart(input: unknown, liveCatalogReleased = false) {
   const lines = mapTb3CatalogSelection(input);
   for (const line of lines) {
     const match = findTb3CatalogVariant(line.productId, line.variantId, line.catalogVariantId);
-    if (!match || !isTb3ProductPurchaseReady(match.product, match.variant))
+    if (!match || !isTb3ProductPurchaseReady(match.product, match.variant, liveCatalogReleased))
       throw new Error("Selected product fulfillment mapping is not verified for checkout.");
   }
   return lines;

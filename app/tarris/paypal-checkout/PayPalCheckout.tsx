@@ -71,7 +71,7 @@ async function post(action: string, input: unknown) {
     throw Error(result.error || "Payment could not be verified.");
   return result;
 }
-export default function PayPalCheckout({ catalogOverride, sandboxTestItem = false }: { catalogOverride?: Tb3MerchProduct[]; sandboxTestItem?: boolean } = {}) {
+export default function PayPalCheckout({ catalogOverride, sandboxTestItem = false, liveCatalogReleased = false }: { catalogOverride?: Tb3MerchProduct[]; sandboxTestItem?: boolean; liveCatalogReleased?: boolean } = {}) {
   const container = useRef<HTMLDivElement>(null),
     token = useRef(""),
     order = useRef(""),
@@ -110,7 +110,7 @@ export default function PayPalCheckout({ catalogOverride, sandboxTestItem = fals
   const options = sandboxTestItem
     ? [{ id: TB3_PAYPAL_SANDBOX_TEST_VARIANT_ID, label: "Certification item — $0.01 (no fulfillment)" }]
     : (catalogOverride ?? tb3MerchCatalog).flatMap((product) =>
-    product.variants.filter((variant) => isTb3ProductPurchaseReady(product, variant)).map((v) => ({
+    product.variants.filter((variant) => isTb3ProductPurchaseReady(product, variant, liveCatalogReleased)).map((v) => ({
       id: v.id,
       label: product.name + " - " + v.size + " - $" + v.price.toFixed(2),
     })),
