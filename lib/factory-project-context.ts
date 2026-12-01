@@ -143,11 +143,12 @@ export async function ensureProjectContext(projectId: string): Promise<ProjectCo
     project.context.pipelineStatus !== context.pipelineStatus;
 
   if (needsPersist) {
-    await saveFactoryProject({
+    const saved = await saveFactoryProject({
       ...project,
       context,
       updatedAt: new Date().toISOString(),
     });
+    if (!saved.ok) return null;
   }
   return context;
 }
@@ -210,16 +211,6 @@ export async function appendProjectContextOutput(
   const saved = await saveFactoryProject(next);
   if (!saved.ok) {
     console.error('[factory-project-context] append save failed', {
-      projectId,
-      worker: input.worker,
-      error: saved.error,
-    });
-    return null;
-  }
-  const { airtableConfigured } = await import('@/lib/data/airtable-client');
-  const { isProductionDeploy } = await import('@/lib/integration-env');
-  if (isProductionDeploy() && airtableConfigured() && !saved.persistedToAirtable) {
-    console.error('[factory-project-context] append not durable in production', {
       projectId,
       worker: input.worker,
       error: saved.error,

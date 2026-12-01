@@ -1,4 +1,5 @@
-import { loadStudioRecord, saveStudioRecord } from '@/lib/creative-studio/persistence';
+import { loadStudioRecord, loadStudioRecordFromAirtable, saveStudioRecord } from '@/lib/creative-studio/persistence';
+import { factoryRequiresDurableStorage } from '@/lib/factory-project-store';
 import type { ReliabilityErrorClass } from '@/lib/reliability/execution';
 
 export type FactoryReliabilityState = {
@@ -17,7 +18,8 @@ const ORG_ID = 'ea-factory';
 const recordId = (projectId: string) => `factory-reliability-${projectId}`;
 
 export async function getFactoryReliabilityState(projectId: string): Promise<FactoryReliabilityState> {
-  const existing = await loadStudioRecord<FactoryReliabilityState>('media', recordId(projectId));
+  const load = factoryRequiresDurableStorage() ? loadStudioRecordFromAirtable : loadStudioRecord;
+  const existing = await load<FactoryReliabilityState>('media', recordId(projectId));
   if (existing?.version === 1 && existing.projectId === projectId) return existing;
   return { version: 1, projectId, attempts: 0, updatedAt: new Date().toISOString() };
 }
@@ -29,6 +31,7 @@ export async function saveFactoryReliabilityState(state: FactoryReliabilityState
     organizationId: ORG_ID,
     payload: state,
     title: `Factory Reliability — ${state.projectId}`,
+    requireDurable: factoryRequiresDurableStorage(),
   });
   if (!result.ok) throw new Error(result.error || 'Could not persist Factory reliability state');
 }

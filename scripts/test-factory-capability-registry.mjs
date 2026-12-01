@@ -305,6 +305,14 @@ const {
   });
 
   const websiteMod = await import(pathToFileURL(join(root, 'lib/factory-builders/website-builder.mjs')).href);
+  const builders = [
+    websiteMod.websiteBuilder,
+    (await import('../lib/factory-builders/portal-builder.mjs')).portalBuilder,
+    (await import('../lib/factory-builders/learning-builder.mjs')).learningBuilder,
+    (await import('../lib/factory-builders/knowledge-builder.mjs')).knowledgeBuilder,
+    (await import('../lib/factory-builders/report-builder.mjs')).reportBuilder,
+  ];
+  const builderByType = new Map(builders.map((builder) => [builder.workOrderType, builder]));
   registry.register({
     id: 'production',
     dependencies: ['planning'],
@@ -318,12 +326,12 @@ const {
         const prev = byId.get(wo.id);
         if (!prev || String(wo.createdAt || '') >= String(prev.createdAt || '')) byId.set(wo.id, wo);
       }
-      const websitePending = [...byId.values()].filter(
-        (wo) => wo.type === 'website' && wo.status !== 'complete',
+      const pending = [...byId.values()].filter(
+        (workOrder) => builderByType.get(workOrder.type)?.canBuild(workOrder, context),
       );
       let next = { ...context, artifacts: [...(context.artifacts || [])] };
-      for (const wo of websitePending) {
-        const built = websiteMod.buildWebsiteDeliverable(wo, {
+      for (const wo of pending) {
+        const built = builderByType.get(wo.type).build(wo, {
           artifacts: next.artifacts,
           projectId: context.projectId,
           seedClient: context.seed.client,

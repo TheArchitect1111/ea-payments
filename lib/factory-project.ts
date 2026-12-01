@@ -288,6 +288,12 @@ export async function transitionFactoryProject(
     error: to === 'FAILED' ? patch?.error || project.error : to === 'CANCELLED' ? project.error : undefined,
   };
 
+  const saved = await saveFactoryProject(next);
+  if (!saved.ok) {
+    console.error('[factory-project] transition save failed', { projectId, from, to, worker });
+    return null;
+  }
+
   console.info('[factory-project] transition', {
     projectId,
     from,
@@ -296,7 +302,6 @@ export async function transitionFactoryProject(
     detail,
   });
 
-  await saveFactoryProject(next);
   return next;
 }
 

@@ -24,7 +24,37 @@ function certifiedInput() {
   };
 }
 
-const verified = buildFactoryFulfillmentRecord(certifiedInput(), 'Example / Client');
+const input = certifiedInput();
+const deliveryProof = {
+  projectId: input.projectId,
+  organizationId: input.organizationId,
+  repository: 'example/release',
+  revision: 'a'.repeat(40),
+  deploymentId: 'dpl_synthetic',
+  environment: 'production' as const,
+  websiteUrl: input.websiteUrl,
+  portalUrl: input.portalUrl,
+  clientAccessPassed: true,
+  adminAccessPassed: true,
+  clientWorkflowPassed: true,
+};
+const verified = buildFactoryFulfillmentRecord({ ...input, deliveryProof }, 'Example / Client');
+assert.equal(verified.fileCabinet.handoffReady, true);
+assert.deepEqual(verified.deliveryProof, deliveryProof);
+
+for (const proof of [
+  undefined,
+  { ...deliveryProof, organizationId: 'other-tenant' },
+  { ...deliveryProof, revision: 'abc' },
+  { ...deliveryProof, environment: 'preview' as const },
+  { ...deliveryProof, portalUrl: 'https://example.com/unrelated' },
+  { ...deliveryProof, adminAccessPassed: false },
+]) {
+  const unverified = buildFactoryFulfillmentRecord({ ...input, deliveryProof: proof }, 'Example');
+  assert.equal(unverified.status, 'review_required');
+  assert.equal(unverified.fileCabinet.handoffReady, false);
+  assert.equal(unverified.completedAt, undefined);
+}
 assert.equal(verified.status, 'verified');
 assert.equal(verified.blockers.length, 0);
 assert.equal(verified.site.status, 'live');

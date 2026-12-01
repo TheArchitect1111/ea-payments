@@ -19,8 +19,8 @@ export function isSupabaseReady(): boolean {
 export async function supabaseRest<T = unknown>(
   path: string,
   init: RequestInit & { prefer?: string } = {},
+  cfg = supabaseConfig(),
 ): Promise<{ ok: true; data: T } | { ok: false; error: string; status?: number }> {
-  const cfg = supabaseConfig();
   if (!cfg) {
     return { ok: false, error: 'Supabase not configured' };
   }

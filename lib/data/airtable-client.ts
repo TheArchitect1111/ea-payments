@@ -87,6 +87,7 @@ export type AirtableQueryOptions = {
   maxRecords?: number;
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
+  bypassReadCache?: boolean;
 };
 
 export async function airtableQuery(
@@ -121,7 +122,7 @@ export async function airtableQuery(
     return data.records ?? [];
   };
 
-  if (!AIRTABLE_CACHEABLE_READ_TABLES.has(table)) return executeQuery();
+  if (options.bypassReadCache || !AIRTABLE_CACHEABLE_READ_TABLES.has(table)) return executeQuery();
   return airtableReadCache.get(url.toString(), executeQuery);
 }
 
@@ -178,11 +179,12 @@ export async function airtableUpsertByField(
   lookupValue: string,
   fields: Record<string, unknown>,
   typecast = true,
+  bypassReadCache = false,
 ): Promise<AirtableRecord | null> {
   if (!airtableConfigured()) return null;
 
   const formula = `{${lookupField}}='${escapeAirtableString(lookupValue)}'`;
-  const existing = await airtableQuery(table, { filterByFormula: formula, maxRecords: 1 });
+  const existing = await airtableQuery(table, { filterByFormula: formula, maxRecords: 1, bypassReadCache });
   const recordId = existing[0]?.id;
 
   if (recordId) {

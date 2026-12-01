@@ -2,6 +2,7 @@ import {
   getFactoryProject,
   saveFactoryProject,
   type FactoryFulfillmentRecord,
+  type FactoryDeliveryProof,
 } from '@/lib/factory-project-store';
 
 const CLIENT_CABINET_ROOT = '/EA Projects/02 Client Projects';
@@ -32,6 +33,7 @@ export type FactoryFulfillmentInput = {
   loginCtaPresent: boolean;
   memberHomeSaved: boolean;
   directorGateVerified: boolean;
+  deliveryProof?: FactoryDeliveryProof;
   controlPlane: {
     verified: boolean;
     manifestRecordId?: string;
@@ -59,6 +61,23 @@ export function buildFactoryFulfillmentRecord(input: FactoryFulfillmentInput, cl
   if (!input.memberHomeSaved) blockers.push('Portal member home is not verified.');
   if (!input.directorGateVerified && siteStatus === 'live') blockers.push('Experience Director gate is not verified.');
 
+  const proof = input.deliveryProof;
+  const deliveryVerified = Boolean(
+    proof &&
+    proof.projectId === input.projectId &&
+    input.organizationId && proof.organizationId === input.organizationId &&
+    /^[^/\s]+\/[^/\s]+$/.test(proof.repository) &&
+    /^[a-f0-9]{40}$/i.test(proof.revision) &&
+    proof.deploymentId.trim() &&
+    proof.environment === 'production' &&
+    input.portalUrl && proof.portalUrl === input.portalUrl &&
+    proof.websiteUrl === input.websiteUrl &&
+    proof.clientAccessPassed && proof.adminAccessPassed && proof.clientWorkflowPassed
+  );
+  if (!deliveryVerified) {
+    blockers.push('Delivery requires review: verify client and admin sign-in and the client workflow on the exact release.');
+  }
+
   const monitoringTargets: FactoryFulfillmentRecord['monitoring']['targets'] = [];
   if (input.websiteUrl) {
     monitoringTargets.push({ target: client, url: input.websiteUrl });
@@ -83,7 +102,7 @@ export function buildFactoryFulfillmentRecord(input: FactoryFulfillmentInput, cl
     fileCabinet: {
       canonicalPath: canonicalClientCabinetPath(client),
       templatePath: CLIENT_CABINET_TEMPLATE,
-      handoffReady: true,
+      handoffReady: verified,
     },
     site: {
       status: siteStatus,
@@ -110,6 +129,7 @@ export function buildFactoryFulfillmentRecord(input: FactoryFulfillmentInput, cl
       targets: monitoringTargets,
     },
     blockers,
+    deliveryProof: deliveryVerified ? proof : undefined,
     completedAt: verified ? now : undefined,
     updatedAt: now,
   };
@@ -125,6 +145,7 @@ export async function persistFactoryFulfillment(input: FactoryFulfillmentInput):
   const saved = await saveFactoryProject({
     ...project,
     pipelineStatus: nextStatus,
+    context: project.context ? { ...project.context, pipelineStatus: nextStatus, updatedAt: now } : undefined,
     fulfillment,
     updatedAt: now,
     error: fulfillment.status === 'blocked' ? fulfillment.blockers.join(' ') : undefined,

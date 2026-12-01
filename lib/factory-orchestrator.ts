@@ -8,7 +8,8 @@ import {
   discoverNextFromRegistry,
 } from '@/lib/factory-capabilities';
 import { ensureProjectContext, loadProjectContext } from '@/lib/factory-project-context';
-import { getProject, transitionFactoryProject } from '@/lib/factory-project';
+import { getProject } from '@/lib/factory-project';
+import { withFactoryProjectClaim } from '@/lib/factory-project-claim';
 import type { FactoryPipelineStatus, FactoryProject } from '@/lib/factory-project-store';
 import { EA_PLATFORM_URL } from '@/lib/platform-urls';
 import { emitPulseEvent } from '@/lib/pulse-bus';
@@ -49,10 +50,9 @@ export type OrchestratorStepResult = {
   capabilityId: string | null;
 };
 
-export async function orchestrateOnce(projectId: string): Promise<OrchestratorStepResult> {
+async function orchestrateOnce(projectId: string): Promise<OrchestratorStepResult> {
   bootstrapCapabilityRegistry();
-  await ensureProjectContext(projectId);
-  const context = await loadProjectContext(projectId);
+  const context = await ensureProjectContext(projectId);
   if (!context) return { project: null, dispatched: false, worker: null, capabilityId: null };
 
   const status = context.pipelineStatus;
@@ -111,6 +111,12 @@ export async function orchestrateOnce(projectId: string): Promise<OrchestratorSt
  * One step per job protects Vercel request budgets while preserving full automation.
  */
 export async function runFactoryOrchestrator(projectId: string): Promise<FactoryProject | null> {
+  const claim = await withFactoryProjectClaim(projectId, () => runClaimedFactoryOrchestrator(projectId));
+  return claim.acquired ? claim.result : null;
+}
+
+/** Caller must hold the Factory project claim. */
+export async function runClaimedFactoryOrchestrator(projectId: string): Promise<FactoryProject | null> {
   let project = await getProject(projectId);
   if (!project) return null;
 
@@ -120,8 +126,6 @@ export async function runFactoryOrchestrator(projectId: string): Promise<Factory
     project = await getProject(projectId);
   }
 
-  await ensureProjectContext(projectId);
-  bootstrapCapabilityRegistry();
   console.info('[factory-orchestrator] start', { projectId, status: project?.pipelineStatus });
 
   const result = await orchestrateOnce(projectId);
@@ -133,7 +137,6 @@ export async function runFactoryOrchestrator(projectId: string): Promise<Factory
     status: project?.pipelineStatus,
   });
 
-  await ensureProjectContext(projectId);
   const leftover = await loadProjectContext(projectId);
   if (leftover && discoverNextFromRegistry(leftover)) {
     console.info('[factory-orchestrator] auto-chain next capability', {
@@ -194,17 +197,3 @@ export const ORCHESTRATOR_DRAIN_STATUSES: FactoryPipelineStatus[] = [
   'PUBLISHING',
   'GENERATING',
 ];
-
-export async function failOrchestration(
-  projectId: string,
-  message: string,
-): Promise<FactoryProject | null> {
-  const failed = await transitionFactoryProject(projectId, 'FAILED', 'generate', message, { error: message });
-  try {
-    const { notifyFactoryFailed } = await import('@/lib/factory-notify');
-    await notifyFactoryFailed(projectId);
-  } catch (err) {
-    console.error('[factory-orchestrator] failed notify failed', projectId, err);
-  }
-  return failed;
-}

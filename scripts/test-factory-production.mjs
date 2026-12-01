@@ -393,10 +393,10 @@ function planningArtifacts(projectId) {
   assert(listPendingWorkOrders(ctx.artifacts, 'website').length === 0, 'website WO complete');
   assert(listWorkOrdersFromArtifacts(ctx.artifacts).find((w) => w.type === 'website')?.status === 'complete', 'website complete');
   assert(progress.percentComplete === 100, 'website in-scope 100%');
-  assert(productionCanRun(ctx) === false, 'production idle after website complete');
+  assert(productionCanRun(ctx), 'structured work orders remain after website completion');
 }
 
-// --- Contract: preserved surfaces + no other builders ---
+// --- Contract: preserved surfaces + registered builders ---
 {
   const paths = {
     production: join(root, 'lib/factory-capabilities/production-capability.ts'),
@@ -423,9 +423,9 @@ function planningArtifacts(projectId) {
   assert(production.includes('getByWorkOrderType') || production.includes('Builder'), 'dispatches builders');
   assert(production.includes('[factory-production] metrics'), 'logs metrics');
   assert(websiteBuilderSrc.includes("workOrderType: 'website'") || websiteBuilderSrc.includes("type !== 'website'"), 'website-only builder');
-  assert(!buildersIndex.includes('portalBuilder'), 'no portal builder registered');
-  assert(!buildersIndex.includes('learningBuilder'), 'no learning builder registered');
-  assert(!buildersIndex.includes('reportBuilder'), 'no report builder registered');
+  assert(buildersIndex.includes('portalBuilder'), 'portal builder is available');
+  assert(buildersIndex.includes('learningBuilder'), 'learning builder is available');
+  assert(buildersIndex.includes('reportBuilder'), 'report builder is available');
   assert(bootstrap.includes('productionCapability'), 'bootstrap registers production');
   assert(bootstrap.includes('bootstrapBuilderRegistry'), 'bootstrap builders with capabilities');
   assert(docs.includes('Builder Registry'), 'docs cover builder registry');

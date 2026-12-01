@@ -172,6 +172,7 @@ export async function POST(req: NextRequest) {
     surfaces: result.surfaces,
     directorReview: result.directorReview,
     fulfillment,
+    deliveryReady: fulfillment.fileCabinet.handoffReady,
     controlPlane: {
       ready: true,
       manifestRecordId: bridge.manifestRecordId,

@@ -71,19 +71,16 @@ export async function saveStudioRecord(input: {
   organizationId: string;
   payload: unknown;
   title?: string;
+  requireDurable?: boolean;
 }): Promise<SaveStudioRecordResult> {
   const key = studioRecordKey(input.recordType, input.id);
   const updatedAt = new Date().toISOString();
   const payload = encodePayload(input.payload);
-  studioMemory().set(key, {
-    payload,
-    organizationId: input.organizationId,
-    title: input.title,
-    updatedAt,
-  });
+  const row = { payload, organizationId: input.organizationId, title: input.title, updatedAt };
+  if (!input.requireDurable) studioMemory().set(key, row);
 
   if (!airtableConfigured()) {
-    return { ok: true, persistedToAirtable: false, error: 'Airtable not configured' };
+    return { ok: !input.requireDurable, persistedToAirtable: false, error: 'Airtable not configured' };
   }
 
   try {
@@ -100,10 +97,12 @@ export async function saveStudioRecord(input: {
         'Updated At': updatedAt,
       },
       true,
+      input.requireDurable,
     );
     if (!saved) {
       return { ok: false, persistedToAirtable: false, error: 'Airtable upsert returned empty' };
     }
+    if (input.requireDurable) studioMemory().set(key, row);
     return { ok: true, persistedToAirtable: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Airtable save failed';
@@ -122,7 +121,7 @@ export async function loadStudioRecordFromAirtable<T>(
   const key = studioRecordKey(recordType, id);
   try {
     const formula = `{Record Key}='${escapeAirtableString(key)}'`;
-    const records = await airtableQuery(TABLE, { filterByFormula: formula, maxRecords: 1 });
+    const records = await airtableQuery(TABLE, { filterByFormula: formula, maxRecords: 1, bypassReadCache: true });
     const raw = records[0]?.fields?.['Payload JSON'];
     if (typeof raw !== 'string' || !raw.trim()) return null;
     return decodePayload<T>(raw);

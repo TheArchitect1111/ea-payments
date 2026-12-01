@@ -447,6 +447,8 @@ export default function QuickLaunchClient() {
         ok?: boolean;
         error?: string;
         websiteStatus?: string;
+        deliveryReady?: boolean;
+        fulfillment?: { blockers: string[] };
         surfaces?: WiredSurfaces;
       };
       if (!res.ok || !data.ok) {
@@ -456,7 +458,9 @@ export default function QuickLaunchClient() {
       }
       setWired(data.surfaces || null);
       setWireMessage(
-        `Wired (${data.websiteStatus || 'ready'}). Review the links below — public publish still follows Experience Director rules.`,
+        data.deliveryReady
+          ? 'Ready for client handoff.'
+          : data.fulfillment?.blockers.join(' ') || 'Client delivery verification is pending.',
       );
     } catch {
       setError('Network error while wiring experience.');

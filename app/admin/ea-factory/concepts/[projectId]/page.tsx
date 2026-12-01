@@ -184,8 +184,12 @@ export default function ConceptSelectionPage({
       setWireSurfaces(surfaces);
       const login = surfaces?.portalLoginUrl ? String(surfaces.portalLoginUrl) : '';
       const draft = surfaces?.draftPreviewPath ? String(surfaces.draftPreviewPath) : '';
+      const fulfillment = data.fulfillment as { blockers?: string[] } | undefined;
+      const deliveryStatus = data.deliveryReady === true
+        ? 'Ready for client handoff.'
+        : fulfillment?.blockers?.join(' ') || 'Client delivery verification is pending.';
       setMessage(
-        `Wired. Status: ${String(data.websiteStatus || 'unknown')}` +
+        deliveryStatus +
           (login ? ` · login ${login}` : '') +
           (draft ? ` · draft ${draft}` : ''),
       );

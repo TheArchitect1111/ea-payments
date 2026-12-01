@@ -4,8 +4,11 @@
 import {
   listStudioRecords,
   loadStudioRecord,
+  loadStudioRecordFromAirtable,
   saveStudioRecord,
 } from '@/lib/creative-studio/persistence';
+import { airtableConfigured } from '@/lib/data/airtable-client';
+import { isProductionDeploy } from '@/lib/integration-env';
 
 export type FactoryPipelineStatus =
   | 'CREATED'
@@ -80,6 +83,20 @@ export type FactoryActivity = {
   detail?: string;
 };
 
+export type FactoryDeliveryProof = {
+  projectId: string;
+  organizationId: string;
+  repository: string;
+  revision: string;
+  deploymentId: string;
+  environment: 'preview' | 'production';
+  websiteUrl?: string;
+  portalUrl: string;
+  clientAccessPassed: boolean;
+  adminAccessPassed: boolean;
+  clientWorkflowPassed: boolean;
+};
+
 export type FactoryFulfillmentRecord = {
   version: 1;
   status: 'verified' | 'review_required' | 'blocked';
@@ -120,6 +137,7 @@ export type FactoryFulfillmentRecord = {
     targets: Array<{ target: string; url: string; route?: string }>;
   };
   blockers: string[];
+  deliveryProof?: FactoryDeliveryProof;
   completedAt?: string;
   updatedAt: string;
 };
@@ -202,6 +220,10 @@ function recordId(projectId: string): string {
   return `factory-project-${projectId}`;
 }
 
+export function factoryRequiresDurableStorage(): boolean {
+  return airtableConfigured() || isProductionDeploy() || process.env.VERCEL_ENV === 'preview';
+}
+
 export async function saveFactoryProject(
   project: FactoryProject,
 ): Promise<{ ok: boolean; persistedToAirtable?: boolean; error?: string }> {
@@ -211,6 +233,7 @@ export async function saveFactoryProject(
     organizationId: ORG_ID,
     payload: project,
     title: `Factory Project — ${project.client}`,
+    requireDurable: factoryRequiresDurableStorage(),
   });
   return {
     ok: result.ok,
@@ -221,13 +244,7 @@ export async function saveFactoryProject(
 
 /** Confirm Factory project exists in Airtable (not just instance memory). */
 export async function verifyFactoryProjectDurable(projectId: string): Promise<boolean> {
-  const { airtableConfigured } = await import('@/lib/data/airtable-client');
   if (!airtableConfigured()) return false;
-  const {
-    clearStudioMemoryKey,
-    loadStudioRecordFromAirtable,
-  } = await import('@/lib/creative-studio/persistence');
-  clearStudioMemoryKey('media', recordId(projectId));
   const fromAirtable = await loadStudioRecordFromAirtable<FactoryProject>(
     'media',
     recordId(projectId),
@@ -236,7 +253,8 @@ export async function verifyFactoryProjectDurable(projectId: string): Promise<bo
 }
 
 export async function getFactoryProject(id: string): Promise<FactoryProject | null> {
-  const stored = await loadStudioRecord<FactoryProject>('media', recordId(id));
+  const load = factoryRequiresDurableStorage() ? loadStudioRecordFromAirtable : loadStudioRecord;
+  const stored = await load<FactoryProject>('media', recordId(id));
   if (!stored || stored.version !== 1 || !stored.id) return null;
   return stored;
 }

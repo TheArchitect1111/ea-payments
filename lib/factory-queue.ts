@@ -6,7 +6,6 @@ import { after } from 'next/server';
 import { createEACPLaunch } from '@/lib/eacp-launch';
 import { sendInternalNotification } from '@/lib/email';
 import {
-  failOrchestration,
   ORCHESTRATOR_DRAIN_STATUSES,
   runFactoryOrchestrator,
 } from '@/lib/factory-orchestrator';
@@ -69,10 +68,6 @@ export function scheduleFactoryGenerateJob(projectId: string) {
       await runGenerateWorker(projectId);
     } catch (err) {
       console.error('[factory-queue] background generate/orchestrator failed', projectId, err);
-      await failOrchestration(
-        projectId,
-        err instanceof Error ? err.message : 'Generate worker (orchestrator) failed',
-      );
     }
   });
 }
