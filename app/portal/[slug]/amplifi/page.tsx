@@ -1,3 +1,5 @@
+import FactorySyntheticProjectPanel from '@/app/portal/components/FactorySyntheticProjectPanel';
+import { resolveFactoryWorkflowProjectId, isFactoryPreviewStorageEnabled } from '@/lib/factory-synthetic-project-access.mjs';
 import FinalBrickPanel from '@/app/portal/components/FinalBrickPanel';
 import { getPortalCaptures } from '@/lib/capture-records';
 import { getClientSuccessProfile } from '@/lib/client-success';
@@ -11,8 +13,15 @@ import './amplifi-portal.css';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AmplifiPortalPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function AmplifiPortalPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ factoryProjectId?: string }> }) {
   const { slug } = await params;
+  if (slug === 'ea-factory-preview-synthetic' && isFactoryPreviewStorageEnabled()) {
+    const projectId = resolveFactoryWorkflowProjectId((await searchParams).factoryProjectId);
+    if (projectId) return <main className="mx-auto max-w-3xl px-6 py-8">
+      <FactorySyntheticProjectPanel slug={slug} moduleId="amplifi" projectId={projectId} storageMode="preview" />
+    </main>;
+  }
+
   const { client } = await requirePortalModule(slug, 'amplifi');
 
   let captures: Awaited<ReturnType<typeof getPortalCaptures>> = [];

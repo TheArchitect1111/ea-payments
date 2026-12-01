@@ -1,3 +1,5 @@
+import FactorySyntheticProjectPanel from '@/app/portal/components/FactorySyntheticProjectPanel';
+import { resolveFactoryWorkflowProjectId, isFactoryPreviewStorageEnabled } from '@/lib/factory-synthetic-project-access.mjs';
 import { portalContentDefault } from '@/lib/bricks/content-portal';
 import Link from 'next/link';
 import Tb3MerchSales from '@/app/portal/components/Tb3MerchSales';
@@ -32,10 +34,19 @@ function barHeights(count: number): number[] {
 
 export default async function PortalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ factoryProjectId?: string }>;
 }) {
   const { slug } = await params;
+  if (slug === 'ea-factory-preview-synthetic' && isFactoryPreviewStorageEnabled()) {
+    const projectId = resolveFactoryWorkflowProjectId((await searchParams).factoryProjectId);
+    if (projectId) return <main className="mx-auto max-w-3xl px-6 py-8">
+      <FactorySyntheticProjectPanel slug={slug} moduleId="dashboard" projectId={projectId} storageMode="preview" />
+    </main>;
+  }
+
   const { client, session } = await requirePortalModule(slug, 'dashboard');
   // Read back tenant-specific durable defaults after module authorization.
   const certifiedContent = slug.toLowerCase().startsWith('amanda-catherine')

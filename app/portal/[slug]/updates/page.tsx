@@ -1,3 +1,5 @@
+import FactorySyntheticProjectPanel from '@/app/portal/components/FactorySyntheticProjectPanel';
+import { resolveFactoryWorkflowProjectId, isFactoryPreviewStorageEnabled } from '@/lib/factory-synthetic-project-access.mjs';
 import FinalBrickPanel from '@/app/portal/components/FinalBrickPanel';
 import { getContentRequestsForClient } from '@/lib/airtable';
 import { PortalShell, NAVY, GOLD } from '@/lib/chassis/PortalShell';
@@ -18,8 +20,15 @@ function fmtDate(value?: string): string {
   return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export default async function UpdatesPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function UpdatesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ factoryProjectId?: string }> }) {
   const { slug } = await params;
+  if (slug === 'ea-factory-preview-synthetic' && isFactoryPreviewStorageEnabled()) {
+    const projectId = resolveFactoryWorkflowProjectId((await searchParams).factoryProjectId);
+    if (projectId) return <main className="mx-auto max-w-3xl px-6 py-8">
+      <FactorySyntheticProjectPanel slug={slug} moduleId="update-hub" projectId={projectId} storageMode="preview" />
+    </main>;
+  }
+
   const { client } = await requirePortalModule(slug, 'update-hub');
 
   if (slug.toLowerCase().startsWith('amanda-catherine')) {
