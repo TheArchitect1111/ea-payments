@@ -10,6 +10,8 @@ import { isTb3ProductPurchaseReady, tb3MerchCatalog } from "./merch-catalog";
 import { resolveTb3Cart } from "./merch-cart";
 import { cents, type Lines, type PayPalIntent } from "./paypal-types";
 import { runTb3SandboxPayeeDiagnostic } from "./paypal-sandbox-payee-diagnostic";
+import { tb3DestinationTaxRule, tb3TaxCents, tb3TaxPolicy } from "./paypal-tax";
+import { tb3OrderNotificationSender } from "./paypal-notifications";
 
 const states = new Set(
   "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(
@@ -24,16 +26,7 @@ export async function quotePayPalOrder(
     throw Error("Live Printful quote unavailable in sandbox");
   if (!states.has(recipient.state_code))
     throw Error("Unsupported delivery state");
-  // No invented sales-tax calculation or assumption that Printful's supplier tax
-  // is the customer's sales tax. Other destinations require an approved adapter.
-  const reviewed = (process.env.TB3_PAYPAL_NO_TAX_STATES || "")
-    .split(",")
-    .map((x) => x.trim());
-  if (
-    process.env.TB3_PAYPAL_TAX_POLICY_APPROVED !== "true" ||
-    !reviewed.includes(recipient.state_code)
-  )
-    throw Error("Approved destination tax calculation required");
+  const ratesForDestination = tb3DestinationTaxRule(tb3TaxPolicy(), recipient.state_code, recipient.zip);
   for (const productId of new Set(lines.map((x) => x.productId))) {
     const detail = await tb3Printful<{
       sync_variants?: {
@@ -83,7 +76,9 @@ export async function quotePayPalOrder(
     })
     .sort((a, b) => a.cost - b.cost);
   if (!valid.length) throw Error("Shipping quote unavailable");
-  return { shipping: valid[0]!.cost, tax: 0, shippingMethod: valid[0]!.id };
+  const rate = valid[0]!;
+  const subtotal = lines.reduce((total, line) => total + line.unitAmount * line.quantity, 0);
+  return { shipping: rate.cost, tax: tb3TaxCents(ratesForDestination, subtotal, rate.cost), shippingMethod: rate.id };
 }
 export function getPayPalRuntime() {
   const config = paypalConfig();
@@ -136,8 +131,7 @@ export function getPayPalRuntime() {
     process.env.TB3_PRINTFUL_CATALOG_VERIFIED !== "true" ||
     process.env.TB3_PRINTFUL_FUNDING_VERIFIED !== "true" ||
     process.env.TB3_MERCH_DRAFT_FULFILLMENT_APPROVED !== "true" ||
-    process.env.TB3_PAYPAL_TAX_POLICY_APPROVED !== "true" ||
-    !process.env.TB3_PAYPAL_NO_TAX_STATES?.trim()
+    !tb3TaxPolicy()
   )
     return null;
   const request = paypalTransport(config);
@@ -147,6 +141,7 @@ export function getPayPalRuntime() {
     resolveCart,
     quote: quotePayPalOrder,
     printful: tb3Printful,
+    notifyOrder: tb3OrderNotificationSender(),
     autoConfirm: process.env.TB3_PAYPAL_AUTO_FULFILLMENT_APPROVED === "true",
     fundingVerified: true,
     costCap: Number(process.env.TB3_MERCH_MAX_PRINTFUL_COST_CENTS),

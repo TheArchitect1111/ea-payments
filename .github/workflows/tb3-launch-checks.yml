@@ -53,6 +53,8 @@ jobs:
           tests/tb3-paypal-oauth-live-diagnostic.test.mts tests/tb3-paypal-commerce-gate-wiring.test.mts
       - name: Verify owner-approved booking notification behavior
         run: node --import tsx --test tests/tb3-booking-notification.test.mts
+      - name: Verify TB3 release continuation contracts
+        run: node --import tsx --test tests/tb3-release-continuation.test.mts
       - name: Validate TB3 HQ and commerce
         run: npm run test:tb3-commerce-hq
       - name: Validate TB3 chassis wiring

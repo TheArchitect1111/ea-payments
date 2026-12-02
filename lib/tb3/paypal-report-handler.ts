@@ -51,6 +51,10 @@ export function createTb3CommerceReportHandler(ports: {
           capturedCents: row.captureId && row.state !== "failed" ? row.total : 0,
           refundStatus: row.refundStatus || "none",
           refundedCents: row.refundTotalCents ?? null,
+          paymentNotices: row.paymentNotices ? {
+            customerAccepted: row.paymentNotices.customer === true,
+            operatorAccepted: row.paymentNotices.operator === true,
+          } : null,
           fulfillmentStatus,
           fulfillmentSyncStatus,
           tracking,

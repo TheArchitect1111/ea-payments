@@ -6,7 +6,7 @@
     "dev": "next dev",
     "dev:lan": "next dev --hostname 0.0.0.0",
     "build": "next build",
-    "postbuild": "node --import tsx scripts/tb3-printful-landed-cost-preview.mts",
+    "postbuild": "node --import tsx scripts/tb3-printful-landed-cost-preview.mts && node --import tsx scripts/tb3-staged-production-preflight.mts && node --import tsx scripts/tb3-notification-staged-probe.mts",
     "check:server-function-trace": "node scripts/check-server-function-trace-size.mjs",
     "build:check-trace": "next build && node scripts/check-server-function-trace-size.mjs && node scripts/check-uxg-research-not-in-trace.mjs",
     "check:uxg-research-trace": "node scripts/check-uxg-research-not-in-trace.mjs",

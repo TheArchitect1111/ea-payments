@@ -42,6 +42,7 @@ export type PayPalIntent = {
   refundStatus?: "none" | "partial" | "refunded" | "review";
   refundTotalCents?: number | null;
   refundEventIds?: string[];
+  paymentNotices?: { startedAt: number; customer?: true; operator?: true };
   printfulId?: number;
   fulfillment:
     | "pending"

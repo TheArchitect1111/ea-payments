@@ -11,7 +11,11 @@ const destinations = [
 ];
 const report = (result: object) => console.log("TB3_PRINTFUL_LANDED " + JSON.stringify(result));
 
-if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === branch) {
+const preview = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === branch &&
+  process.env.TB3_PREVIEW_QUOTE_PREFLIGHT === "true";
+const staging = process.env.VERCEL_ENV === "production" && process.env.TB3_STAGED_PREFLIGHT === "true" &&
+  process.env.TB3_PAYPAL_ENABLED === "false";
+if (preview || staging) {
   const apiKey = process.env.PRINTFUL_API_KEY?.trim();
   if (!apiKey) {
     report({ status: "KEY_UNAVAILABLE" });
@@ -39,6 +43,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
           const rate = rates.filter((entry) => entry.currency === "USD" && /^[A-Za-z0-9_-]{1,40}$/.test(entry.id))
             .sort((a, b) => cents(a.rate) - cents(b.rate))[0];
           if (!rate) throw Error("No USD shipping rate");
+          report({ ...context, status: "SHIPPING_QUOTED", shippingMethod: rate.id, shippingCents: cents(rate.rate) });
           stage = "landed_cost";
           const estimate = await requestTb3Printful<Estimate>("/orders/estimate-costs", {
             method: "POST",

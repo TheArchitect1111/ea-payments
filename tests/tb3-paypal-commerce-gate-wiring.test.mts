@@ -19,7 +19,6 @@ test("TB3 live runtime remains dependent on fulfillment and tax approvals", () =
     "TB3_PRINTFUL_CATALOG_VERIFIED",
     "TB3_PRINTFUL_FUNDING_VERIFIED",
     "TB3_MERCH_DRAFT_FULFILLMENT_APPROVED",
-    "TB3_PAYPAL_TAX_POLICY_APPROVED",
-    "TB3_PAYPAL_NO_TAX_STATES",
+    "!tb3TaxPolicy()",
   ]) assert.ok(runtime.includes(flag), "missing fail-closed gate " + flag);
 });

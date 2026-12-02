@@ -9,6 +9,7 @@ import {
   type Lines,
 } from "./paypal-types";
 import type { PayPalConfig } from "./paypal-config";
+import { reconcileTb3PaidNotices } from "./paypal-notifications";
 import { canConfirmTb3PrintfulOrder } from "./fulfillment-approval";
 import {
   revalidatePrintfulDraft,
@@ -37,6 +38,7 @@ export type PayPalPorts = {
   fundingVerified: boolean;
   costCap: number;
   commerceEnabled?: () => boolean;
+  notifyOrder?: Parameters<typeof reconcileTb3PaidNotices>[2];
   approval?: () => {
     autoConfirm: boolean;
     fundingVerified: boolean;
@@ -68,6 +70,18 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
     });
   };
   const now = ports.now || Date.now;
+  async function paidResult(id: string, webhook = false) {
+    const fulfillment = await fulfill(id);
+    if (config.mode === "live" && ports.notifyOrder) {
+      try {
+        await reconcileTb3PaidNotices(ports.ledger, id, ports.notifyOrder, now);
+      } catch {
+        console.warn("TB3 paid order notification pending");
+        if (webhook) throw Error("Paid order notification pending retry");
+      }
+    }
+    return { status: "paid", fulfillment };
+  }
   const localId = (token: string) =>
     hash([config.mode, config.merchantId, token]);
   function provenance(row: PayPalIntent) {
@@ -473,7 +487,7 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
       throw Error("Invalid order identity");
     const settled = await settle(localId(checkoutToken), orderId);
     if (!settled.paid) return { status: "pending", fulfillment: "pending" };
-    return { status: "paid", fulfillment: await fulfill(settled.row.id) };
+    return paidResult(settled.row.id);
   }
   function linkedCaptureId(resource: PayPalObject) {
     for (const link of Array.isArray(resource.links) ? resource.links : []) {
@@ -602,7 +616,7 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
     if (!settled.paid) throw Error("Payment pending");
     if (completed && resource.id !== settled.row.captureId)
       throw Error("Webhook capture identity mismatch");
-    return { status: "paid", fulfillment: await fulfill(row.id) };
+    return paidResult(row.id, true);
   }
   async function cancel(checkoutToken: string, orderId: string) {
     if (!/^[a-f0-9]{64}$/.test(checkoutToken) || !idOK(orderId))
@@ -633,11 +647,7 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
         return { status: "cancelled" };
       },
     );
-    if (result.status === "paid")
-      return {
-        status: "paid",
-        fulfillment: await fulfill(localId(checkoutToken)),
-      };
+    if (result.status === "paid") return paidResult(localId(checkoutToken));
     return result;
   }
   return { create, capture, cancel, webhook };

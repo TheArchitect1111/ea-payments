@@ -25,6 +25,10 @@ const roots = [
   "scripts/tb3-paypal-migration-preflight.mts",
   "scripts/tb3-printful-preview-build-audit.mts",
   "scripts/tb3-printful-preview-cost-audit.mts",
+  "scripts/tb3-printful-landed-cost-preview.mts",
+  "scripts/tb3-verify-live-ledger.mts",
+  "scripts/tb3-staged-production-preflight.mts",
+  "scripts/tb3-notification-staged-probe.mts",
 ];
 const program = ts.createProgram(roots, {
   ...parsed.options,

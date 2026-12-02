@@ -1,7 +1,7 @@
 import "server-only";
 import { Client } from "pg";
 import type { PayPalIntent, PayPalLedger } from "./paypal-types";
-import { paypalDatabaseUrl } from "./paypal-database-config";
+import { isTb3ProductionLedgerTarget, paypalDatabaseUrl } from "./paypal-database-config";
 
 function connection() {
   const raw = paypalDatabaseUrl();
@@ -9,7 +9,9 @@ function connection() {
   const url = new URL(raw);
   if (
     !["postgres:", "postgresql:"].includes(url.protocol) ||
-    !url.hostname.endsWith(".supabase.com") ||
+    (process.env.TB3_PAYPAL_ENV === "sandbox"
+      ? !url.hostname.endsWith(".pooler.supabase.com")
+      : !isTb3ProductionLedgerTarget(url)) ||
     !/^(ea_merchant_api|tb3_paypal_api)(\.[a-z0-9]+)?$/.test(url.username) ||
     url.searchParams.get("sslmode") === "disable"
   )
@@ -19,13 +21,12 @@ function connection() {
   return url.toString();
 }
 async function database<T>(fn: (client: Client) => Promise<T>) {
+  const ca = process.env.TB3_PAYPAL_DATABASE_CA_PEM || process.env.EA_MERCHANT_DB_CA_PEM;
   const client = new Client({
     connectionString: connection(),
     ssl: {
       rejectUnauthorized: true,
-      ...(process.env.EA_MERCHANT_DB_CA_PEM
-        ? { ca: process.env.EA_MERCHANT_DB_CA_PEM }
-        : {}),
+      ...(ca ? { ca } : {}),
     },
     connectionTimeoutMillis: 5000,
     query_timeout: 30000,
