@@ -206,6 +206,7 @@ test('Preview publisher/read paths stay isolated and retain the mandatory Direct
   assert.match(migration, /force row level security/i);
   assert.match(migration, /read_published_website_site/);
   assert.match(migration, /An active Preview project is required/);
+  assert.match(migration, /or \(case[\s\S]*end\) then/i);
   assert.doesNotMatch(migration, /grant\s+[^;]*\s+to\s+(?:public|anon|authenticated|service_role)\s*;/i);
   const publicReader = migration.split('create function ea_factory_preview.read_published_website_site')[1];
   assert.ok(publicReader);

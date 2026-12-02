@@ -109,10 +109,10 @@ begin
      or new.title is distinct from 'Home'
      or new.puck_data #>> '{root,props,experienceDirectorReview,approvalStatus}' is distinct from 'Approved'
      or v_overall is null
-     or case
+     or (case
        when v_overall ~ '^[0-9]+([.][0-9]+)?$' then v_overall::numeric < 80
        else true
-     end then
+     end) then
     raise exception using errcode = '42501', message = 'Experience Director approval is required before Preview site persistence';
   end if;
 
