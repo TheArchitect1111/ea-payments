@@ -8,8 +8,10 @@ function Read-ConfirmedPassword([string]$Tenant) {
     try {
         $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($firstPointer)
         $confirmation = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($secondPointer)
-        if ($password.Length -lt 16 -or $password.Length -gt 128 -or $password -cne $confirmation -or $password -cne $password.Trim()) {
-            throw 'Choose a matching password of 16–128 characters without leading or trailing whitespace.'
+        if ($password.Length -lt 16 -or $password.Length -gt 128 -or
+            -not [string]::Equals($password, $confirmation, [StringComparison]::Ordinal) -or
+            -not [string]::Equals($password, $password.Trim(), [StringComparison]::Ordinal)) {
+            throw 'Choose a matching password of 16 to 128 characters without leading or trailing whitespace.'
         }
         return $password
     } finally {
@@ -20,30 +22,16 @@ function Read-ConfirmedPassword([string]$Tenant) {
     }
 }
 
-$hashSource = @'
-const { randomBytes, scryptSync } = require('node:crypto');
-const { readFileSync } = require('node:fs');
-const { alpha, beta } = JSON.parse(readFileSync(0, 'utf8'));
-if (alpha === beta) {
-  console.error('Use different passwords for the two tenants.');
-  process.exit(1);
-}
-function identity(email, password) {
-  const salt = randomBytes(16).toString('hex');
-  return { email, passwordHash: ['scrypt', salt, scryptSync(password, salt, 64).toString('hex')].join('$') };
-}
-process.stdout.write(JSON.stringify({
-  alpha: identity('brickmail1@gmail.com', alpha),
-  beta: identity('freedom@efficiencyarchitects.online', beta)
-}));
-'@
-
 $savedOutputEncoding = $OutputEncoding
 try {
     $OutputEncoding = [Text.UTF8Encoding]::new($false)
     $alphaPassword = Read-ConfirmedPassword Alpha
     $betaPassword = Read-ConfirmedPassword Beta
-    $enc = @{ alpha = $alphaPassword; beta = $betaPassword } | ConvertTo-Json -Compress | node -e $hashSource
+    if ([string]::Equals($alphaPassword, $betaPassword, [StringComparison]::Ordinal)) {
+        throw 'Use a different password for each tenant. No configuration was saved.'
+    }
+    $hashScript = Join-Path $PSScriptRoot 'hash-factory-preview-identities.mjs'
+    $enc = @{ alpha = $alphaPassword; beta = $betaPassword } | ConvertTo-Json -Compress | node.exe $hashScript 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $enc) { throw 'Preview identity password hashing failed.' }
     $enc | vercel env add EA_FACTORY_PREVIEW_IDENTITIES --project ea-payments --scope the-architects-projects-cc813778 --environment preview --git-branch ea/factory-preview-cert-20261202 --sensitive --yes
     if ($LASTEXITCODE -ne 0) { throw 'Preview identity configuration was not saved.' }
