@@ -11,6 +11,10 @@ const syntheticDevDistDir = process.env.NODE_ENV === 'development' && !process.e
 const syntheticDevTsconfigPath = process.env.NODE_ENV === 'development' && !process.env.VERCEL
   ? process.env.EA_FACTORY_SYNTHETIC_TSCONFIG_PATH
   : undefined;
+const requestedBuildWorkers = Number(process.env.EA_FACTORY_BUILD_WORKERS ?? '');
+const buildWorkers = Number.isInteger(requestedBuildWorkers) && requestedBuildWorkers > 0
+  ? requestedBuildWorkers
+  : undefined;
 const previewBuildIsolationRequested = process.env.EA_FACTORY_PREVIEW_BUILD_ISOLATED === '1';
 const previewBuildIsolationAllowed = (!process.env.VERCEL && !process.env.VERCEL_ENV) ||
   (process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview');
@@ -29,7 +33,7 @@ if (previewBuildIsolationRequested && process.env.NODE_ENV === 'production' && (
 
 const nextConfig: NextConfig = {
   ...(syntheticDevDistDir ? { distDir: syntheticDevDistDir } : isolatedPreviewBuildDistDir ? { distDir: isolatedPreviewBuildDistDir } : {}),
-  experimental: { authInterrupts: true },
+  experimental: { authInterrupts: true, ...(buildWorkers ? { cpus: buildWorkers } : {}) },
   outputFileTracingRoot: projectRoot,
   outputFileTracingIncludes: {
     '/api/portal/*/eva-help': ['./knowledge/*.json'],

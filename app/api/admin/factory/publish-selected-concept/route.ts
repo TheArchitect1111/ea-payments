@@ -13,7 +13,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 /**
- * POST — selected concept → portal chassis + website + Control Plane + fulfillment proof.
+ * Session 3 — POST: selected concept → portal chassis + website + Control Plane + fulfillment proof.
  * Fail closed before public-capable wiring, and never mark a client COMPLETE without
  * one persisted Factory fulfillment record.
  */

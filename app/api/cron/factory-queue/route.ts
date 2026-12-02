@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const health = factoryQueueHealth(await listFactoryProjects());
 
   return NextResponse.json({
-    ok: result.deadLettered === 0,
+    ok: result.deadLettered === 0 && result.errors.length === 0,
     ...result,
     health,
     at: new Date().toISOString(),
