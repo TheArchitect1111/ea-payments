@@ -71,7 +71,15 @@ async function post(action: string, input: unknown) {
     throw Error(result.error || "Payment could not be verified.");
   return result;
 }
-export default function PayPalCheckout({ catalogOverride, sandboxTestItem = false }: { catalogOverride?: Tb3MerchProduct[]; sandboxTestItem?: boolean } = {}) {
+export default function PayPalCheckout({
+  catalogOverride,
+  sandboxTestItem = false,
+  selectedProductId,
+}: {
+  catalogOverride?: Tb3MerchProduct[];
+  sandboxTestItem?: boolean;
+  selectedProductId?: string;
+} = {}) {
   const container = useRef<HTMLDivElement>(null),
     token = useRef(""),
     order = useRef(""),
@@ -80,6 +88,8 @@ export default function PayPalCheckout({ catalogOverride, sandboxTestItem = fals
     [busy, setBusy] = useState(false),
     [locked, setLocked] = useState(false);
   const [hasOrder, setHasOrder] = useState(false);
+  const [cartLines, setCartLines] = useState([0]);
+  const nextLine = useRef(1);
   useEffect(() => {
     try {
       const saved = JSON.parse(
@@ -108,14 +118,16 @@ export default function PayPalCheckout({ catalogOverride, sandboxTestItem = fals
     };
   }, []);
   const options = sandboxTestItem
-    ? [{ id: TB3_PAYPAL_SANDBOX_TEST_VARIANT_ID, label: "Certification item — $0.01 (no fulfillment)" }]
+    ? [{ id: TB3_PAYPAL_SANDBOX_TEST_VARIANT_ID, label: "Certification item — $0.01 (no fulfillment)", productId: "" }]
     : (catalogOverride ?? tb3MerchCatalog).flatMap((product) =>
     product.variants.filter((variant) => isTb3ProductPurchaseReady(product, variant)).map((v) => ({
       id: v.id,
       label: product.name + " - " + v.size + " - $" + v.price.toFixed(2),
+      productId: product.id,
     })),
   );
   if (!options.length) return <p role="status">Online checkout is not open yet. Product fulfillment is being verified.</p>;
+  const selectedVariantId = options.find((option) => option.productId === selectedProductId)?.id;
   function receipt(result: { status: string; fulfillment?: string }) {
     if (result.fulfillment === "simulated") {
       setMessage(
@@ -161,6 +173,11 @@ export default function PayPalCheckout({ catalogOverride, sandboxTestItem = fals
           setMessage("");
           const form = new FormData(event.currentTarget);
           try {
+            const quantities = form.getAll("quantity");
+            const cart = form.getAll("variantId").map((variantId, index) => ({
+              variantId: Number(variantId),
+              quantity: Number(quantities[index]),
+            }));
             const response = await fetch("/api/tb3/paypal/config", {
                 cache: "no-store",
               }),
@@ -176,12 +193,7 @@ export default function PayPalCheckout({ catalogOverride, sandboxTestItem = fals
             order.current = "";
             const input = {
               checkoutToken: token.current,
-              cart: [
-                {
-                  variantId: Number(form.get("variantId")),
-                  quantity: Number(form.get("quantity")),
-                },
-              ],
+              cart,
               email: form.get("email"),
               recipient: {
                 name: form.get("name"),
@@ -274,28 +286,37 @@ export default function PayPalCheckout({ catalogOverride, sandboxTestItem = fals
           disabled={busy || locked}
           style={{ display: "grid", gap: 12 }}
         >
-          <label>
-            Product and size
-            <select name="variantId" required>
-              {options.map((x) => (
-                <option value={x.id} key={x.id}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Quantity
-            <input
-              name="quantity"
-              type="number"
-              min="1"
-              max={sandboxTestItem ? "1" : "10"}
-              defaultValue="1"
-              readOnly={sandboxTestItem}
-              required
-            />
-          </label>
+          <fieldset style={{ display: "grid", gap: 12 }}>
+            <legend>Cart</legend>
+            {cartLines.map((line, index) => (
+              <fieldset key={line} style={{ display: "grid", gap: 8 }}>
+                <legend>Item {index + 1}</legend>
+                <label>
+                  Product and size
+                  <select name="variantId" defaultValue={line === 0 ? selectedVariantId : undefined} required>
+                    {options.map((option) => (
+                      <option value={option.id} key={option.id}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Quantity
+                  <input name="quantity" type="number" min="1" max={sandboxTestItem ? "1" : "10"} defaultValue="1" readOnly={sandboxTestItem} required />
+                </label>
+                {cartLines.length > 1 && (
+                  <button type="button" aria-label={`Remove item ${index + 1}`} onClick={() => setCartLines((lines) => lines.filter((item) => item !== line))}>
+                    Remove
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            {!sandboxTestItem && cartLines.length < 20 && (
+              <button type="button" onClick={() => {
+                const line = nextLine.current++;
+                setCartLines((lines) => [...lines, line]);
+              }}>Add another item</button>
+            )}
+          </fieldset>
           <label>
             Email
             <input name="email" type="email" autoComplete="email" defaultValue={sandboxTestItem ? "sandbox-buyer@example.invalid" : undefined} required />

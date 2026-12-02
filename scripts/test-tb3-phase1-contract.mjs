@@ -24,7 +24,7 @@ for (const item of catalog) {
   assert.match(item.image, /^\//, 'Catalog image must be local for ' + item.id);
   assert.equal(item.provider, 'printful', 'Only Printful may fulfill TB3 merchandise');
   assert.equal(item.status, 'coming_soon', 'Merchandise remains closed');
-  assert.equal(item.fulfillmentMappingVerified, false, 'Unverified Printful mappings cannot be purchased');
+  assert.equal(item.fulfillmentMappingVerified, true, 'Preserve provider-verified mappings independently of availability');
   assert.ok(item.variants.length > 0);
 }
 assert.equal(Object.keys(approvedPrices).length, 14);
@@ -37,6 +37,7 @@ assert.doesNotMatch(publicSite, /Ask about this item|type=merch&product=/, 'Comi
 assert.match(publicSite, /COMING SOON\. Explore the TB3 collection/);
 assert.match(publicSite, /Online checkout is not open yet/);
 assert.doesNotMatch(publicSite, /Add to Cart|Secure checkout|checkout\.stripe\.com/);
+assert.match(publicSite, /checkoutAvailable && isTb3ProductPurchaseReady\(product\)/);
 assert.match(booking, /merchCatalog\.find\(/);
 assert.match(booking, /requestedProduct/);
 assert.match(booking, /api\/opportunities\/create/);
@@ -46,6 +47,6 @@ assert.match(hq, /Online checkout stays disabled/);
 assert.match(auth, /hasApplicationAccess\(\)/);
 assert.match(auth, /portal\/login\?next=%2Ftarris%2Ffuture/);
 assert.match(auth, /redirect\('\/tarris\?hq=private'\)/);
-assert.match(seo, /14-piece lineup/);
+assert.match(seo, /14-product official TB3 merchandise collection/);
 assert.doesNotMatch(seo, /Bonfire/);
 console.log('PASS: TB3 Phase 1 catalog, prices, Coming Soon storefront, HQ login, private access and payment-disabled safety');

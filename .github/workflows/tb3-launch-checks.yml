@@ -47,7 +47,10 @@ jobs:
       - name: Install Playwright Chromium for browser simulation
         run: npx playwright install --with-deps chromium
       - name: Validate PayPal simulated checkout and webhook protections
-        run: node --import tsx --test tests/tb3-paypal.test.mts
+        run: >-
+          node --import tsx --test tests/tb3-paypal.test.mts tests/tb3-paypal-sandbox-certification.test.mts
+          tests/tb3-paypal-ledger-diagnostic.test.mts tests/tb3-paypal-oauth-operator-auth.test.mts
+          tests/tb3-paypal-oauth-live-diagnostic.test.mts tests/tb3-paypal-commerce-gate-wiring.test.mts
       - name: Verify owner-approved booking notification behavior
         run: node --import tsx --test tests/tb3-booking-notification.test.mts
       - name: Validate TB3 HQ and commerce
@@ -55,7 +58,11 @@ jobs:
       - name: Validate TB3 chassis wiring
         run: npm run test:tb3-brick-wire
       - name: Verify Printful restricted size protections
-        run: node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
+        run: >-
+          node --import tsx --test tests/tb3-printful-restricted-variants.test.mts
+          tests/tb3-printful-diagnostic.test.mts tests/tb3-printful-catalog-audit.test.mts
+      - name: Check TB3 types
+        run: node scripts/tb3-paypal-typecheck.mjs
       - name: Verify shared tenant-safety contracts
         run: npm run test:tenant-safety
       - name: Production dependency vulnerability gate

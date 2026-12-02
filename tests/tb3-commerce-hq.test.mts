@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { tb3MerchCatalog as catalog } from "../lib/tb3/merch-catalog";
+import { tb3MerchCatalog as catalog, isTb3ProductPurchaseReady } from "../lib/tb3/merch-catalog";
 import { validateTb3PrintfulCatalog } from "../lib/tb3/printful-catalog-validation";
 import { mapTb3CatalogSelection, resolveTb3Cart } from "../lib/tb3/merch-cart";
 import { summarizeTb3Orders } from "../lib/tb3/paypal-report";
@@ -9,7 +9,7 @@ import { createTb3CommerceReportHandler } from "../lib/tb3/paypal-report-handler
 import type { PayPalIntent } from "../lib/tb3/paypal-types";
 
 test("canonical catalog validates all 14 products and 82 mapped variants without authorizing unverified purchases", () => {
-  assert.deepEqual(validateTb3PrintfulCatalog(), { productCount: 14, variantCount: 82, liveCatalogVerified: false, skuFieldPresent: false, purchaseReadyProductCount: 0 });
+  assert.deepEqual(validateTb3PrintfulCatalog(), { productCount: 14, variantCount: 82, liveCatalogVerified: true, skuFieldPresent: false, purchaseReadyProductCount: 0 });
   const productIds = new Set(catalog.map(x => x.printfulProductId));
   const variants = catalog.flatMap(x => x.variants);
   assert.equal(productIds.size, 14);
@@ -22,12 +22,15 @@ test("canonical catalog validates all 14 products and 82 mapped variants without
     assert.equal(line.catalogVariantId, variant.catalogVariantId);
     assert.equal(line.productId, catalog.find(p => p.variants.some(v => v.id === variant.id))!.printfulProductId);
   }
-  assert.ok(catalog.every((product) => product.status === "coming_soon" && product.fulfillmentMappingVerified === false));
+  assert.ok(catalog.every((product) => product.status === "coming_soon" && !product.variants.some((variant) => isTb3ProductPurchaseReady(product, variant))));
+  assert.equal(catalog.filter((product) => product.fulfillmentMappingVerified).length, 14);
+  assert.deepEqual(catalog.filter((product) => !product.fulfillmentMappingVerified).map((product) => product.id), []);
   assert.throws(() => resolveTb3Cart([{ variantId: variants[0].id, quantity: 1 }]), /mapping is not verified/);
   assert.equal(readFileSync("app/tarris/page.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
   assert.equal(readFileSync("app/tarris/paypal-checkout/PayPalCheckout.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
   assert.equal(readFileSync("app/tarris/future/page.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
-  assert.equal(readFileSync("app/tarris/book/booking-form.tsx", "utf8").includes("@/lib/tb3/merch-catalog"), true);
+  assert.match(readFileSync("app/tarris/page.tsx", "utf8"), /Merchandise ordering coming soon/);
+  assert.match(readFileSync("app/tarris/book/booking-form.tsx", "utf8"), /type.{0,20}merch/);
 });
 
 const order: PayPalIntent = {

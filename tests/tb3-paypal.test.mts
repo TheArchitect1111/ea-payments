@@ -1,8 +1,8 @@
 import { test } from "node:test";
-import { buildSync, transformSync } from "esbuild";
+import { build, buildSync, transformSync } from "esbuild";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { tb3MerchCatalog as catalog } from "../lib/tb3/merch-catalog";
+import { isTb3ProductPurchaseReady, tb3MerchCatalog as catalog } from "../lib/tb3/merch-catalog";
 import { mapTb3CatalogSelection } from "../lib/tb3/merch-cart";
 import { paypalService } from "../lib/tb3/paypal-service";
 import {
@@ -1313,16 +1313,44 @@ test("local sandbox simulator certifies browser checkout, persisted order, retri
   let browserCheckoutInput: typeof input | undefined;
   let verifiedWebhooks = 0;
   const failures: string[] = [];
-  const testReadyCatalog = catalog.map((product) => ({ ...product, status: "available", fulfillmentMappingVerified: true }));
-  const source = `import React from 'react';import {createRoot} from 'react-dom/client';import Checkout from './app/tarris/paypal-checkout/PayPalCheckout';createRoot(document.getElementById('root')).render(React.createElement(Checkout,{catalogOverride:${JSON.stringify(testReadyCatalog)}}));`;
-  const script = buildSync({
+  const testReadyCatalog = catalog.map((product, index) => ({
+    ...product,
+    status: index < 2 ? "available" : "coming_soon",
+    fulfillmentMappingVerified: true,
+  }));
+  const selectedProduct = testReadyCatalog[1];
+  const selectedVariant = selectedProduct.variants.find((variant) => isTb3ProductPurchaseReady(selectedProduct, variant))!;
+  const secondVariant = testReadyCatalog[0].variants[0];
+  const source = `
+    import React from "react";
+    import { createRoot } from "react-dom/client";
+    import Storefront from "./app/tarris/page";
+    import Checkout from "./app/tarris/paypal-checkout/PayPalCheckout";
+    const selectedProductId = new URLSearchParams(location.search).get("product") ?? undefined;
+    createRoot(document.getElementById("root")).render(
+      location.pathname === "/tarris"
+        ? React.createElement(Storefront)
+        : React.createElement(Checkout, { selectedProductId })
+    );
+  `;
+  const script = (await build({
     stdin: { contents: source, resolveDir: process.cwd(), loader: "tsx" },
     bundle: true,
     platform: "browser",
     format: "iife",
     write: false,
-    define: { "process.env.NODE_ENV": '"test"' },
-  }).outputFiles[0].text;
+    define: { "process.env.NODE_ENV": '"test"', "process.env": "{}" },
+    plugins: [{
+      name: "local-approved-catalog",
+      setup(builder) {
+        builder.onLoad({ filter: /[\\/]tb3[\\/]merch[\\/]manifest\.json$/ }, () => ({
+          contents: JSON.stringify(testReadyCatalog),
+          loader: "json",
+        }));
+      },
+    }],
+  })).outputFiles[0].text;
+  let advertiseLiveCheckout = false;
   const handlers = createPayPalHandlers(() => ({
     config: { ...config, mode: "sandbox", origin },
     service: f.service,
@@ -1340,7 +1368,8 @@ test("local sandbox simulator certifies browser checkout, persisted order, retri
   const sdk = `window.paypal={FUNDING:{PAYPAL:'paypal',CARD:'card'},Buttons(options){return {isEligible:()=>true,close(){},async render(container){const button=document.createElement('button');button.textContent='Fixture '+options.fundingSource;button.onclick=async()=>{try{const orderID=await options.createOrder();await options.onApprove({orderID});}catch(error){options.onError(error);}};container.append(button);}};}};`;
   const server = createServer(async (req, res) => {
     try {
-      if (req.url === "/") {
+      const url = new URL(origin + req.url);
+      if (url.pathname === "/tarris" || url.pathname === "/tarris/paypal-checkout") {
         res.setHeader("content-type", "text/html");
         res.end(
           '<!doctype html><html><body><div id="root"></div><script>' +
@@ -1366,7 +1395,9 @@ test("local sandbox simulator certifies browser checkout, persisted order, retri
       const action = req.url?.split("/").at(-1);
       const response =
         action === "config"
-          ? await handlers.config()
+          ? advertiseLiveCheckout
+            ? Response.json({ available: true, mode: "live" })
+            : await handlers.config()
           : action === "orders"
             ? await handlers.create(request)
             : action === "capture"
@@ -1399,7 +1430,31 @@ test("local sandbox simulator certifies browser checkout, persisted order, retri
       return route.continue();
     });
     const page = await context.newPage();
-    await page.goto(origin);
+    page.on("pageerror", (error) => failures.push(error.message));
+    const selectedProductLink = page.getByRole("link", { name: "Choose size for " + selectedProduct.name });
+    const configResponse = page.waitForResponse("**/api/tb3/paypal/config", { timeout: 8_000 }).catch((error: Error) => {
+      throw new Error([error.message, ...failures].join("\n"));
+    });
+    await page.goto(origin + "/tarris");
+    assert.equal((await (await configResponse).json()).mode, "sandbox");
+    assert.equal(await selectedProductLink.count(), 0, "Sandbox does not advertise public checkout");
+
+    advertiseLiveCheckout = true;
+    await page.reload();
+    await page.getByRole("button", { name: "ENTER SITE" }).click();
+    await selectedProductLink.waitFor();
+    assert.equal(await page.getByRole("link", { name: /^Choose size for / }).count(), 2);
+    await selectedProductLink.click();
+    await page.waitForURL("**/tarris/paypal-checkout?product=" + selectedProduct.id);
+    advertiseLiveCheckout = false;
+    const variants = page.getByRole("combobox", { name: "Product and size" });
+    assert.equal(await variants.first().inputValue(), String(selectedVariant.id));
+    await page.getByRole("button", { name: "Add another item" }).click();
+    await page.getByRole("button", { name: "Add another item" }).click();
+    await page.getByRole("button", { name: "Remove item 3" }).click();
+    assert.equal(await variants.count(), 2);
+    await variants.nth(1).selectOption(String(secondVariant.id));
+    await page.getByRole("spinbutton", { name: "Quantity" }).nth(1).fill("2");
     for (const [name, value] of Object.entries({
       email: input.email,
       ...input.recipient,
@@ -1421,6 +1476,11 @@ test("local sandbox simulator certifies browser checkout, persisted order, retri
       .waitFor();
     assert.equal(f.rows.size, 1);
     const savedOrder = [...f.rows.values()][0];
+    assert.deepEqual(browserCheckoutInput?.cart, [
+      { variantId: selectedVariant.id, quantity: 1 },
+      { variantId: secondVariant.id, quantity: 2 },
+    ]);
+    assert.deepEqual(savedOrder.lines.map(({ variantId, quantity }) => ({ variantId, quantity })), browserCheckoutInput?.cart);
     assert.equal(savedOrder.state, "paid");
     assert.equal(savedOrder.mode, "sandbox");
     assert.equal(savedOrder.tenant, "tarris");

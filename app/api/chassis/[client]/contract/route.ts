@@ -9,11 +9,18 @@ export async function GET(_request: Request, context: { params: Promise<{ client
   }
   const { client } = await context.params;
   if (client !== 'tarris') return NextResponse.json({ error: 'Unknown client' }, { status: 404 });
+  const createContractAdapters: unknown = createStagingAdapters;
+  if (typeof createContractAdapters !== 'function') {
+    return NextResponse.json({ error: 'TB3 contract adapter unavailable' }, {
+      status: 503,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
   const { tarrisConfig } = await import('@/src/clients/tarris/chassis.config');
   const config: ClientConfig = tarrisConfig;
   // Contract-only sockets; no network, payment provider, email or entitlement writes.
   const sockets = BRICK_IDS.map(id => ({ id, health: async () => ({ status: 503, evidence: 'Not provisioned' }) } as Brick));
-  const adapters = await createStagingAdapters(config, sockets);
+  const adapters: Brick[] = await createContractAdapters(config, sockets);
   const checkout = adapters.find(brick => brick.id === 'checkout')!;
   const health = await checkout.health();
   if (health.status !== 200) return NextResponse.json({ error: health.evidence }, { status: 422 });

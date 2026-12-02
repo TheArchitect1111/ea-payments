@@ -3,9 +3,9 @@
 // WIRED: TB3 / -> /tarris -> ENTER TB3 HQ -> /tarris/future.
 import Link from "next/link";
 import { ChassisPreview } from "./chassis-preview";
-import { tb3MerchCatalog as merchCatalog } from "@/lib/tb3/merch-catalog";
+import { isTb3ProductPurchaseReady, tb3MerchCatalog as merchCatalog } from "@/lib/tb3/merch-catalog";
 import { Tb3FilmGrid } from "./tb3-film";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const pillars = [
   ["ATHLETE", "Discipline in the classroom. Determination on the court.", "LEARN MORE"],
@@ -55,13 +55,24 @@ function ImageSlot({ id, asset, alt, ratio = "aspect-[4/5]", hero = false }: Ima
     <img id={id} src={`/images/tb3-official/${asset}`} alt={alt} style={{ objectPosition }} className={`absolute inset-0 h-full w-full ${hero ? "object-contain" : "object-cover"}`} loading={hero ? "eager" : "lazy"} />
   </div>;
 }
-function MerchProductCard({ product, index }: { product: (typeof merchProducts)[number]; index: number }) {
+function MerchProductCard({ product, index, checkoutAvailable }: { product: (typeof merchProducts)[number]; index: number; checkoutAvailable: boolean }) {
+  const canPurchase = checkoutAvailable && isTb3ProductPurchaseReady(product);
   return <article className="min-w-0 overflow-hidden rounded-2xl border border-black/[0.08] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(0,0,0,.1)]" data-product-id={product.id}>
     <div id={`merch-${index + 1}`} className="relative aspect-[4/5] overflow-hidden bg-[#F1F0ED] p-4 sm:p-6">
       <span className="absolute left-3 top-3 z-10 rounded-full border border-black/10 bg-white/85 px-2.5 py-1 text-[8px] font-bold tracking-[0.16em] text-black/60">TB3 · DROP 01</span>
       <img src={product.image} alt={product.name} className="h-full w-full object-contain object-center transition duration-500 hover:scale-[1.03]" loading="lazy" decoding="async" />
     </div>
-    <div className="p-4 sm:p-5"><h3 className="min-h-10 text-sm font-bold leading-5 tracking-tight sm:text-base">{product.name}</h3><p className="mt-2 text-xs font-semibold tracking-wide text-black/55">${product.price.toFixed(2)} USD</p><p aria-label="Merchandise ordering coming soon" className="mt-4 text-[8px] font-bold tracking-[0.18em] text-[#A51C30]">RELEASE IN PREPARATION · COMING SOON</p></div>
+    <div className="p-4 sm:p-5">
+      <h3 className="min-h-10 text-sm font-bold leading-5 tracking-tight sm:text-base">{product.name}</h3>
+      <p className="mt-2 text-xs font-semibold tracking-wide text-black/55">${product.price.toFixed(2)} USD</p>
+      {canPurchase ? (
+        <Link href={{ pathname: "/tarris/paypal-checkout", query: { product: product.id } }} aria-label={`Choose size for ${product.name}`} className="mt-4 inline-flex min-h-11 items-center rounded-md bg-[#A51C30] px-4 text-xs font-bold text-white">
+          Choose size
+        </Link>
+      ) : (
+        <p aria-label="Merchandise ordering coming soon" className="mt-4 text-[8px] font-bold tracking-[0.18em] text-[#A51C30]">RELEASE IN PREPARATION · COMING SOON</p>
+      )}
+    </div>
   </article>;
 }
 function ActionLink({ children, className = "", href = "/tarris/future" }: { children: ReactNode; className?: string; href?: string }) {
@@ -71,6 +82,22 @@ function HQLink({ dark = false }: { dark?: boolean }) {
   return <Link href="/tarris/future" className={`inline-flex items-center justify-center px-5 py-3 text-[10px] font-bold tracking-[0.16em] transition hover:opacity-80 ${dark ? "bg-[#F7F5F2] text-black" : "bg-[#A51C30] text-white"}`}>ENTER TB3 HQ →</Link>;
 }
 export default function TarrisPublicPage() {
+  const [checkoutAvailable, setCheckoutAvailable] = useState(false);
+  useEffect(() => {
+    if (!merchProducts.some((product) => isTb3ProductPurchaseReady(product))) return;
+    const controller = new AbortController();
+    void fetch("/api/tb3/paypal/config", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const config = await response.json();
+        if (!controller.signal.aborted && config.available === true && config.mode === "live") {
+          setCheckoutAvailable(true);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   useEffect(() => {
     const intro = document.getElementById("tarris-splash-intro");
     if (!intro) return;
@@ -141,8 +168,8 @@ export default function TarrisPublicPage() {
           <article className="flex flex-col justify-between bg-[#141414] p-7 text-white"><div><p className="text-[9px] tracking-[0.3em] text-white/60">THE NEXT CHAPTER</p><h2 className="mt-6 text-4xl font-black leading-none tracking-tight">PLAYER<br /><span className="text-[#A51C30]">ONE.</span></h2><p className="mt-5 text-xs leading-6 text-white/70">Same vision. Higher purpose.<br />Build what comes next.</p></div><div className="mt-8"><HQLink dark /></div></article>
         </section>
         <section id="merch" className="scroll-mt-5 py-10">
-          <div className="mb-8 flex flex-col gap-5 sm:mb-10 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-[9px] font-bold tracking-[0.25em] text-[#A51C30]">TB3 STORE · RELEASE 01</p><h2 className="mt-3 font-serif text-4xl tracking-tight sm:text-6xl">WEAR THE VISION.</h2><p className="mt-4 max-w-xl text-sm leading-6 text-black/60">COMING SOON. Explore the TB3 collection while we prepare the first drop. Online checkout is not open yet.</p></div><span className="inline-flex w-fit items-center gap-2 rounded-full border border-black/10 bg-white px-3 py-2 text-[9px] font-bold tracking-[0.15em]">FIRST RELEASE · IN PREPARATION</span></div>
-          <div id="merch-store" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} />)}</div>
+          <div className="mb-8 flex flex-col gap-5 sm:mb-10 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-[9px] font-bold tracking-[0.25em] text-[#A51C30]">TB3 STORE · RELEASE 01</p><h2 className="mt-3 font-serif text-4xl tracking-tight sm:text-6xl">WEAR THE VISION.</h2><p className="mt-4 max-w-xl text-sm leading-6 text-black/60">{checkoutAvailable ? "Choose a product and size to start your cart." : "COMING SOON. Explore the TB3 collection while we prepare the first drop. Online checkout is not open yet."}</p></div>{!checkoutAvailable && <span className="inline-flex w-fit items-center gap-2 rounded-full border border-black/10 bg-white px-3 py-2 text-[9px] font-bold tracking-[0.15em]">FIRST RELEASE · IN PREPARATION</span>}</div>
+          <div id="merch-store" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">{merchProducts.map((product, index) => <MerchProductCard key={product.id} product={product} index={index} checkoutAvailable={checkoutAvailable} />)}</div>
           <aside className="mt-8 grid overflow-hidden rounded-2xl bg-[#101114] text-white sm:mt-12 sm:grid-cols-[1fr_auto] sm:items-center"><div className="p-6 sm:p-9"><p className="text-[9px] font-bold tracking-[0.24em] text-[#E2475D]">THE FIRST DROP</p><h3 className="mt-2 font-serif text-3xl sm:text-4xl">Get the release note.</h3><p className="mt-2 max-w-xl text-xs leading-6 text-white/55">Join the first-access list and we’ll share availability when Drop 01 is ready.</p></div><Link href="/tarris/book?type=merch" className="m-4 inline-flex min-h-12 items-center justify-center gap-4 rounded-lg bg-[#C41E3A] px-5 text-[10px] font-bold tracking-[0.16em] transition hover:bg-[#a51c30] sm:m-8">DROP ALERT <span aria-hidden="true">↗</span></Link></aside>
         </section>
         <section id="connect" aria-labelledby="tb3-connect-title" className="my-12 scroll-mt-5 overflow-hidden rounded-[1.75rem] bg-[#101114] text-white shadow-[0_24px_70px_rgba(0,0,0,0.12)]">

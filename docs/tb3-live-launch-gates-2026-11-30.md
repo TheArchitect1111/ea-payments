@@ -9,13 +9,13 @@
 - Printful store `18945233`: read-only provider review retrieved 14 store products and matched 82 sync variants and 82 print-file *references*. Of those, 80 reported available; 2 reported `temporary_out_of_stock`.
 - Restricted sizes: TB3 Signature Tee - White XS `5593588484`; TB3 Official Tee - White XS `5593590082`. Both must remain unpurchasable even if their parent products become approved.
 - Catalog status remains `coming_soon`; `fulfillmentMappingVerified=false` for all 14 products. No Printful orders or live charges were created by the review.
-- The Production PayPal OAuth diagnostic returned HTTP 401 `INVALID_CLIENT_CREDENTIALS`; this was an authenticated request to Live PayPal, not a simulated test.
+- A Preview credential probe returned HTTP 401 against Live PayPal. The Production diagnostic enforces operator authentication, and Production OAuth remains unverified. See the recovered owner decision record for credential provenance.
 - Vercel Production project `ea-payments` has a READY deployment; `tb3.online` and `www.tb3.online` are attached to the same production deployment. READY is not proof that live commerce is activated.
 - Dependency security resolved on **isolated development branch**, not Production: baseline `npm audit --omit=dev` 13 findings (5 high, 8 moderate); validated PostCSS update 11 (4 high, 7 moderate); tested combined PostCSS/Zod/minimatch/UUID upgrade **0 findings** (0 high, 0 moderate, 0 low). [Combined evidence](https://github.com/TheArchitect1111/ea-payments/actions/runs/46493764954) and [review PR #628](https://github.com/TheArchitect1111/ea-payments/pull/628). Entire launch branch not yet deployed to Production.
 - Shared experience-engine public-copy test has a **pre-existing** failure at `scripts/test-experience-creation-engine.ts:150`, independently confirmed on [unchanged baseline run](https://github.com/TheArchitect1111/ea-payments/actions/runs/46493566890). This is a separate defect and must not be described as passing; combined security workflow allowed only that exact known failure.
 
 ## Release blockers
-- [ ] PayPal merchant owner supplies matching **Live** REST app Client ID and Secret via a private Vercel secret channel; rerun Live OAuth and require HTTP 200.
+- [ ] Invoke the restricted Production OAuth diagnostic using permitted operator access and require PayPal HTTP 200. Verify the existing credential pair before requesting any replacement.
 - [ ] Verify Live PayPal Merchant ID and Webhook ID, signed webhook delivery, replay rejection and refund handling.
 - [x] Locate and inspect a TB3 PayPal ledger table in connected Supabase project `dwygvwnjjaennksddniu` (`EA People Production`). The `public.tb3_paypal_orders` table exists, with forced RLS, unique PayPal/capture ID indexes, tenant-only `ea_merchant_api` policy and no public read grants. Zero rows at verification (2026-11-30).
 - [ ] Verify Vercel Production is connected to **that** database using the restricted merchant role; test hosted persistence, restart/idempotency and runtime connection. Vercel environment listing currently returns 403.
