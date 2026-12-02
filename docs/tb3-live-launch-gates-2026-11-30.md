@@ -64,6 +64,12 @@ A green offline GitHub Actions result means **offline regression and build verif
 - Screenshots are attached to the successful GitHub Actions run as `tb3-live-desktop-mobile-evidence`.
 
 ## Production release scope and rollback gate
+
+### December 2 release recovery
+
+- Base evidence is the production deployment at `39f832c19` and the recovered source at `baebebed`. The release integrates both and retains the production-only PayPal operator authorization. Older local booking edits are superseded by the recovered branch. The older ledger client adapter is preserved in its original worktree pending a reproduced type failure.
+- Acceptance requires a protected Preview built from the release commit, green storefront and HQ access checks, closed public checkout, isolated ledger and signed webhook regression checks, and shared tenant and dependency checks. Production readiness additionally requires hosted provider identity, approved Printful artwork and costs, merchant ledger connectivity, tax and notification acceptance, and separately authorized live order and refund evidence.
+- Preserve existing production routing, private HQ access, and other tenants' provider behavior. If a production release regresses any of them, restore pre-release deployment `dpl_8shpRCoN2bNytGYhpLqTDr6znFti` through the approved process and retain all ledger writes.
 - Compared `work/tb3-live-launch-20261130` against known prior Production source commit `4c4ef1418c3d395009f3b0a16812bba8a161fa3e`. The diff is **106 changed files** across 77 commits: approximately 93 TB3-scoped or associated assets/tests, and 13 shared/configuration/non-TB3 file paths. This is **not** proof it matches the currently deployed hotfix deployment. Reconcile current Production deployment files before staging a release.
 - Shared changes include root `package.json`/`package-lock.json`, two test/build protection scripts, and `scripts/vercel-ignore-work-branches.mjs`. Removed Bonfire import/provision test routes are TB3-specific by implementation; *other tenant Bonfire adapters must remain supported*. Never automatically apply TB3 Printful exclusivity platform-wide.
 - Stage a scoped release from verified Production base; preserve approved host/domain rewrites and other clients. Test TB3 host routing, authenticated HQ, Coming Soon, non-TB3 tenants, payment gate, read-only APIs, telemetry, and downgrade/rollback on the **staged** build. Do not promote a 106-file development branch without impact review.

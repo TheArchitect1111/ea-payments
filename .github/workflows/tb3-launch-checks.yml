@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/tb3-live-launch-20261130
+      - release/tb3-final-20261202
     paths:
       - "app/tarris/**"
       - "app/api/tb3/**"
@@ -78,4 +79,3 @@ jobs:
             tb3-full-dependency-audit.json
           if-no-files-found: ignore
           retention-days: 7
-
