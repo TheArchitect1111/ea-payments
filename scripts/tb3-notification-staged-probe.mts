@@ -5,7 +5,7 @@ import type { PayPalIntent } from "../lib/tb3/paypal-types";
 const sink = "delivered@resend.dev";
 const report = (status: string, extra: object = {}) => console.log("TB3_RESEND_PROBE " + JSON.stringify({ status, ...extra }));
 if (process.env.VERCEL_ENV === "production" && process.env.TB3_STAGED_PREFLIGHT === "true" &&
-    process.env.TB3_PAYPAL_ENABLED === "false") {
+    process.env.TB3_PAYPAL_ENABLED === "false" && process.env.TB3_STAGED_SKIP_NOTIFICATION_PROBE !== "true") {
   let id = "";
   const send = tb3OrderNotificationSender({
     ...process.env,

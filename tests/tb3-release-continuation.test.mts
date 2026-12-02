@@ -6,6 +6,7 @@ import { tb3DestinationTaxRule, tb3TaxCents, tb3TaxPolicy } from "../lib/tb3/pay
 import { reconcileTb3PaidNotices, tb3OrderNotificationSender } from "../lib/tb3/paypal-notifications";
 import type { PayPalIntent, PayPalLedger } from "../lib/tb3/paypal-types";
 import { tarrisConfig } from "../src/clients/tarris/chassis.config";
+import { printfulUsdCents } from "../lib/tb3/fulfillment-approval";
 
 test("TB3 chassis returns a contract-only price model in Preview and closes elsewhere", async () => {
   const previous = process.env.VERCEL_ENV;
@@ -42,6 +43,15 @@ test("live ledger permits the verified project and restricted role only", () => 
     `postgres://ea_merchant_api.${project}@${pooler}/other`,
     `postgres://ea_merchant_api.${project}@fake.example/postgres`,
   ]) assert.equal(isTb3ProductionLedgerTarget(new URL(address)), false);
+});
+
+test("Printful amounts accept minor numeric representation noise and reject fractional cents", () => {
+  assert.equal(printfulUsdCents(24.150000000000002), 2415);
+  assert.equal(printfulUsdCents("24.15"), 2415);
+  assert.equal(printfulUsdCents(24.151), null);
+  assert.equal(printfulUsdCents("24.151"), null);
+  assert.equal(printfulUsdCents(Infinity), null);
+  assert.equal(printfulUsdCents(-1), null);
 });
 
 test("tax policy is approved, destination-specific and rounded once on integer cents", () => {
