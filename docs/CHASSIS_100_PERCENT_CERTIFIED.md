@@ -20,3 +20,14 @@ Branch evidence includes durable/tenant-scoped storage fixtures, replay/identity
 
 ## Release invariant
 Never overwrite master with feature files outside a normal PR merge. Only the mandatory gate may commit `.ea/gates/latest.json` as the sole file in the production promotion commit. Confirm `ea-payments.vercel.app` is READY and on that exact SHA before marking release complete.
+
+## Current branch certification record — 2026-12-02
+
+This record is branch-local and does not change the production-promotion status above or `.ea/gates/latest.json`.
+
+- Branch: `ea/factory-preview-cert-20261202`, source commit `56b14910`.
+- EA Chassis: **CERTIFIED** for deterministic isolated lifecycle and autowiring. `npm run test:factory-project-chassis` (3/3), `npm run test:chassis-autowire` (16/16), and `npm run test:brick-chassis-guard` passed.
+- EA Bricks: **23/23 CERTIFIED**. `npm run test:factory-brick-certification` verified all 23 registered modules and two-tenant approval, delivery, maintenance, restart recovery, and cross-tenant denial. The canonical inventory and exact-version evidence ledger are `config/capability-inventory.json` and `config/module-certification-evidence.json`.
+- Ledger verification: `node scripts/certify-blockers.mjs`, `node scripts/test-lego-certification-contract.mjs`, `node scripts/test-lego-final-acceptance.mjs`, and `node scripts/test-lego-factory-lock-run4.mjs` passed. Calendar, People, and Discovery source/evidence fingerprints were refreshed after their required lifecycle, responsive UI, and adversarial evidence passed.
+- Integrated local acceptance: `npm run test:factory-synthetic-workflow` passed for two isolated tenants, restart recovery, and cross-tenant denial.
+- Hosted integrated acceptance remains **NOT VERIFIED**. Protected Preview website and portal acceptance still requires the existing authenticated Alpha admin browser session; no Production writes or live provider calls are included in this branch certification.
