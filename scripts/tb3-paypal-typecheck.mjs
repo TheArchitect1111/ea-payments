@@ -15,22 +15,16 @@ function files(dir) {
           : [],
     );
 }
+const sourceDirs = ["app/api/tb3", "app/tarris", "lib/tb3"];
 const roots = [
-  ...files("app/api/tb3/paypal"),
-  "tests/tb3-commerce-hq.test.mts",
-  "tests/tb3-phase2.spec.ts",
-  "lib/tb3/paypal-report.ts",
-  "lib/tb3/merch-catalog.ts",
-  "lib/tb3/merch-cart.ts",
-  "lib/tb3/paypal-runtime.ts",
-  "lib/tb3/printful-catalog-validation.ts",
-  ...files("app/tarris/paypal-checkout"),
-  "app/tarris/page.tsx",
-  "app/tarris/book/booking-form.tsx",
-  "app/tarris/future/page.tsx",
-  "tests/tb3-paypal.test.mts",
-  "tests/tb3-paypal-sandbox-certification.test.mts",
+  ...sourceDirs.flatMap(files),
+  ...fs.readdirSync("tests").filter((file) => /^tb3-.*\.(test\.mts|spec\.ts)$/.test(file)).map((file) => `tests/${file}`),
+  "app/api/chassis/[client]/contract/route.ts",
+  "app/api/opportunities/create/route.ts",
+  "app/portal/components/Tb3MerchSales.tsx",
   "scripts/tb3-paypal-migration-preflight.mts",
+  "scripts/tb3-printful-preview-build-audit.mts",
+  "scripts/tb3-printful-preview-cost-audit.mts",
 ];
 const program = ts.createProgram(roots, {
   ...parsed.options,
@@ -38,10 +32,10 @@ const program = ts.createProgram(roots, {
   noEmit: true,
 });
 const allDiagnostics = ts.getPreEmitDiagnostics(program);
-const relevantRoots = ["app/api/tb3/paypal/", "app/tarris/paypal-checkout/", "app/tarris/future/page.tsx", "app/portal/components/Tb3MerchSales.tsx", "lib/tb3/", "tests/tb3-commerce-hq.test.mts", "tests/tb3-phase2.spec.ts", "tests/tb3-paypal.test.mts", "tests/tb3-paypal-sandbox-certification.test.mts", "scripts/tb3-paypal-migration-preflight.mts"];
+const relevantFiles = new Set(roots.map((file) => file.replaceAll("\\", "/")));
 const diagnostics = allDiagnostics.filter((diagnostic) => {
   const file = diagnostic.file ? path.relative(process.cwd(), diagnostic.file.fileName).replaceAll("\\", "/") : "";
-  return relevantRoots.some((root) => file.startsWith(root));
+  return relevantFiles.has(file);
 });
 process.stdout.write(
   ts.formatDiagnosticsWithColorAndContext(diagnostics, {

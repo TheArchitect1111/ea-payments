@@ -126,7 +126,7 @@ test("synthetic Sandbox checkout endpoints require the existing Tarris HQ author
     headers: { "x-test-hq": "authorized" },
   }));
   assert.equal(allowedConfig.status, 200);
-  assert.deepEqual(await allowedConfig.json(), { available: true, clientId: "public-test-client", currency: "USD" });
+  assert.deepEqual(await allowedConfig.json(), { available: true, mode: "sandbox", clientId: "public-test-client", currency: "USD" });
 });
 
 test("temporary test identity is Preview-session-only, expires, and grants no HQ data access", async () => {
