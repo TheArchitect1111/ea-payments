@@ -91,6 +91,14 @@ test('pins the connection to the AYF Sandbox project and dedicated runtime role'
   assert.throws(() => validateFactoryPreviewDatabaseUrl(''), /is required/);
 });
 
+test('uses the pinned session pooler for Vercel Preview without changing the runtime identity', () => {
+  const pooled = new URL(validateFactoryPreviewDatabaseUrl(url, 'aws-1-us-east-2.pooler.supabase.com'));
+  assert.equal(pooled.hostname, 'aws-1-us-east-2.pooler.supabase.com');
+  assert.equal(pooled.port, '5432');
+  assert.equal(pooled.username, `${FACTORY_PREVIEW_RUNTIME_ROLE}.${FACTORY_PREVIEW_PROJECT_REF}`);
+  assert.throws(() => validateFactoryPreviewDatabaseUrl(url, 'evil.example.com'), /project Connect hostname/);
+});
+
 test('signed context binds actor, tenant, expiry, and the versioned canonical payload', () => {
   const signed = signFactoryPreviewContext({ organizationId: contextA.organizationId, actorEmail: 'a@example.invalid' }, contextSecret, 1800000000);
   assert.deepEqual(signed, signFactoryPreviewContext({ organizationId: contextA.organizationId, actorEmail: 'a@example.invalid' }, contextSecret, 1800000000));
