@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminActionFromRequest } from '@/lib/admin-session-guard';
 import { getOrganizationById } from '@/lib/organizations';
 import { findMembership } from '@/lib/memberships';
-import { factoryProjectWorkflowMode, isFactorySyntheticSameOrigin, resolveFactoryMembership } from '@/lib/factory-synthetic-project-access.mjs';
+import { factoryProjectWorkflowMode, isFactorySyntheticSameOrigin, resolveFactoryAdminMembership } from '@/lib/factory-synthetic-project-access.mjs';
 import { createFactoryProjectWorkflowProfile } from '@/src/chassis/factoryProjectProfile';
 import type { FactoryProjectWorkflowProfile } from '@/src/chassis/FactoryProjectInterface';
 
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
   let profile: FactoryProjectWorkflowProfile | undefined;
   try {
-    const scope = await resolveFactoryMembership({
+    const scope = await resolveFactoryAdminMembership({
       actor: auth.user,
       organizationId: auth.user.orgId,
       minimumRole: 'admin',
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     });
     if (!scope.organization.portalSlug) return NextResponse.json({ error: 'Tenant portal identity is unavailable.' }, { status: 403 });
     profile = await createFactoryProjectWorkflowProfile();
-    const context = { actor: auth.user, organizationId: scope.organizationId, membership: scope.membership };
+    const context = { actor: scope.actor, organizationId: scope.organizationId, membership: scope.membership };
     const project = await profile.projects.create(context, {
       projectId: body.projectId as string,
       portalSlug: scope.organization.portalSlug,
