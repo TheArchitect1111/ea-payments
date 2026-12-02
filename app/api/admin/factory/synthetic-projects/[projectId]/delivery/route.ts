@@ -15,8 +15,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!isFactorySyntheticSameOrigin(request)) {
     return NextResponse.json({ error: 'Same-origin request required.' }, { status: 403 });
   }
-  const principal = await resolveFactoryPreviewPrincipal(request);
-  if (!principal) return NextResponse.json({ error: 'Preview MFA sign-in required.' }, { status: 401 });
+  const principal = await resolveFactoryPreviewPrincipal(request, undefined, 'admin');
+  if (!principal) return NextResponse.json({ error: 'Preview admin authentication required.' }, { status: 401 });
   const parsed = FactoryDeliveryAction.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Invalid delivery action.' }, { status: 400 });
 
