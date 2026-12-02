@@ -21,7 +21,7 @@ function respond(body: object, status = 200) {
 
 export function GET(request: NextRequest) {
   if (!isFactoryPreviewStorageEnabled()) return respond({ error: 'Not found.' }, 404);
-  const principal = resolveFactoryPreviewPrincipal(request);
+  const principal = resolveFactoryPreviewPrincipal(request, undefined, 'client');
   if (!principal) return respond({ error: 'Preview sign-in required.' }, 401);
   const { organizationId, portalSlug, realm } = principal;
   return respond({ organizationId, portalSlug, realm });
@@ -30,16 +30,19 @@ export function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!isFactoryPreviewStorageEnabled()) return respond({ error: 'Not found.' }, 404);
   if (!isFactorySyntheticSameOrigin(request)) return respond({ error: 'Same-origin request required.' }, 403);
-  if (!factoryPreviewIdentityReady()) return respond({ error: 'Preview sign-in is not configured.' }, 503);
   const body = await request.json().catch(() => null);
 
   if (body?.action === 'start') {
+    if (body.realm !== 'client') {
+      return respond({ error: 'Factory Preview administrators must use EA Master Portal sign-in.' }, 403);
+    }
+    if (!factoryPreviewIdentityReady()) return respond({ error: 'Preview sign-in is not configured.' }, 503);
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    if ((body.realm !== 'admin' && body.realm !== 'client') || !factoryPreviewPasswordAccepted(email, password)) {
+    if (!factoryPreviewPasswordAccepted(email, password)) {
       return respond({ error: 'Invalid Preview sign-in.' }, 401);
     }
-    const { token, code } = createFactoryPreviewChallenge(email, body.realm);
+    const { token, code } = createFactoryPreviewChallenge(email, 'client');
     const sent = await sendAuthEmail({
       to: email,
       subject: 'EA Factory Preview verification code',
@@ -54,9 +57,10 @@ export async function POST(request: NextRequest) {
   }
 
   if (body?.action === 'verify') {
+    if (!factoryPreviewIdentityReady()) return respond({ error: 'Preview sign-in is not configured.' }, 503);
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     const challenge = request.cookies.get(FACTORY_PREVIEW_MFA_COOKIE)?.value;
-    const session = /^[A-Za-z0-9_-]{16}$/.test(code) && completeFactoryPreviewChallenge(challenge, code);
+    const session = /^[A-Za-z0-9_-]{16}$/.test(code) && completeFactoryPreviewChallenge(challenge, code, 'client');
     if (!session) return respond({ error: 'Invalid or expired verification code.' }, 401);
     const response = respond({ ok: true });
     response.cookies.set(factoryPreviewIdentityCookie('session', session));

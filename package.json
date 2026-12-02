@@ -58,7 +58,7 @@
     "test:factory-production": "node scripts/test-factory-production.mjs",
     "test:factory-production-retry-gate": "node --import tsx --test tests/factory-production-retry-gate.test.mts",
     "test:factory-project-claim": "node --import tsx --test tests/factory-project-claim.test.mts",
-    "test:factory-preview-delivery": "node --test tests/factory-preview-delivery.test.mjs",
+    "test:factory-preview-delivery": "node --import tsx --test tests/factory-preview-master-admin.test.mts tests/factory-preview-identity.test.mts && node --test tests/factory-preview-delivery.test.mjs",
     "test:factory-claim-migrations": "node --test tests/factory-claim-migration-compatibility.test.mjs",
     "test:factory-brick-certification": "node --import tsx scripts/test-factory-brick-certification.mjs",
     "test:factory-concept-previews": "npx --yes tsx scripts/test-factory-concept-previews.ts",

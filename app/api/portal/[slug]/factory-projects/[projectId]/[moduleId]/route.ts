@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardBrick } from '@/lib/bricks/access';
-import { resolveFactoryPreviewPrincipal } from '@/lib/factory-preview-identity';
+import { resolveFactoryProjectAdminScope } from '@/lib/factory-project-admin-scope';
 import { findMembership } from '@/lib/memberships';
 import { factoryProjectWorkflowMode, isFactoryPreviewStorageEnabled, isFactorySyntheticSameOrigin } from '@/lib/factory-synthetic-project-access.mjs';
 import { createFactoryProjectWorkflowProfile } from '@/src/chassis/factoryProjectProfile';
@@ -22,11 +22,16 @@ async function authorize(
 ): Promise<{ context: FactoryProjectAccessContext } | { response: Response }> {
   if (!MODULES.has(params.moduleId)) return { response: NextResponse.json({ error: 'Unknown Factory module.' }, { status: 404 }) };
   if (isFactoryPreviewStorageEnabled()) {
-    const principal = resolveFactoryPreviewPrincipal(request);
-    if (!principal) return { response: NextResponse.json({ error: 'Preview sign-in required.' }, { status: 401 }) };
-    if (principal.portalSlug !== params.slug) return { response: NextResponse.json({ error: 'Project not found.' }, { status: 404 }) };
-    if (principal.realm !== 'admin') return { response: NextResponse.json({ error: 'Preview admin access required.' }, { status: 403 }) };
-    return { context: principal };
+    const auth = await resolveFactoryProjectAdminScope(request);
+    if (!auth.ok) return { response: NextResponse.json({ error: auth.error }, { status: auth.status }) };
+    if (auth.scope.portalSlug !== params.slug) return { response: NextResponse.json({ error: 'Project not found.' }, { status: 404 }) };
+    return {
+      context: {
+        actor: auth.scope.actor,
+        organizationId: auth.scope.organizationId,
+        membership: auth.scope.membership,
+      },
+    };
   }
   const auth = await guardBrick(request, params.slug, params.moduleId as 'dashboard' | 'amplifi' | 'update-hub', write ? 'staff' : 'guest');
   if (!auth.ok) return { response: auth.response };

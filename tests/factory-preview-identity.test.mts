@@ -44,6 +44,7 @@ test('Preview sign-in requires both factors and keeps tenant and realm boundarie
     const { token, code } = createFactoryPreviewChallenge(alpha, 'admin');
     assert.equal(resolveFactoryPreviewPrincipal(request(token)), null);
     assert.equal(completeFactoryPreviewChallenge(token, `wrong${code}`), null);
+    assert.equal(completeFactoryPreviewChallenge(token, code, 'client'), null);
     const session = completeFactoryPreviewChallenge(token, code);
     assert.ok(session);
     assert.equal(resolveFactoryPreviewPrincipal(request(session), 'ea-factory-preview-alpha', 'admin')?.actor.role, 'admin');

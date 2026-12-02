@@ -100,10 +100,15 @@ export function createFactoryPreviewChallenge(email: string, realm: FactoryPrevi
   return { token: sign('mfa', ticket), code: mfaCode(ticket, key) };
 }
 
-export function completeFactoryPreviewChallenge(token: string | undefined, code: string) {
+export function completeFactoryPreviewChallenge(
+  token: string | undefined,
+  code: string,
+  expectedRealm?: FactoryPreviewRealm,
+) {
   const key = secret();
   const ticket = parse('mfa', token);
-  if (!key || !ticket || !credentials().some((account) => account.email === ticket.email) ||
+  if (!key || !ticket || (expectedRealm && ticket.realm !== expectedRealm) ||
+      !credentials().some((account) => account.email === ticket.email) ||
       !equal(code, mfaCode(ticket, key))) return null;
   return sign('session', { ...ticket, exp: Date.now() + SESSION_TTL * 1000 });
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { resolveFactoryPreviewPrincipal } from '@/lib/factory-preview-identity';
+import { resolveFactoryProjectAdminScope } from '@/lib/factory-project-admin-scope';
 import { isFactoryPreviewStorageEnabled, resolveFactoryWorkflowProjectId } from '@/lib/factory-synthetic-project-access.mjs';
 import { factoryPreviewStoreFromEnvironment } from '@/lib/factory-synthetic-project-store-loader.mjs';
 import { evaluateSyntheticPreviewDelivery } from '@/lib/factory-preview-delivery.mjs';
@@ -12,11 +12,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!isFactoryPreviewStorageEnabled() || !resolveFactoryWorkflowProjectId(projectId)) {
     return NextResponse.json({ ok: false }, { status: 404 });
   }
-  const principal = resolveFactoryPreviewPrincipal(request, undefined, 'admin');
-  if (!principal) return NextResponse.json({ ok: false, error: 'Preview admin authentication required.' }, { status: 401 });
+  const auth = await resolveFactoryProjectAdminScope(request);
+  if (!auth.ok) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  if (!('previewOrganizationId' in auth.scope)) {
+    return NextResponse.json({ ok: false, error: 'Preview admin authorization required.' }, { status: 403 });
+  }
   let store;
   try {
-    const context = { actor: principal.actor, organizationId: principal.previewOrganizationId };
+    const context = { actor: auth.scope.actor, organizationId: auth.scope.previewOrganizationId };
     store = await factoryPreviewStoreFromEnvironment();
     const project = await store.getProject(projectId, context);
     if (!project) return NextResponse.json({ ok: false }, { status: 404 });

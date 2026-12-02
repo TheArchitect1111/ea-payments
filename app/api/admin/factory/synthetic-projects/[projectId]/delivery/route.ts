@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildFactoryDeliveryArtifact, FactoryDeliveryAction } from '@/lib/factory-preview-delivery-artifact';
-import { resolveFactoryPreviewPrincipal } from '@/lib/factory-preview-identity';
+import { resolveFactoryProjectAdminScope } from '@/lib/factory-project-admin-scope';
 import { isFactoryPreviewStorageEnabled, isFactorySyntheticSameOrigin, resolveFactoryWorkflowProjectId } from '@/lib/factory-synthetic-project-access.mjs';
 import { factoryPreviewStoreFromEnvironment } from '@/lib/factory-synthetic-project-store-loader.mjs';
 
@@ -15,8 +15,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!isFactorySyntheticSameOrigin(request)) {
     return NextResponse.json({ error: 'Same-origin request required.' }, { status: 403 });
   }
-  const principal = await resolveFactoryPreviewPrincipal(request, undefined, 'admin');
-  if (!principal) return NextResponse.json({ error: 'Preview admin authentication required.' }, { status: 401 });
+  const auth = await resolveFactoryProjectAdminScope(request);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!('previewOrganizationId' in auth.scope)) {
+    return NextResponse.json({ error: 'Preview admin authorization required.' }, { status: 403 });
+  }
   const parsed = FactoryDeliveryAction.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Invalid delivery action.' }, { status: 400 });
 
@@ -25,11 +28,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     store = await factoryPreviewStoreFromEnvironment();
     const delivery = await store.changeDelivery(projectId, {
-      actor: principal.actor,
-      organizationId: principal.previewOrganizationId,
+      actor: auth.scope.actor,
+      organizationId: auth.scope.previewOrganizationId,
     }, {
       action: input.action,
-      artifact: input.action === 'prepare' ? buildFactoryDeliveryArtifact(principal.organizationId, projectId, input) : undefined,
+      artifact: input.action === 'prepare' ? buildFactoryDeliveryArtifact(auth.scope.organizationId, projectId, input) : undefined,
       sha256: input.action === 'prepare' ? undefined : input.sha256,
     });
     if (!delivery) return NextResponse.json({ error: 'Delivery is unavailable.' }, { status: 503 });

@@ -1,4 +1,3 @@
-import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
 import { getAdminPageUser, hasAdminPageAccess } from '@/lib/admin-page-auth';
 import { requireAdminActionFromRequest } from '@/lib/admin-session-guard';
@@ -8,7 +7,7 @@ import {
   type EACPStoreContext,
   isFactoryPreviewEACPEnabled,
 } from '@/lib/eacp-store';
-import { resolveFactoryPreviewPrincipal } from '@/lib/factory-preview-identity';
+import { resolveFactoryPreviewMasterAdmin } from '@/lib/factory-preview-master-admin';
 
 type EACPAdminAccess =
   | { ok: true; context?: EACPStoreContext }
@@ -16,13 +15,15 @@ type EACPAdminAccess =
 
 export async function requireEACPAdminAction(request: NextRequest): Promise<EACPAdminAccess> {
   if (isFactoryPreviewEACPEnabled()) {
-    const principal = resolveFactoryPreviewPrincipal(request, undefined, 'admin');
-    if (!principal) return { ok: false, status: 401, error: 'Preview admin authentication required.' };
+    const auth = await requireAdminActionFromRequest(request, 'admin:manage');
+    if (!auth.ok) return auth;
+    const preview = await resolveFactoryPreviewMasterAdmin(auth.user);
+    if (!preview.ok) return preview;
     return {
       ok: true,
       context: {
-        organizationId: principal.previewOrganizationId,
-        actor: { email: principal.actor.email },
+        organizationId: preview.scope.previewOrganizationId,
+        actor: { email: preview.scope.actor.email },
       },
     };
   }
@@ -41,11 +42,13 @@ export async function requireEACPAdminAction(request: NextRequest): Promise<EACP
 
 export async function eacpAdminPageContext(): Promise<EACPStoreContext | undefined | null> {
   if (isFactoryPreviewEACPEnabled()) {
-    const principal = resolveFactoryPreviewPrincipal({ cookies: await cookies() }, undefined, 'admin');
-    if (!principal) return null;
+    const user = await getAdminPageUser();
+    if (!user) return null;
+    const preview = await resolveFactoryPreviewMasterAdmin(user);
+    if (!preview.ok) throw new Error(preview.error);
     return {
-      organizationId: principal.previewOrganizationId,
-      actor: { email: principal.actor.email },
+      organizationId: preview.scope.previewOrganizationId,
+      actor: { email: preview.scope.actor.email },
     };
   }
 
