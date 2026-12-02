@@ -119,21 +119,36 @@ async function loadPreviewProject(
   const { factoryPreviewStoreFromEnvironment } =
     await import('@/lib/factory-synthetic-project-store-loader.mjs');
   const store = await factoryPreviewStoreFromEnvironment();
+  let stored: PreviewProjectRecord | null;
   try {
-    const stored = await store.getProject(projectId, context) as PreviewProjectRecord | null;
-    if (!stored) return { error: 'Preview Factory project not found in your tenant.' };
-    if (stored.organizationId !== context.organizationId) {
-      return { error: 'Preview Factory project tenant does not match the authenticated publisher.' };
-    }
-    if (stored.status !== 'ACTIVE') return { error: 'Paused Preview projects cannot publish a website.' };
-    return {
-      project: factoryProjectFromPreviewRecord(stored),
-      context,
-      portalSlug: stored.portalSlug,
-    };
+    stored = await store.getProject(projectId, context) as PreviewProjectRecord | null;
   } finally {
     await store.close();
   }
+  if (!stored) return { error: 'Preview Factory project not found in your tenant.' };
+  if (stored.organizationId !== context.organizationId) {
+    return { error: 'Preview Factory project tenant does not match the authenticated publisher.' };
+  }
+  if (stored.status !== 'ACTIVE') return { error: 'Paused Preview projects cannot publish a website.' };
+
+  const launchId = text(stored.state.eacpLaunchId);
+  if (!launchId) return { error: 'Preview project must be linked to an approved EACP launch.' };
+  const { getEACPLaunch } = await import('@/lib/eacp-launch');
+  const launch = await getEACPLaunch(launchId, {
+    organizationId: context.organizationId,
+    actor: { email: context.actor.email },
+  });
+  if (!launch || launch.client !== text(stored.state.client)) {
+    return { error: 'Linked EACP launch was not found in this tenant.' };
+  }
+  if (launch.status !== 'approved') {
+    return { error: 'EACP approval is required before website publishing.' };
+  }
+  return {
+    project: factoryProjectFromPreviewRecord(stored),
+    context,
+    portalSlug: stored.portalSlug,
+  };
 }
 
 export type WebsitePublishGateInput = {

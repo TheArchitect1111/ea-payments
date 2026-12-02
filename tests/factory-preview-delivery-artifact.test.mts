@@ -4,7 +4,7 @@ import {
   buildFactoryDeliveryArtifact,
   FactoryDeliveryAction,
   FactoryDeliveryArtifact,
-} from '../lib/factory-preview-delivery-artifact.ts';
+} from '../lib/factory-preview-delivery-artifact';
 
 const input = {
   action: 'prepare' as const,

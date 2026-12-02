@@ -175,6 +175,8 @@ test('Preview publisher/read paths stay isolated and retain the mandatory Direct
   const gate = await readFile(new URL('../lib/website-publish-gate.ts', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261202160000_factory_preview_website_pages.sql', import.meta.url), 'utf8');
   const route = await readFile(new URL('../app/api/admin/factory/publish-website/route.ts', import.meta.url), 'utf8');
+  const launchProjectRoute = await readFile(new URL('../app/api/ea-factory/launch/[id]/preview-project/route.ts', import.meta.url), 'utf8');
+  const launchesClient = await readFile(new URL('../app/admin/ea-factory/launches/LaunchesClient.tsx', import.meta.url), 'utf8');
   const signInPage = await readFile(new URL('../app/factory-preview/sign-in/page.tsx', import.meta.url), 'utf8');
   const signInForm = await readFile(new URL('../app/factory-preview/sign-in/sign-in-form.tsx', import.meta.url), 'utf8');
   const deliveryPage = await readFile(new URL('../app/factory-preview/delivery/[slug]/[projectId]/page.tsx', import.meta.url), 'utf8');
@@ -194,6 +196,12 @@ test('Preview publisher/read paths stay isolated and retain the mandatory Direct
   assert.match(route, /isFactorySyntheticSameOrigin\(req\)/);
   assert.match(route, /previewContext,/);
   assert.match(route, /factory-preview\/delivery\/\$\{result\.portalSlug\}\/\$\{projectId\}/);
+  assert.match(launchProjectRoute, /launch\.status !== 'approved'/);
+  assert.match(launchProjectRoute, /resolveFactoryProjectAdminScope\(request\)/);
+  assert.match(launchProjectRoute, /existing\.state\.eacpLaunchId !== launch\.id/);
+  assert.match(publisher, /EACP approval is required before website publishing/);
+  assert.match(launchesClient, /Create \/ open project/);
+  assert.match(launchesClient, /Publish through Director gate/);
   assert.match(signInPage, /safeNext/);
   assert.match(signInPage, /proj-syn-/);
   assert.match(signInForm, /window\.location\.assign\(next\)/);

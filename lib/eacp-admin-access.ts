@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
 import { getAdminPageUser, hasAdminPageAccess } from '@/lib/admin-page-auth';
 import { requireAdminActionFromRequest } from '@/lib/admin-session-guard';
@@ -7,7 +8,10 @@ import {
   type EACPStoreContext,
   isFactoryPreviewEACPEnabled,
 } from '@/lib/eacp-store';
-import { resolveFactoryPreviewMasterAdmin } from '@/lib/factory-preview-master-admin';
+import {
+  FACTORY_PREVIEW_TENANT_COOKIE,
+  resolveFactoryPreviewMasterAdmin,
+} from '@/lib/factory-preview-master-admin';
 
 type EACPAdminAccess =
   | { ok: true; context?: EACPStoreContext }
@@ -17,7 +21,9 @@ export async function requireEACPAdminAction(request: NextRequest): Promise<EACP
   if (isFactoryPreviewEACPEnabled()) {
     const auth = await requireAdminActionFromRequest(request, 'admin:manage');
     if (!auth.ok) return auth;
-    const preview = await resolveFactoryPreviewMasterAdmin(auth.user);
+    const preview = await resolveFactoryPreviewMasterAdmin(auth.user, {
+      selectedOrganizationId: request.cookies.get(FACTORY_PREVIEW_TENANT_COOKIE)?.value,
+    });
     if (!preview.ok) return preview;
     return {
       ok: true,
@@ -44,7 +50,10 @@ export async function eacpAdminPageContext(): Promise<EACPStoreContext | undefin
   if (isFactoryPreviewEACPEnabled()) {
     const user = await getAdminPageUser();
     if (!user) return null;
-    const preview = await resolveFactoryPreviewMasterAdmin(user);
+    const cookieJar = await cookies();
+    const preview = await resolveFactoryPreviewMasterAdmin(user, {
+      selectedOrganizationId: cookieJar.get(FACTORY_PREVIEW_TENANT_COOKIE)?.value,
+    });
     if (!preview.ok) throw new Error(preview.error);
     return {
       organizationId: preview.scope.previewOrganizationId,

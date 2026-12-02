@@ -3,7 +3,10 @@ import test from 'node:test';
 import { NextRequest } from 'next/server';
 import { POST as previewSessionPost } from '../app/api/factory-preview/session/route';
 import { resolveFactoryProjectAdminScope } from '../lib/factory-project-admin-scope';
-import { resolveFactoryPreviewMasterAdmin } from '../lib/factory-preview-master-admin';
+import {
+  listFactoryPreviewAdminTenants,
+  resolveFactoryPreviewMasterAdmin,
+} from '../lib/factory-preview-master-admin';
 import type { Membership } from '../lib/memberships';
 import type { Organization } from '../lib/organizations';
 
@@ -158,5 +161,74 @@ test('Preview admin uses Master Portal identity and a unique active tenant membe
     );
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.status, 403);
+  });
+
+  await t.test('lists eligible memberships and requires explicit tenant selection', async () => {
+    const user = { email, name: 'Preview Admin', role: 'owner', orgId: internalId };
+    const tenants = await listFactoryPreviewAdminTenants(user, {
+      env: process.env,
+      getOrganization: async (id) => organization(id),
+      findMembership: async (_email, id) => id === alphaId || id === betaId ? membership(id) : null,
+    });
+    assert.equal(tenants.ok, true);
+    if (tenants.ok) {
+      assert.deepEqual(tenants.tenants.map((tenant) => tenant.organizationId), [alphaId, betaId]);
+    }
+
+    const alpha = await resolveFactoryPreviewMasterAdmin(user, {
+      env: process.env,
+      selectedOrganizationId: alphaId,
+      getOrganization: async (id) => organization(id),
+      findMembership: async (_email, id) => id === alphaId ? membership(alphaId) : null,
+    });
+    assert.equal(alpha.ok, true);
+    if (alpha.ok) assert.equal(alpha.scope.organizationId, alphaId);
+
+    const beta = await resolveFactoryPreviewMasterAdmin(user, {
+      env: process.env,
+      selectedOrganizationId: betaId,
+      getOrganization: async (id) => organization(id),
+      findMembership: async (_email, id) => id === betaId ? membership(betaId) : null,
+    });
+    assert.equal(beta.ok, true);
+    if (beta.ok) assert.equal(beta.scope.organizationId, betaId);
+  });
+
+  await t.test('rejects selecting an unmapped tenant before membership lookup', async () => {
+    let membershipLookups = 0;
+    const result = await resolveFactoryPreviewMasterAdmin(
+      { email, name: 'Preview Admin', role: 'admin', orgId: internalId },
+      {
+        env: process.env,
+        selectedOrganizationId: 'recOtherTenant',
+        getOrganization: async (id) => organization(id),
+        findMembership: async () => {
+          membershipLookups += 1;
+          return membership(alphaId);
+        },
+      },
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.status, 403);
+    assert.equal(membershipLookups, 0);
+  });
+
+  await t.test('does not allow tenant selection to override an explicitly scoped identity', async () => {
+    let membershipLookups = 0;
+    const result = await resolveFactoryPreviewMasterAdmin(
+      { email, name: 'Preview Admin', role: 'admin', orgId: alphaId },
+      {
+        env: process.env,
+        selectedOrganizationId: betaId,
+        getOrganization: async (id) => organization(id),
+        findMembership: async () => {
+          membershipLookups += 1;
+          return membership(betaId);
+        },
+      },
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.status, 403);
+    assert.equal(membershipLookups, 0);
   });
 });
