@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminActionFromRequest } from '@/lib/admin-session-guard';
-import { findMembership } from '@/lib/memberships';
-import { getOrganizationById } from '@/lib/organizations';
-import { isFactoryPreviewStorageEnabled, resolveFactoryAdminMembership, resolveFactoryPreviewOrganizationId, resolveFactoryWorkflowProjectId } from '@/lib/factory-synthetic-project-access.mjs';
+import { resolveFactoryPreviewPrincipal } from '@/lib/factory-preview-identity';
+import { isFactoryPreviewStorageEnabled, resolveFactoryWorkflowProjectId } from '@/lib/factory-synthetic-project-access.mjs';
 import { factoryPreviewStoreFromEnvironment } from '@/lib/factory-synthetic-project-store-loader.mjs';
 import { evaluateSyntheticPreviewDelivery } from '@/lib/factory-preview-delivery.mjs';
 
@@ -14,18 +12,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!isFactoryPreviewStorageEnabled() || !resolveFactoryWorkflowProjectId(projectId)) {
     return NextResponse.json({ ok: false }, { status: 404 });
   }
-  const auth = await requireAdminActionFromRequest(request, 'admin:manage');
-  if (!auth.ok) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  const principal = resolveFactoryPreviewPrincipal(request, undefined, 'admin');
+  if (!principal) return NextResponse.json({ ok: false, error: 'Preview admin authentication required.' }, { status: 401 });
   let store;
   try {
-    const scope = await resolveFactoryAdminMembership({
-      actor: auth.user,
-      organizationId: auth.user.orgId,
-      minimumRole: 'admin',
-      getOrganization: getOrganizationById,
-      findMembership,
-    });
-    const context = { actor: scope.actor, organizationId: resolveFactoryPreviewOrganizationId(scope.organizationId) };
+    const context = { actor: principal.actor, organizationId: principal.previewOrganizationId };
     store = await factoryPreviewStoreFromEnvironment();
     const project = await store.getProject(projectId, context);
     if (!project) return NextResponse.json({ ok: false }, { status: 404 });

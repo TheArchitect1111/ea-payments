@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardBrick } from '@/lib/bricks/access';
+import { resolveFactoryPreviewPrincipal } from '@/lib/factory-preview-identity';
 import { findMembership } from '@/lib/memberships';
-import { factoryProjectWorkflowMode, isFactorySyntheticSameOrigin } from '@/lib/factory-synthetic-project-access.mjs';
+import { factoryProjectWorkflowMode, isFactoryPreviewStorageEnabled, isFactorySyntheticSameOrigin } from '@/lib/factory-synthetic-project-access.mjs';
 import { createFactoryProjectWorkflowProfile } from '@/src/chassis/factoryProjectProfile';
 import type { FactoryProjectAccessContext, FactoryProjectModuleId, FactoryProjectWorkflowProfile } from '@/src/chassis/FactoryProjectInterface';
 
@@ -14,16 +15,19 @@ function enabled() {
   return factoryProjectWorkflowMode() !== null;
 }
 
-function projectContext(access: Exclude<Awaited<ReturnType<typeof authorize>>, { response: unknown }>): FactoryProjectAccessContext {
-  return {
-    actor: { email: access.auth.session.email!, name: access.auth.session.name, role: access.auth.session.role },
-    organizationId: access.auth.tenant.organizationId,
-    membership: access.membership,
-  };
-}
-
-async function authorize(request: NextRequest, params: Awaited<Params['params']>, write = false) {
+async function authorize(
+  request: NextRequest,
+  params: Awaited<Params['params']>,
+  write = false,
+): Promise<{ context: FactoryProjectAccessContext } | { response: Response }> {
   if (!MODULES.has(params.moduleId)) return { response: NextResponse.json({ error: 'Unknown Factory module.' }, { status: 404 }) };
+  if (isFactoryPreviewStorageEnabled()) {
+    const principal = resolveFactoryPreviewPrincipal(request);
+    if (!principal) return { response: NextResponse.json({ error: 'Preview sign-in required.' }, { status: 401 }) };
+    if (principal.portalSlug !== params.slug) return { response: NextResponse.json({ error: 'Project not found.' }, { status: 404 }) };
+    if (principal.realm !== 'admin') return { response: NextResponse.json({ error: 'Preview admin access required.' }, { status: 403 }) };
+    return { context: principal };
+  }
   const auth = await guardBrick(request, params.slug, params.moduleId as 'dashboard' | 'amplifi' | 'update-hub', write ? 'staff' : 'guest');
   if (!auth.ok) return { response: auth.response };
   const email = auth.session.email;
@@ -33,7 +37,7 @@ async function authorize(request: NextRequest, params: Awaited<Params['params']>
       membership.userEmail.trim().toLowerCase() !== email.trim().toLowerCase()) {
     return { response: NextResponse.json({ error: 'Active tenant membership required.' }, { status: 403 }) };
   }
-  return { auth, membership };
+  return { context: { actor: { email, name: auth.session.name, role: auth.session.role }, organizationId, membership } };
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
@@ -44,7 +48,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   let profile: FactoryProjectWorkflowProfile | undefined;
   try {
     profile = await createFactoryProjectWorkflowProfile();
-    const result = await profile.preview.resolve(projectContext(access), resolved.projectId,
+    const result = await profile.preview.resolve(access.context, resolved.projectId,
       resolved.moduleId as FactoryProjectModuleId, resolved.slug);
     if (!result) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     return NextResponse.json({ ok: true, project: result.project, previewHref: result.href }, { headers: { 'Cache-Control': 'no-store' } });
@@ -67,7 +71,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   let profile: FactoryProjectWorkflowProfile | undefined;
   try {
     profile = await createFactoryProjectWorkflowProfile();
-    const context = projectContext(access);
+    const { context } = access;
     const existing = await profile.projects.get(context, resolved.projectId);
     if (!existing || existing.portalSlug !== resolved.slug) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     const project = await profile.projects.updateModuleState(context, resolved.projectId,
