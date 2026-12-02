@@ -6,7 +6,7 @@ type Recipient = typeof recipients[number];
 type Send = (recipient: Recipient, row: PayPalIntent) => Promise<void>;
 const retryWindowMs = 23 * 60 * 60 * 1000;
 
-export function tb3OrderNotificationSender(env: NodeJS.ProcessEnv = process.env, fetcher = fetch): Send | undefined {
+export function tb3OrderNotificationSender(env: Record<string, string | undefined> = process.env, fetcher = fetch): Send | undefined {
   const key = env.RESEND_API_KEY?.trim();
   const from = env.RESEND_FROM_EMAIL?.trim();
   const operator = z.email().safeParse(env.TB3_ORDER_NOTIFICATION_EMAIL?.trim());

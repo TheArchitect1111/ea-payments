@@ -231,12 +231,12 @@ export const ResearchCrawlResultSchema = z.object({
   schemaVersion: z.literal(RESEARCH_CRAWL_SCHEMA_VERSION),
   identity: ResearchIdentitySchema,
   evidence: z.array(ResearchEvidenceSchema).default([]),
-  organization: ResearchOrganizationSchema.default({}),
+  organization: ResearchOrganizationSchema.prefault({}),
   brandAssets: z.array(BrandAssetSchema).default([]),
   brandProfile: BrandProfileSchema.optional(),
   mediaAssets: z.array(MediaAssetCrawlSchema).default([]),
   documents: z.array(DocumentAssetSchema).default([]),
-  diagnostics: ResearchDiagnosticsSchema.default({}),
+  diagnostics: ResearchDiagnosticsSchema.prefault({}),
   job: ResearchCrawlJobMetaSchema,
 });
 

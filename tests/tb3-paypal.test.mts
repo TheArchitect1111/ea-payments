@@ -13,6 +13,8 @@ import { createPayPalHandlers } from "../lib/tb3/paypal-http";
 import { renderPayPalButtons } from "../app/tarris/paypal-checkout/PayPalCheckout";
 import { paypalConfig } from "../lib/tb3/paypal-config";
 import { paypalDatabaseUrl } from "../lib/tb3/paypal-database-config";
+import * as paypalTax from "../lib/tb3/paypal-tax";
+import { tb3OrderNotificationSender } from "../lib/tb3/paypal-notifications";
 import { TB3_PAYPAL_SANDBOX_TEST_VARIANT_ID, isTb3SandboxTestCheckoutEnabled, resolveTb3SandboxTestCart } from "../lib/tb3/paypal-sandbox-test-item";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -716,7 +718,7 @@ test("actual SQL ledger adapter commits, rolls back and rejects cross-tenant wri
   );
   const saved = process.env.TB3_PAYPAL_DATABASE_URL;
   process.env.TB3_PAYPAL_DATABASE_URL =
-    "postgresql://ea_merchant_api:fixture@db.fixture.supabase.com/postgres";
+    "postgresql://ea_merchant_api:fixture@db.dwygvwnjjaennksddniu.supabase.co/postgres";
   try {
     const f = fixture();
     await f.service.create(input);
@@ -1228,6 +1230,8 @@ test("actual sandbox runtime checkout and quote entry point cannot call Printful
       },
     },
     "./paypal-sandbox-payee-diagnostic": { runTb3SandboxPayeeDiagnostic: async () => { throw Error("Diagnostic not exercised in this fixture"); } },
+    "./paypal-tax": paypalTax,
+    "./paypal-notifications": { tb3OrderNotificationSender },
     "./paypal-types": {},
   };
   new Function("module", "exports", "require", code)(
@@ -1278,6 +1282,8 @@ test("Preview-only synthetic Sandbox checkout writes one ledger intent and never
       "./merch-cart": { resolveTb3Cart: () => { throw Error("Unverified catalog must remain unavailable"); } },
       "./printful-client": { tb3Printful: async () => { printfulCalls++; throw Error("Printful forbidden in Sandbox"); } },
       "./paypal-sandbox-payee-diagnostic": { runTb3SandboxPayeeDiagnostic: async () => { throw Error("Diagnostic not exercised in this fixture"); } },
+      "./paypal-tax": paypalTax,
+      "./paypal-notifications": { tb3OrderNotificationSender },
       "./paypal-types": {},
     };
     const loaded = { exports: {} as { getPayPalRuntime: () => { service: ReturnType<typeof paypalService>; sandboxTestItem: boolean } | null } };

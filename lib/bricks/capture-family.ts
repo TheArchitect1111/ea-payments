@@ -9,7 +9,7 @@ const Input = z.object({
   requestId: z.string().min(6).max(120),
   email: z.string().email().transform(x => x.trim().toLowerCase()),
   name: z.string().trim().min(1).max(200),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
 }).strict();
 type RecordInput = z.infer<typeof Input>;
 type CaptureRow = BrickTenant & RecordInput & {
