@@ -23,7 +23,7 @@ if (preview || staging) {
     const catalog = JSON.parse(readFileSync(new URL("../public/tb3/merch/manifest.json", import.meta.url), "utf8")) as Tb3MerchProduct[];
     const options = { apiKey, storeId: 18945233, fetcher: fetch };
     type Rate = { id: string; rate: string; currency: string };
-    type Estimate = { costs: { currency: string; total: string; shipping: string } };
+    type Estimate = { costs: { currency: string; total: string | number; shipping: string | number } };
     let verified = 0;
     let failed = 0;
 
@@ -54,11 +54,11 @@ if (preview || staging) {
             }),
           }, options);
           if (estimate.costs.currency !== "USD") throw Error("Unexpected estimate currency");
-          const landed = cents(estimate.costs.total);
+          const landed = cents(String(estimate.costs.total));
           const shipping = cents(rate.rate);
           report({
             ...context, status: "VERIFIED_ESTIMATE", shippingMethod: rate.id, shippingCents: shipping,
-            supplierShippingCents: cents(estimate.costs.shipping), supplierLandedCents: landed,
+            supplierShippingCents: cents(String(estimate.costs.shipping)), supplierLandedCents: landed,
             contributionBeforePaymentFeesCents: cents(retail) + shipping - landed,
           });
           verified++;

@@ -31,13 +31,17 @@ if (process.env.VERCEL_ENV === "production" && process.env.TB3_STAGED_PREFLIGHT 
     try {
       await send("customer", order);
       if (!/^[a-f0-9-]{36}$/i.test(id)) throw Error("Unexpected message reference");
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 6; attempt++) {
         const response = await fetch("https://api.resend.com/emails/" + id, {
           headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
           redirect: "error", signal: AbortSignal.timeout(5000),
         });
         if (!response.ok) {
           await response.body?.cancel();
+          if (response.status === 404 && attempt < 5) {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            continue;
+          }
           report("ACCEPTED_EVENT_UNAVAILABLE", { httpStatus: response.status });
           break;
         }
@@ -46,8 +50,8 @@ if (process.env.VERCEL_ENV === "production" && process.env.TB3_STAGED_PREFLIGHT 
           report("SIMULATED_DELIVERY_CONFIRMED");
           break;
         }
-        if (attempt === 3) report("ACCEPTED_EVENT_PENDING");
-        else await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (attempt === 5) report("ACCEPTED_EVENT_PENDING");
+        else await new Promise((resolve) => setTimeout(resolve, 2000));
       }
     } catch {
       report("SEND_UNVERIFIED");

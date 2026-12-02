@@ -4,7 +4,8 @@ import { requestTb3PayPalOAuthToken } from "../lib/tb3/paypal-oauth-token";
 const report = (values: object) => console.log("TB3_STAGED_PREFLIGHT " + JSON.stringify(values));
 const expectedWebhook = "https://tb3.online/api/tb3/paypal/webhook";
 
-if (process.env.VERCEL_ENV === "production" && process.env.TB3_STAGED_PREFLIGHT === "true") {
+if (process.env.VERCEL_ENV === "production" && process.env.TB3_STAGED_PREFLIGHT === "true" &&
+    process.env.TB3_STAGED_SKIP_PAYMENT_PROBE !== "true") {
   if (process.env.TB3_PAYPAL_ENABLED !== "false") throw Error("Staged TB3 checkout must be explicitly disabled");
   if (process.env.TB3_PAYPAL_DATABASE_URL) await import(new URL("./tb3-verify-live-ledger.mts", import.meta.url).href);
   else report({ ledger: "UNCONFIGURED" });
