@@ -3,6 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { getAirtableApiKey } from './integration-env';
 import type { EACPApprovalRecord, EACPAuditEvent, EACPCodexHandoffRecord, EACPLaunchRecord } from './eacp-launch';
+import { createFactoryPreviewSupabaseStore } from './factory-preview-supabase-store.mjs';
+import { resolveFactoryPreviewOrganizationId } from './factory-synthetic-project-access.mjs';
+
+export type EACPStoreContext = {
+  organizationId: string;
+  actor: { email: string };
+};
 
 export type EACPStoreData = {
   version: number;
@@ -42,13 +49,64 @@ export class EACPStoreConflictError extends Error {
 
 export class EACPPersistenceConfigurationError extends Error {
   code = 'EACP_PERSISTENCE_NOT_CONFIGURED';
+  status = 503;
 
-  constructor() {
-    super('EACP durable persistence is not configured. Set Airtable environment variables before writing launches in production.');
+  constructor(message = 'EACP durable persistence is not configured. Set Airtable environment variables before writing launches in production.') {
+    super(message);
   }
 }
 
-export async function readEACPStore(): Promise<EACPStoreData> {
+export class EACPPreviewContextRequiredError extends Error {
+  code = 'EACP_PREVIEW_CONTEXT_REQUIRED';
+  status = 403;
+
+  constructor() {
+    super('Authenticated Preview organization and actor context are required for EACP persistence.');
+  }
+}
+
+export function eacpStoreContextForAdmin(user?: { email?: string; orgId?: string } | null): EACPStoreContext | undefined {
+  if (!isFactoryPreviewEACPEnabled()) return undefined;
+  if (!user?.email?.trim() || !user.orgId?.trim()) throw new EACPPreviewContextRequiredError();
+  return {
+    organizationId: resolveFactoryPreviewOrganizationId(user.orgId.trim()),
+    actor: { email: user.email.trim().toLowerCase() },
+  };
+}
+
+let factoryPreviewEACPStore: ReturnType<typeof createFactoryPreviewSupabaseStore> | undefined;
+
+export function isFactoryPreviewEACPEnabled(environment = process.env) {
+  return environment.VERCEL === '1' &&
+    environment.VERCEL_ENV === 'preview' &&
+    environment.EA_FACTORY_PREVIEW_STORAGE === '1';
+}
+
+function isVercelPreview(environment = process.env) {
+  return environment.VERCEL === '1' && environment.VERCEL_ENV === 'preview';
+}
+
+function getFactoryPreviewEACPStore(context?: EACPStoreContext) {
+  if (!isFactoryPreviewEACPEnabled()) {
+    if (isVercelPreview()) {
+      throw new EACPPersistenceConfigurationError('EACP Preview storage is disabled; refusing to fall back to Airtable or local files.');
+    }
+    return null;
+  }
+  if (!context || typeof context.organizationId !== 'string' || typeof context.actor?.email !== 'string') {
+    throw new EACPPreviewContextRequiredError();
+  }
+  factoryPreviewEACPStore ??= createFactoryPreviewSupabaseStore();
+  return factoryPreviewEACPStore;
+}
+
+export async function readEACPStore(context?: EACPStoreContext): Promise<EACPStoreData> {
+  const previewStore = getFactoryPreviewEACPStore(context);
+  if (previewStore) {
+    const data = await previewStore.readEACPStore(context);
+    return data ? normalizeStore(data as Partial<EACPStoreData>) : structuredClone(DEFAULT_STORE);
+  }
+
   const airtable = await readAirtableStore();
   if (airtable) return airtable;
 
@@ -60,7 +118,23 @@ export async function readEACPStore(): Promise<EACPStoreData> {
   }
 }
 
-export async function writeEACPStore(data: EACPStoreData, expectedVersion?: number): Promise<void> {
+export async function writeEACPStore(data: EACPStoreData, expectedVersion?: number, context?: EACPStoreContext): Promise<void> {
+  const previewStore = getFactoryPreviewEACPStore(context);
+  if (previewStore) {
+    if (expectedVersion === undefined) {
+      throw new TypeError('Preview EACP writes require an expected version.');
+    }
+    try {
+      await previewStore.writeEACPStore(data, expectedVersion, context);
+    } catch (error) {
+      if (typeof error === 'object' && error && 'status' in error && error.status === 409) {
+        throw new EACPStoreConflictError();
+      }
+      throw error;
+    }
+    return;
+  }
+
   const wroteAirtable = await writeAirtableStore(data, expectedVersion);
   if (wroteAirtable) return;
 
@@ -77,14 +151,17 @@ export async function writeEACPStore(data: EACPStoreData, expectedVersion?: numb
   await writeFile(STORE_FILE, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
 }
 
-export async function updateEACPStore(mutator: (data: EACPStoreData) => void | false | Promise<void | false>): Promise<EACPStoreData> {
-  const data = await readEACPStore();
+export async function updateEACPStore(
+  mutator: (data: EACPStoreData) => void | false | Promise<void | false>,
+  context?: EACPStoreContext,
+): Promise<EACPStoreData> {
+  const data = await readEACPStore(context);
   const expectedVersion = data.version;
   const result = await mutator(data);
   if (result === false) return data;
   data.version = expectedVersion + 1;
   data.updatedAt = new Date().toISOString();
-  await writeEACPStore(data, expectedVersion);
+  await writeEACPStore(data, expectedVersion, context);
   return data;
 }
 

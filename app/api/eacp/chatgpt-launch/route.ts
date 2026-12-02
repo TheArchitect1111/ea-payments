@@ -6,7 +6,7 @@ import {
   validateEACPLaunchInput,
   type EACPLaunchInput,
 } from '@/lib/eacp-launch';
-import { EACPPersistenceConfigurationError, EACPStoreConflictError } from '@/lib/eacp-store';
+import { EACPPersistenceConfigurationError, EACPPreviewContextRequiredError, EACPStoreConflictError } from '@/lib/eacp-store';
 import {
   EACP_CHATGPT_ACTION_KEY_ENV,
   readBearerToken,
@@ -86,6 +86,9 @@ export async function POST(request: NextRequest) {
     }
     if (error instanceof EACPPersistenceConfigurationError) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 503 });
+    }
+    if (error instanceof EACPPreviewContextRequiredError) {
+      return NextResponse.json({ ok: false, error: error.message }, { status: error.status });
     }
     throw error;
   }

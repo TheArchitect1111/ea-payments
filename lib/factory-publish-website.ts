@@ -2,9 +2,10 @@
  * Factory / OIB → live /sites/{slug} publish bridge.
  * Uses the unified publishWebsiteThroughDirectorGate only — no separate ED bypass.
  */
-import { buildFactoryConceptPackAsync } from '@/lib/factory-concept-pack';
+import { buildFactoryConceptPack, buildFactoryConceptPackAsync } from '@/lib/factory-concept-pack';
 import type { ExperienceDirectorApprovalStatus } from '@/lib/factory-experience-review';
 import { getFactoryProject, type FactoryProject } from '@/lib/factory-project-store';
+import { isFactoryPreviewStorageEnabled } from '@/lib/factory-synthetic-project-access.mjs';
 import { ensureOrganizationForPortal } from '@/lib/organizations';
 import {
   buildMemberHomeFromOpportunityBrief,
@@ -16,6 +17,124 @@ import {
 } from '@/lib/provision-website-portal';
 
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+export type PreviewWebsitePublisherContext = {
+  organizationId: string;
+  actor: { email: string; role: string };
+};
+
+type PreviewProjectRecord = {
+  projectId: string;
+  organizationId: string;
+  portalSlug: string;
+  status: 'ACTIVE' | 'PAUSED';
+  state: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function factoryProjectFromPreviewRecord(stored: PreviewProjectRecord): FactoryProject {
+  const state = record(stored.state);
+  if (state.synthetic !== true) throw new Error('Preview project is not marked synthetic.');
+  const rawContext = record(state.context);
+  const seed = { ...record(rawContext.seed), ...record(state.seed) };
+  const client =
+    text(state.client) ||
+    text(seed.client) ||
+    text(state.organizationName) ||
+    stored.portalSlug;
+  const goal = text(state.goal) || text(seed.goal) || 'Create a clear, welcoming online experience.';
+  const deliverable =
+    text(state.deliverable) || text(seed.deliverable) || 'A guided public website.';
+  const industry = text(state.industry) || text(seed.industry);
+  const notes = text(state.notes) || text(seed.notes);
+  const pipelineStatus = text(state.pipelineStatus) || 'COMPLETE';
+  const validStatuses = new Set([
+    'CREATED', 'QUEUED', 'GENERATING', 'INTAKE', 'INTAKE_COMPLETE', 'RESEARCHING',
+    'DISCOVERING', 'PLANNING', 'BUILDING', 'QA', 'PUBLISHING', 'UNDER_REVIEW',
+    'PUBLISHED', 'COMPLETE', 'FAILED', 'CANCELLED',
+  ]);
+  const normalizedPipelineStatus = validStatuses.has(pipelineStatus)
+    ? pipelineStatus as FactoryProject['pipelineStatus']
+    : 'COMPLETE';
+  const createdAt = stored.createdAt;
+  const updatedAt = stored.updatedAt;
+  const context = {
+    schemaVersion: Number.isInteger(rawContext.schemaVersion) ? Number(rawContext.schemaVersion) : 1,
+    projectId: stored.projectId,
+    seed: {
+      client,
+      goal,
+      deliverable,
+      industry,
+      notes,
+      attachments: [],
+      source: 'admin' as const,
+    },
+    pipelineStatus: normalizedPipelineStatus,
+    outputs: Array.isArray(rawContext.outputs) ? rawContext.outputs : [],
+    artifacts: Array.isArray(rawContext.artifacts) ? rawContext.artifacts : [],
+    createdAt,
+    updatedAt,
+  };
+  return {
+    version: 1,
+    id: stored.projectId,
+    client,
+    goal,
+    deliverable,
+    industry,
+    notes,
+    attachments: [],
+    source: 'admin',
+    pipelineStatus: normalizedPipelineStatus,
+    context,
+    createdAt,
+    updatedAt,
+    activity: [],
+  };
+}
+
+async function loadPreviewProject(
+  projectId: string,
+  context: PreviewWebsitePublisherContext,
+): Promise<{
+  project: FactoryProject;
+  context: PreviewWebsitePublisherContext;
+  portalSlug: string;
+} | { error: string }> {
+  if (!['admin', 'owner'].includes(context.actor.role)) {
+    return { error: 'Preview admin authorization is required to publish a website.' };
+  }
+  const { factoryPreviewStoreFromEnvironment } =
+    await import('@/lib/factory-synthetic-project-store-loader.mjs');
+  const store = await factoryPreviewStoreFromEnvironment();
+  try {
+    const stored = await store.getProject(projectId, context) as PreviewProjectRecord | null;
+    if (!stored) return { error: 'Preview Factory project not found in your tenant.' };
+    if (stored.organizationId !== context.organizationId) {
+      return { error: 'Preview Factory project tenant does not match the authenticated publisher.' };
+    }
+    if (stored.status !== 'ACTIVE') return { error: 'Paused Preview projects cannot publish a website.' };
+    return {
+      project: factoryProjectFromPreviewRecord(stored),
+      context,
+      portalSlug: stored.portalSlug,
+    };
+  } finally {
+    await store.close();
+  }
+}
 
 export type WebsitePublishGateInput = {
   businessName: string;
@@ -71,10 +190,37 @@ export async function publishFactoryWebsite(input: {
   portalSlug?: string;
   themeId?: string;
   force?: boolean;
+  previewContext?: PreviewWebsitePublisherContext;
 }): Promise<PublishFactoryWebsiteResult> {
-  const project = await getFactoryProject(input.projectId);
+  const previewMode = isFactoryPreviewStorageEnabled();
+  let preview: Awaited<ReturnType<typeof loadPreviewProject>> | undefined;
+  if (previewMode) {
+    if (!input.previewContext) {
+      return { ok: false, error: 'Authenticated Preview publisher context is required.' };
+    }
+    try {
+      preview = await loadPreviewProject(input.projectId, input.previewContext);
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Preview publisher authentication failed.',
+      };
+    }
+  }
+  const project = previewMode
+    ? preview && 'project' in preview ? preview.project : null
+    : await getFactoryProject(input.projectId);
   if (!project) {
-    return { ok: false, error: 'Factory project not found.' };
+    return {
+      ok: false,
+      error: previewMode && preview && 'error' in preview
+        ? preview.error
+        : 'Factory project not found.',
+    };
+  }
+  if (previewMode && input.portalSlug &&
+      input.portalSlug.trim().toLowerCase() !== (preview as { portalSlug: string }).portalSlug) {
+    return { ok: false, error: 'Preview website slug must match the persisted project tenant slug.' };
   }
 
   const { projectContextFromProject } = await import('@/lib/factory-project-context');
@@ -99,7 +245,9 @@ export async function publishFactoryWebsite(input: {
     Boolean(conceptData.selectionStatus) &&
     conceptData.selectionStatus !== 'awaiting_review';
 
-  const pack = await buildFactoryConceptPackAsync(project);
+  const pack = previewMode
+    ? buildFactoryConceptPack(project)
+    : await buildFactoryConceptPackAsync(project);
   const brand = pack.opportunityBrief?.brand;
   let businessName =
     pack.opportunityBrief?.organization?.trim() ||
@@ -123,7 +271,7 @@ export async function publishFactoryWebsite(input: {
       getConceptPreviewDraft(context, selectedId) ||
       listConceptPreviewsFromContext(context)?.previews.find((p) => p.conceptId === selectedId);
     const slugHint =
-      input.portalSlug ||
+      (previewMode ? (preview as { portalSlug: string }).portalSlug : input.portalSlug) ||
       (project.client.toLowerCase().includes('amanda') ? 'amanda-catherine' : undefined);
     directedStory = conceptToOrganizationStoryInput({
       concept: concept as never,
@@ -153,8 +301,9 @@ export async function publishFactoryWebsite(input: {
     };
   }
 
-  const portalSlug =
-    project.client.toLowerCase().includes('amanda') && !input.portalSlug
+  const portalSlug = previewMode
+    ? (preview as { portalSlug: string }).portalSlug
+    : project.client.toLowerCase().includes('amanda') && !input.portalSlug
       ? 'amanda-catherine'
       : portalSlugFromFactoryProject(project, input.portalSlug);
 
@@ -169,20 +318,23 @@ export async function publishFactoryWebsite(input: {
     };
   }
 
-  const { orgId } = await ensureOrganizationForPortal({
-    portalSlug,
-    name: businessName,
-    organizationName: businessName,
-  });
-
-  if (orgId.startsWith('org_')) {
-    return {
-      ok: false,
-      error:
-        'Could not create a durable organization for this site. Check Airtable Organizations, then retry.',
+  let orgId: string | undefined;
+  if (!previewMode) {
+    const ensured = await ensureOrganizationForPortal({
       portalSlug,
-      gate,
-    };
+      name: businessName,
+      organizationName: businessName,
+    });
+    orgId = ensured.orgId;
+    if (orgId.startsWith('org_')) {
+      return {
+        ok: false,
+        error:
+          'Could not create a durable organization for this site. Check Airtable Organizations, then retry.',
+        portalSlug,
+        gate,
+      };
+    }
   }
 
   const brief = pack.opportunityBrief;
@@ -191,7 +343,12 @@ export async function publishFactoryWebsite(input: {
     portalSlug,
     businessName,
     organizationName: businessName,
-    organizationId: orgId,
+    ...(previewMode
+      ? {
+          previewProjectId: input.projectId,
+        previewContext: (preview as { context: PreviewWebsitePublisherContext }).context,
+        }
+      : { organizationId: orgId }),
     tagline: subhead,
     headline,
     ctaLabel,
@@ -226,12 +383,12 @@ export async function publishFactoryWebsite(input: {
         : undefined,
   });
 
-  if (result.ok && pack.opportunityBrief?.member) {
+  if (!previewMode && result.ok && pack.opportunityBrief?.member) {
     try {
       await savePortalMemberHome(
         buildMemberHomeFromOpportunityBrief({
           portalSlug,
-          organizationId: orgId,
+          organizationId: orgId!,
           organizationName: businessName,
           brief: pack.opportunityBrief,
         }),

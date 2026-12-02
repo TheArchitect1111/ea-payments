@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminActionFromRequest } from '@/lib/admin-session-guard';
-import { publishFactoryWebsite } from '@/lib/factory-publish-website';
+import { resolveFactoryProjectAdminScope } from '@/lib/factory-project-admin-scope';
+import { publishFactoryWebsite, type PreviewWebsitePublisherContext } from '@/lib/factory-publish-website';
+import { isFactoryPreviewStorageEnabled, isFactorySyntheticSameOrigin } from '@/lib/factory-synthetic-project-access.mjs';
 import { publicPortalLoginUrl, publicPortalUrl } from '@/lib/ctp-portal-host';
 
 export const dynamic = 'force-dynamic';
@@ -10,9 +11,24 @@ export const dynamic = 'force-dynamic';
  * POST { projectId, portalSlug?, themeId?, force? }
  */
 export async function POST(req: NextRequest) {
-  const auth = await requireAdminActionFromRequest(req, 'admin:manage');
+  const previewMode = isFactoryPreviewStorageEnabled();
+  if (previewMode && !isFactorySyntheticSameOrigin(req)) {
+    return NextResponse.json({ error: 'Same-origin request required.' }, { status: 403 });
+  }
+  const auth = await resolveFactoryProjectAdminScope(req);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  let previewContext: PreviewWebsitePublisherContext | undefined;
+  if (previewMode) {
+    if (!('previewOrganizationId' in auth.scope) ||
+        !['admin', 'owner'].includes(auth.scope.actor.role)) {
+      return NextResponse.json({ error: 'Preview admin authorization required.' }, { status: 403 });
+    }
+    previewContext = {
+      organizationId: auth.scope.previewOrganizationId,
+      actor: { email: auth.scope.actor.email, role: auth.scope.actor.role },
+    };
   }
 
   let body: { projectId?: string; portalSlug?: string; themeId?: string; force?: boolean };
@@ -32,6 +48,7 @@ export async function POST(req: NextRequest) {
     portalSlug: body.portalSlug?.trim() || undefined,
     themeId: body.themeId?.trim() || undefined,
     force: body.force !== false,
+    previewContext,
   });
 
   if (!result.ok) {
@@ -52,8 +69,16 @@ export async function POST(req: NextRequest) {
     pageId: result.pageId,
     siteUrl: result.siteUrl,
     previewPath: result.previewPath,
-    portalLoginUrl: result.portalSlug ? publicPortalLoginUrl(result.portalSlug) : undefined,
-    portalUrl: result.portalSlug ? publicPortalUrl(result.portalSlug) : undefined,
+    portalLoginUrl: result.portalSlug
+      ? previewMode
+        ? `${new URL(req.url).origin}/factory-preview/sign-in?mode=client&next=${encodeURIComponent(`/factory-preview/delivery/${result.portalSlug}/${projectId}`)}`
+        : publicPortalLoginUrl(result.portalSlug)
+      : undefined,
+    portalUrl: result.portalSlug
+      ? previewMode
+        ? `${new URL(req.url).origin}/factory-preview/delivery/${result.portalSlug}/${projectId}`
+        : publicPortalUrl(result.portalSlug)
+      : undefined,
     adminUrl: `${new URL(req.url).origin}/admin/login?next=${encodeURIComponent('/admin/capability-marketplace')}`,
   });
 }

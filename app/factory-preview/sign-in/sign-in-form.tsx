@@ -3,7 +3,13 @@
 import { useState, type FormEvent } from 'react';
 import type { FactoryPreviewRealm } from '@/lib/factory-preview-identity';
 
-export default function PreviewSignIn({ realm }: { realm: FactoryPreviewRealm }) {
+export default function PreviewSignIn({
+  realm,
+  next,
+}: {
+  realm: FactoryPreviewRealm;
+  next?: string;
+}) {
   const [step, setStep] = useState<'password' | 'mfa' | 'signed-in'>('password');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -23,7 +29,12 @@ export default function PreviewSignIn({ realm }: { realm: FactoryPreviewRealm })
         body: JSON.stringify(body),
       });
       if (!response.ok) throw new Error((await response.json()).error);
-      setStep(step === 'password' ? 'mfa' : 'signed-in');
+      if (step === 'password') {
+        setStep('mfa');
+      } else {
+        setStep('signed-in');
+        if (next) window.location.assign(next);
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Preview sign-in failed.');
     } finally {

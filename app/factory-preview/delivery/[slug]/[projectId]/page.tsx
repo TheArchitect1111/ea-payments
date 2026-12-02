@@ -13,7 +13,10 @@ export default async function FactoryDeliveryPage({ params }: {
   const { slug, projectId } = await params;
   if (!isFactoryPreviewStorageEnabled() || !resolveFactoryWorkflowProjectId(projectId)) notFound();
   const principal = resolveFactoryPreviewPrincipal({ cookies: await cookies() }, undefined, 'client');
-  if (!principal) redirect('/factory-preview/sign-in?mode=client');
+  if (!principal) {
+    const deliveryPath = `/factory-preview/delivery/${slug}/${projectId}`;
+    redirect(`/factory-preview/sign-in?mode=client&next=${encodeURIComponent(deliveryPath)}`);
+  }
   if (principal.portalSlug !== slug) notFound();
   const delivery = await readFactoryPreviewClientDelivery(projectId, principal);
   if (!delivery) notFound();

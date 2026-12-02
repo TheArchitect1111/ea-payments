@@ -52,8 +52,24 @@ function fakePool({ membership = { role: 'admin', status: 'active' }, boundary =
           }] };
           if (normalized.startsWith("select set_config('ea_factory_preview.organization_id'")) return { rows: [] };
           if (normalized.includes("to_regclass('ea_factory_preview.memberships')")) return { rows: [migrationPresent
-            ? { membership_table: 'ea_factory_preview.memberships', projects_table: 'ea_factory_preview.projects', audit_table: 'ea_factory_preview.project_audit', context_key_configured: true }
-            : { membership_table: null, projects_table: null, audit_table: null, context_key_configured: false }] };
+            ? {
+                membership_table: 'ea_factory_preview.memberships',
+                projects_table: 'ea_factory_preview.projects',
+                audit_table: 'ea_factory_preview.project_audit',
+                eacp_table: 'ea_factory_preview.eacp_store',
+                website_pages_table: 'ea_factory_preview.website_pages',
+                website_reader: 'ea_factory_preview.read_published_website_site(text)',
+                context_key_configured: true,
+              }
+            : {
+                membership_table: null,
+                projects_table: null,
+                audit_table: null,
+                eacp_table: null,
+                website_pages_table: null,
+                website_reader: null,
+                context_key_configured: false,
+              }] };
           if (normalized.startsWith('select role, status from ea_factory_preview.memberships')) return { rows: membership ? [membership] : [] };
           if (normalized.startsWith('insert into ea_factory_preview.projects')) {
             const stored = row(values[0], values[1], JSON.parse(values[3]));

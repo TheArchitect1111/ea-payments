@@ -1,15 +1,16 @@
 import { NAVY, GOLD } from '@/lib/design-system';
 import Link from 'next/link';
 import AdminLogin from '../../master/AdminLogin';
-import { hasAdminPageAccess } from '@/lib/admin-page-auth';
+import { eacpAdminPageContext } from '@/lib/eacp-admin-access';
 import { listEACPLaunches } from '@/lib/eacp-launch';
 import LaunchesClient from './LaunchesClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function EACPLaunchesPage() {
-  if (!(await hasAdminPageAccess())) return <AdminLogin />;
-  const launches = await listEACPLaunches();
+  const context = await eacpAdminPageContext();
+  if (context === null) return <AdminLogin />;
+  const launches = await listEACPLaunches(context);
 
   return (
     <main className="min-h-screen bg-[#FAF8F3] text-neutral-900">
