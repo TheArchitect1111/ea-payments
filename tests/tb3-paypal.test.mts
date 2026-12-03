@@ -461,6 +461,30 @@ test("verified PayPal capture-denied webhook marks the order failed without Prin
   assert.equal(f.calls.draft, 0);
   assert.equal(f.calls.confirm, 0);
 });
+test("completed webhook neither captures an approved order nor saves a mismatched capture", async () => {
+  const f = fixture(true);
+  const { orderId } = await f.service.create(input);
+  const original = structuredClone([...f.rows.values()][0]);
+  const event = {
+    id: "WH-COMPLETED-MISMATCH",
+    event_type: "PAYMENT.CAPTURE.COMPLETED",
+    resource: { id: "WRONG123", supplementary_data: { related_ids: { order_id: orderId } } },
+  };
+  await assert.rejects(f.service.webhook(event));
+  assert.equal(f.calls.capture, 0);
+  assert.deepEqual([...f.rows.values()][0], original);
+
+  await f.request(`/v2/checkout/orders/${orderId}/capture`, "POST");
+  await assert.rejects(f.service.webhook(event), /Webhook capture identity mismatch/);
+  assert.deepEqual([...f.rows.values()][0], original);
+  assert.equal(f.calls.draft, 0);
+
+  event.resource.id = f.capture.id;
+  await f.service.webhook(event);
+  assert.equal([...f.rows.values()][0]?.captureId, f.capture.id);
+  assert.equal(f.calls.capture, 1);
+});
+
 test("HTTP origin, disabled gate and webhook verification precede writes", async () => {
   const f = fixture();
   let valid = false;
@@ -1438,11 +1462,13 @@ test("local sandbox simulator certifies browser checkout, persisted order, retri
     const page = await context.newPage();
     page.on("pageerror", (error) => failures.push(error.message));
     const selectedProductLink = page.getByRole("link", { name: "Choose size for " + selectedProduct.name });
-    const configResponse = page.waitForResponse("**/api/tb3/paypal/config", { timeout: 8_000 }).catch((error: Error) => {
-      throw new Error([error.message, ...failures].join("\n"));
-    });
-    await page.goto(origin + "/tarris");
-    assert.equal((await (await configResponse).json()).mode, "sandbox");
+    const [configResponse] = await Promise.all([
+      page.waitForResponse("**/api/tb3/paypal/config").catch((error: Error) => {
+        throw new Error([error.message, ...failures].join("\n"));
+      }),
+      page.goto(origin + "/tarris"),
+    ]);
+    assert.equal((await configResponse.json()).mode, "sandbox");
     assert.equal(await selectedProductLink.count(), 0, "Sandbox does not advertise public checkout");
 
     advertiseLiveCheckout = true;

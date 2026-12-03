@@ -304,7 +304,7 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
       return { orderId: made.id, total: dollars(row.total) };
     });
   }
-  async function settle(id: string, expectedOrderId: string) {
+  async function settle(id: string, expectedOrderId: string, completedCaptureId?: string) {
     return ports.ledger.lock(id, async (row, save) => {
       if (!row || row.paypalId !== expectedOrderId)
         throw Error("Order unavailable");
@@ -312,7 +312,7 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
       if (row.state === "hold" || row.state === "refunded" || row.state === "failed" || row.refundStatus === "partial" || row.refundStatus === "review") throw Error("Payment requires review");
       const order = await ports.request("/v2/checkout/orders/" + row.paypalId);
       unit(order, row);
-      if (row.state !== "paid" && order.status === "APPROVED") {
+      if (!completedCaptureId && row.state !== "paid" && order.status === "APPROVED") {
         active(row);
         await ports.request(
           "/v2/checkout/orders/" + row.paypalId + "/capture",
@@ -327,6 +327,8 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
           throw Error("Previously paid capture requires review");
         return { paid: false, row };
       }
+      if (completedCaptureId && captureId !== completedCaptureId)
+        throw Error("Webhook capture identity mismatch");
       row = { ...row, captureId, state: "paid" };
       await save(row);
       return { paid: true, row };
@@ -612,10 +614,9 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
       });
       return { held: true };
     }
-    const settled = await settle(row.id, row.paypalId!);
+    if (completed && !idOK(resource.id)) throw Error("Webhook capture identity mismatch");
+    const settled = await settle(row.id, row.paypalId!, completed ? resource.id : undefined);
     if (!settled.paid) throw Error("Payment pending");
-    if (completed && resource.id !== settled.row.captureId)
-      throw Error("Webhook capture identity mismatch");
     return paidResult(row.id, true);
   }
   async function cancel(checkoutToken: string, orderId: string) {

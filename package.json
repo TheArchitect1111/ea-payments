@@ -201,6 +201,9 @@
     },
     "@sentry/bundler-plugins": {
       "glob": "14.0.6"
+    },
+    "tsup": {
+      "esbuild": "0.28.2"
     }
   }
 }
