@@ -6,9 +6,9 @@ export type PayPalConfig = {
   webhookId: string;
   origin: string;
 };
-export function paypalConfig(): PayPalConfig | null {
-  if (process.env.TB3_PAYPAL_ENABLED !== "true") return null;
+export function paypalConfig(purpose: "checkout" | "reconciliation" = "checkout"): PayPalConfig | null {
   const mode = process.env.TB3_PAYPAL_ENV;
+  if (purpose === "reconciliation" ? mode !== "live" : process.env.TB3_PAYPAL_ENABLED !== "true") return null;
   if (
     (mode !== "live" && mode !== "sandbox") ||
     (mode === "live" && process.env.VERCEL_ENV !== "production") ||

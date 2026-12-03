@@ -1,5 +1,5 @@
 import { createPayPalHandlers } from "./paypal-http";
-import { getPayPalRuntime } from "./paypal-runtime";
+import { getPayPalRuntime, getPayPalWebhookRuntime } from "./paypal-runtime";
 import { checkRateLimit } from "@/lib/ai/rate-limit";
 import type { NextRequest } from "next/server";
 import { hasTb3SandboxTestSession } from "./paypal-sandbox-test-session";
@@ -11,4 +11,7 @@ export const paypalHandlers = createPayPalHandlers(
     const { authorize } = await import("./server");
     return authorize(request as NextRequest, false);
   },
+  undefined,
+  undefined,
+  getPayPalWebhookRuntime,
 );

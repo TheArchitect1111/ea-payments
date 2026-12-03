@@ -70,8 +70,8 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
     });
   };
   const now = ports.now || Date.now;
-  async function paidResult(id: string, webhook = false) {
-    const fulfillment = await fulfill(id);
+  async function paidResult(id: string, webhook = false, reconciledFulfillment?: PayPalIntent["fulfillment"]) {
+    const fulfillment = reconciledFulfillment ?? await fulfill(id);
     if (config.mode === "live" && ports.notifyOrder) {
       try {
         await reconcileTb3PaidNotices(ports.ledger, id, ports.notifyOrder, now);
@@ -516,12 +516,13 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
     }
     return "";
   }
-  async function webhook(event: PayPalObject) {
+  async function webhook(event: PayPalObject, reconciliationOnly = false) {
     const approved = event.event_type === "CHECKOUT.ORDER.APPROVED",
       completed = event.event_type === "PAYMENT.CAPTURE.COMPLETED";
     const refund = event.event_type === "PAYMENT.CAPTURE.REFUNDED";
     const reversed = event.event_type === "PAYMENT.CAPTURE.REVERSED";
     const denied = event.event_type === "PAYMENT.CAPTURE.DENIED" || event.event_type === "PAYMENT.CAPTURE.DECLINED";
+    if (reconciliationOnly && approved) return { ignored: true };
     if (!approved && !completed && !reversed && !denied && !refund) return { ignored: true };
     const resource = event.resource || {},
       orderId = approved
@@ -617,7 +618,7 @@ export function paypalService(config: PayPalConfig, ports: PayPalPorts) {
     if (completed && !idOK(resource.id)) throw Error("Webhook capture identity mismatch");
     const settled = await settle(row.id, row.paypalId!, completed ? resource.id : undefined);
     if (!settled.paid) throw Error("Payment pending");
-    return paidResult(row.id, true);
+    return paidResult(row.id, true, reconciliationOnly ? settled.row.fulfillment : undefined);
   }
   async function cancel(checkoutToken: string, orderId: string) {
     if (!/^[a-f0-9]{64}$/.test(checkoutToken) || !idOK(orderId))

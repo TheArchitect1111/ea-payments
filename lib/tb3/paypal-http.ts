@@ -71,6 +71,7 @@ export function createPayPalHandlers(
   sandboxPayeeDiagnosticScope: () => boolean = () =>
     process.env.VERCEL_ENV === "preview" &&
     process.env.VERCEL_GIT_COMMIT_REF === TB3_PAYPAL_SANDBOX_TEST_BRANCH,
+  getWebhookRuntime: () => { service: Pick<PayPalRuntime["service"], "webhook">; verify: PayPalRuntime["verify"] } | null = getRuntime,
 ) {
   const sandboxTestAuthorized = async (request: Request, runtime: PayPalRuntime) => {
     if (!runtime.sandboxTestItem) return true;
@@ -199,7 +200,7 @@ export function createPayPalHandlers(
       }
     },
     async webhook(req: Request) {
-      const rt = getRuntime();
+      const rt = getWebhookRuntime();
       if (!rt) return reply({ error: "PayPal webhook unavailable." }, 503);
       try {
         const event = await read(req, 131072);

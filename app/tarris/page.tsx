@@ -81,6 +81,39 @@ function ActionLink({ children, className = "", href = "/tarris/future" }: { chi
 function HQLink({ dark = false }: { dark?: boolean }) {
   return <Link href="/tarris/future" className={`inline-flex items-center justify-center px-5 py-3 text-[10px] font-bold tracking-[0.16em] transition hover:opacity-80 ${dark ? "bg-[#F7F5F2] text-black" : "bg-[#A51C30] text-white"}`}>ENTER TB3 HQ →</Link>;
 }
+function StorefrontIntro() {
+  const [phase, setPhase] = useState<"visible" | "leaving" | "dismissed">("visible");
+
+  useEffect(() => {
+    if (phase === "dismissed") return;
+    const { style } = document.body;
+    const overflow = style.overflow;
+    style.overflow = "hidden";
+    return () => { style.overflow = overflow; };
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === "dismissed") return;
+    const timer = phase === "visible"
+      ? window.setTimeout(() => setPhase("leaving"), 6000)
+      : window.setTimeout(() => setPhase("dismissed"), 800);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  if (phase === "dismissed") return null;
+  return (
+    <div id="tarris-splash-intro" style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 99999, background: "#000", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", margin: 0, padding: 0, opacity: phase === "leaving" ? 0 : 1, transition: "opacity 0.8s ease" }}>
+      <video id="tarris-intro-video" autoPlay muted loop controls={false} playsInline preload="auto" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}>
+        <source src="/videos/tb3-intro/tb3-billboard-intro.mp4" type="video/mp4" />
+      </video>
+      <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.18)", pointerEvents: "none" }} />
+      <div style={{ position: "absolute", bottom: "8%", left: "50%", transform: "translateX(-50%)", zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
+        <button id="enter-site-btn" type="button" onClick={() => setPhase("leaving")} style={{ border: "1.5px solid white", color: "white", background: "rgba(0,0,0,0.35)", backdropFilter: "blur(6px)", padding: "14px 36px", letterSpacing: "3px", fontSize: "13px", cursor: "pointer" }}>ENTER SITE</button>
+        <div style={{ color: "white", opacity: 0.7, fontSize: "10px", letterSpacing: "3px" }}>TARRIS BOUIE // MORE THAN A GAME</div>
+      </div>
+    </div>
+  );
+}
 export default function TarrisPublicPage() {
   const [checkoutAvailable, setCheckoutAvailable] = useState(false);
   useEffect(() => {
@@ -98,45 +131,9 @@ export default function TarrisPublicPage() {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    const intro = document.getElementById("tarris-splash-intro");
-    if (!intro) return;
-    document.body.prepend(intro);
-    document.body.style.overflow = "hidden";
-    const btn = document.getElementById("enter-site-btn");
-    if (!btn) return;
-
-    const enterSite = () => {
-      intro.style.transition = "opacity 0.8s ease";
-      intro.style.opacity = "0";
-      window.setTimeout(() => {
-        intro.style.display = "none";
-        document.body.style.overflow = "";
-        document.getElementById("site")?.classList?.add("visible");
-      }, 800);
-    };
-    btn.addEventListener("click", enterSite);
-    const autoDismiss = window.setTimeout(() => {
-      if (intro.style.display !== "none") btn.click();
-    }, 6000);
-    return () => {
-      btn.removeEventListener("click", enterSite);
-      window.clearTimeout(autoDismiss);
-    };
-  }, []);
-
   return (
     <>
-    <div id="tarris-splash-intro" style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 99999, background: "#000", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", margin: 0, padding: 0 }}>
-      <video id="tarris-intro-video" autoPlay muted loop controls={false} playsInline preload="auto" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}>
-        <source src="/videos/tb3-intro/tb3-billboard-intro.mp4" type="video/mp4" />
-      </video>
-      <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.18)", pointerEvents: "none" }} />
-      <div style={{ position: "absolute", bottom: "8%", left: "50%", transform: "translateX(-50%)", zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
-        <button id="enter-site-btn" type="button" style={{ border: "1.5px solid white", color: "white", background: "rgba(0,0,0,0.35)", backdropFilter: "blur(6px)", padding: "14px 36px", letterSpacing: "3px", fontSize: "13px", cursor: "pointer" }}>ENTER SITE</button>
-        <div style={{ color: "white", opacity: 0.7, fontSize: "10px", letterSpacing: "3px" }}>TARRIS BOUIE // MORE THAN A GAME</div>
-      </div>
-    </div>
+    <StorefrontIntro />
     <div id="public-tarris" className="min-h-screen bg-[#F7F5F2] text-[#141414]">
       <header id="home" className="border-b border-black/15">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-5 px-5 py-5 lg:px-10">

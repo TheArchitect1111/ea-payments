@@ -1,8 +1,8 @@
 import { Client } from "pg";
-import { isTb3ProductionLedgerTarget } from "../lib/tb3/paypal-database-config";
+import { isTb3ProductionLedgerTarget, paypalDatabaseUrl } from "../lib/tb3/paypal-database-config";
 
 async function verify() {
-  const url = new URL(process.env.TB3_PAYPAL_DATABASE_URL ?? "");
+  const url = new URL(paypalDatabaseUrl() ?? "");
   if (!isTb3ProductionLedgerTarget(url) || url.searchParams.get("sslmode") === "disable")
     throw Error("Wrong database target");
   for (const key of ["sslmode", "sslrootcert", "sslcert", "sslkey"]) url.searchParams.delete(key);

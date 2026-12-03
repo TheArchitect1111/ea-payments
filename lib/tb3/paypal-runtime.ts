@@ -3,7 +3,7 @@ import { paypalConfig } from "./paypal-config";
 import { paypalTransport, verifyPayPalWebhook } from "./paypal-transport";
 import { paypalService } from "./paypal-service";
 import { paypalLedger } from "./paypal-ledger";
-import { paypalDatabaseUrl } from "./paypal-database-config";
+import { isTb3ProductionLedgerTarget, paypalDatabaseUrl } from "./paypal-database-config";
 import { isTb3SandboxTestCheckoutEnabled, resolveTb3SandboxTestCart } from "./paypal-sandbox-test-item";
 import { tb3Printful } from "./printful-client";
 import { isTb3ProductPurchaseReady, tb3MerchCatalog } from "./merch-catalog";
@@ -80,6 +80,37 @@ export async function quotePayPalOrder(
   const subtotal = lines.reduce((total, line) => total + line.unitAmount * line.quantity, 0);
   return { shipping: rate.cost, tax: tb3TaxCents(ratesForDestination, subtotal, rate.cost), shippingMethod: rate.id };
 }
+export function getPayPalWebhookRuntime() {
+  const checkout = getPayPalRuntime();
+  if (checkout) return checkout;
+  const config = paypalConfig("reconciliation");
+  const databaseUrl = paypalDatabaseUrl();
+  if (!config || !databaseUrl) return null;
+  try {
+    const url = new URL(databaseUrl);
+    if (!isTb3ProductionLedgerTarget(url) || url.searchParams.get("sslmode") === "disable") return null;
+  } catch {
+    return null;
+  }
+  const request = paypalTransport(config);
+  const unavailable = () => { throw Error("TB3 checkout is disabled"); };
+  const reconciliation = paypalService(config, {
+    ledger: paypalLedger,
+    request: (path, method = "GET") => method === "GET" ? request(path) : unavailable(),
+    resolveCart: unavailable,
+    quote: unavailable,
+    printful: unavailable,
+    notifyOrder: tb3OrderNotificationSender(),
+    autoConfirm: false,
+    fundingVerified: false,
+    costCap: 0,
+  });
+  return {
+    service: { webhook: (event: Parameters<typeof reconciliation.webhook>[0]) => reconciliation.webhook(event, true) },
+    verify: (headers: Headers, event: unknown) => verifyPayPalWebhook(headers, event, config, request),
+  };
+}
+
 export function getPayPalRuntime() {
   const config = paypalConfig();
   const databaseUrl = paypalDatabaseUrl();
