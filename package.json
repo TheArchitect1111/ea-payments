@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:lan": "next dev --hostname 0.0.0.0",
-    "build": "next build",
+    "build": "node scripts/test-ea-connect-hosted-preview.mjs && next build",
     "check:server-function-trace": "node scripts/check-server-function-trace-size.mjs",
     "build:check-trace": "next build && node scripts/check-server-function-trace-size.mjs && node scripts/check-uxg-research-not-in-trace.mjs",
     "check:uxg-research-trace": "node scripts/check-uxg-research-not-in-trace.mjs",
