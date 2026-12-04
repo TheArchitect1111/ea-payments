@@ -1,3 +1,5 @@
+param([switch]$Reset)
+
 $ErrorActionPreference = 'Stop'
 
 function Read-ConfirmedPassword([string]$Tenant) {
@@ -33,7 +35,8 @@ try {
     $hashScript = Join-Path $PSScriptRoot 'hash-factory-preview-identities.mjs'
     $enc = @{ alpha = $alphaPassword; beta = $betaPassword } | ConvertTo-Json -Compress | node.exe $hashScript 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $enc) { throw 'Preview identity password hashing failed.' }
-    $enc | vercel env add EA_FACTORY_PREVIEW_IDENTITIES --project ea-payments --scope the-architects-projects-cc813778 --environment preview --git-branch ea/factory-preview-cert-20261202 --sensitive --yes
+    $operation = if ($Reset) { 'update' } else { 'add' }
+    $enc | vercel env $operation EA_FACTORY_PREVIEW_IDENTITIES --project ea-payments --scope the-architects-projects-cc813778 --environment preview --git-branch ea/factory-preview-cert-20261202 --sensitive --yes
     if ($LASTEXITCODE -ne 0) { throw 'Preview identity configuration was not saved.' }
 } finally {
     $OutputEncoding = $savedOutputEncoding

@@ -1,9 +1,9 @@
-# EA Factory certification run — 2026-12-01
+# EA Factory certification run — 2026-12-02
 
-Branch: `ea/factory-preview-candidate-20261128` · base commit: `50316ae1`
+Branch: `ea/factory-preview-cert-20261202` · recovery branch: `ea/factory-autonomous-recovery-20261201` · base commit: `50316ae1` · release candidate: `b060cb08` · merged revision: `e8b2037a` · deployed revision: `6da29ab1`
 Release candidate manifest: `artifacts/ea-factory-preview-candidate-20261128/local-release-candidate-20261201.json` (generated artifact, not committed).
 
-No pushes, deployments, Production writes, sensitive client data access, live provider calls, or live payment transactions were performed.
+A protected Preview deployment was created from the recovery branch. No Production deployment, Production writes, sensitive client data access, live provider calls, or live payment transactions were performed. Preview secrets were not exposed; authenticated hosted acceptance remains gated on a human admin session.
 
 ## Outcome vocabulary
 
@@ -12,9 +12,56 @@ No pushes, deployments, Production writes, sensitive client data access, live pr
 | Source implementation | IMPLEMENTED |
 | Local deterministic verification | VERIFIED |
 | Local production build (`next build`) | VERIFIED |
-| Deployment to a hosted environment | NOT DEPLOYED |
+| Deployment to protected Preview | VERIFIED (READY) |
+| Hosted Preview storage readiness | VERIFIED (`ready:true`) |
+| Hosted auth fail-closed | VERIFIED (401 without admin session) |
+| Hosted two-client/two-tenant acceptance | NOT VERIFIED (one hosted tenant) |
+| Hosted Brick/approval/delivery acceptance | NOT VERIFIED (human admin session required) |
 | Production acceptance evidence | NOT VERIFIED |
 | Overall | DONE not claimed |
+
+## Hosted Preview certification — 2026-12-02
+
+The protected Preview deployment is:
+
+- URL: `https://ea-payments-due72nfbn-the-architects-projects-cc813778.vercel.app`
+- Deployment: `dpl_DEa3eXHXbnTdVryXyfVBHqN2Jv1V`
+- Target: `preview` (not Production)
+- Source: `6da29ab125f88be3d406d83ddf7b35c8f512a7be`
+- Branch: `ea/factory-autonomous-recovery-20261201`
+- Protection: `vercel_authentication`
+
+Hosted evidence:
+
+```json
+GET /api/ops/build-info
+{"commitSha":"6da29ab125f88be3d406d83ddf7b35c8f512a7be","branch":"ea/factory-autonomous-recovery-20261201","environment":"preview"}
+
+GET /api/health/factory-preview
+{"ready":true,"check":"factory-preview-storage"}
+
+GET /api/admin/factory/synthetic-projects/proj-syn-b0a2c1bc-3e43-4aae-bcaf-44703107ab98/verification
+HTTP 401 {"ok":false,"error":"Admin authentication required."}
+
+POST /api/admin/factory/synthetic-projects/proj-syn-b0a2c1bc-3e43-4aae-bcaf-44703107ab98/lifecycle
+HTTP 401 {"error":"Admin authentication required."}
+
+POST /api/admin/factory/synthetic-projects
+HTTP 401 {"error":"Admin authentication required."}
+```
+
+The first CLI deployment (`ea-payments-2t99x59is-...`) was created from a local worktree, so Vercel did not populate `VERCEL_GIT_COMMIT_SHA`; it returned `commitSha:null` and storage readiness failed with `phase:"network"`. The store validated the direct Sandbox hostname but did not pass `factoryPreviewPoolerHost()` when creating its pool, so Vercel attempted the IPv6-only direct host. Commit `6da29ab1` applies the pinned session pooler on Vercel Preview and adds a regression test. The Git-triggered deployment above then reported the exact commit, branch, Preview environment, and `ready:true`.
+
+Direct edge access without the official Vercel automation bypass returns `302` (deployment protection). `vercel curl` was used only for hosted verification; no deployment-protection secret was read or exposed.
+
+Additional read-only checks:
+
+- `/`, `/admin/login`, and `/portal/login` return `200` through the official bypass.
+- `/api/health/factory-queue` returns `200` with `ok:true`, `queued:0`, `projectCount:24`, and `cron.secretConfigured:false`. This endpoint reads the Airtable Factory store, not the Preview synthetic store. The scheduled `/api/cron/factory-queue` and `/api/cron/recovery-monitor` paths require `CRON_SECRET` in production; that secret is absent, so scheduled worker execution is not verified.
+- The Preview-only `PREVIEW_RECOVER_TOKEN` and UXG worker variables are scoped to branch `cert/ece-production-equivalent`; they are not present on the recovery-branch deployment. The recovery/smoke routes therefore cannot be used as an admin alternative.
+- A documented website-demo portal login attempt returned `401` before any session was issued. The login route can refresh that demo fixture on failure, so the owner should verify the `demo-website` Client Records fixture; no admin/shared secret or session cookie was used.
+
+Authenticated hosted acceptance remains gated on a legitimate admin session and a second hosted tenant. No shared Production secret was used to mint a session.
 
 ## Workstreams
 
@@ -27,7 +74,7 @@ Added the delivery branch's claim primitive, adapted to the current API surface:
 - `supabase/migrations/016_factory_project_claims.sql` and `supabase/preview/017_factory_preview_project_claims.sql` — 15-minute ownership leases, expiry reclaim, owner-only release.
 - `lib/factory-orchestrator.ts` — `runClaimedFactoryOrchestrator`; public `runFactoryOrchestrator` now acquires the claim and returns `null` when another worker owns the project.
 - `lib/factory-durable-drain.ts` — claim per due project, re-read and re-validate under the claim, invoke `runClaimedFactoryOrchestrator`.
-- `lib/factory-preview-supabase-store.mjs` — additive `factoryPreviewPoolerHost` + pooler-aware `validateFactoryPreviewDatabaseUrl(value, host)`.
+- `lib/factory-preview-supabase-store.mjs` — additive `factoryPreviewPoolerHost` + pooler-aware `validateFactoryPreviewDatabaseUrl(value, host)`; the store now applies the pinned session pooler on Vercel Preview. `tests/factory-preview-supabase-store.test.mjs` asserts the pooler hostname and the unchanged runtime identity.
 - `lib/simplifi-os/supabase.ts` — optional third `configOverride` argument (backwards compatible).
 
 Restart recovery is proven by `tests/factory-project-claim.test.mts` (4 tests): local exclusivity, release after a simulated crash so a restarted worker resumes, preview concurrent-owner denial with owner-only release, and expired ownership reclaim after restart.
@@ -124,10 +171,13 @@ Results: all listed gates pass. `next build` succeeds (170/170 static pages). `t
 
 ## Remaining gaps and risks
 
-1. Nothing is deployed; Production verification and DONE are explicitly not claimed.
-2. Printful remains contract-only until a real `PRINTFUL_API_KEY` and store account are provisioned and exercised.
-3. The Temporal execution controller is source-contract verified, not run against a live cluster. Its durability derives from Temporal event history; the Factory dispatch controller's persistence is the new claim store.
-4. Delivery-branch reconciliation is partial by design because the histories are unrelated.
-5. On this Windows host the build required a clean `.next` and a single worker (`EA_FACTORY_BUILD_WORKERS=1`); a normal multi-worker build failed in the worker spawn phase with errno `-4094`. The knob is opt-in and does not change default production behavior.
-6. The Turbopack NFT warning about `./next.config.ts` tracing the project remains; it is non-fatal and does not block the build.
-7. `ea-acceptance-final.log` contains one stale `EXIT CODE: 1` from a mistyped harness path (`scripts/run-with-tsx.mjs`); the affected wire-selected suite was re-run successfully.
+1. Hosted two-client/two-tenant acceptance remains open. The hosted Sandbox has one mapped tenant (`recAx7qV1byuYwP05` → `org_preview_ea-factory-synthetic`) with two membership records. A second persisted fictional organization needs (a) a second Airtable organization and active membership for the test admin, (b) a second Preview organization/membership in the Sandbox, and (c) a second `EA_FACTORY_PREVIEW_TENANT_MAP_JSON` entry. The Airtable step requires owner-level access. After that, run `artifacts/ea-factory-preview-candidate-20261128/provision-second-hosted-tenant.mjs --airtable-org <rec...> --preview-org <org_preview_...> --email <admin email>` to insert the Preview membership with a masked DB-owner password; add `--dry-run` first to print the tenant-map entry without connecting. Then apply the printed map entry with the Vercel CLI.
+2. Hosted Brick, approval, and delivery acceptance require an authenticated admin session. Vercel does not expose the Preview secret values (`[SENSITIVE]`), and `ADMIN_SESSION_SECRET` is shared with Production; no admin credential or forged session was used. The secure path is a human admin login whose `ea_admin_session` cookie is placed at `C:\Users\brick\AppData\Local\Temp\opencode\ea-admin-cookie.txt`; then run `artifacts/ea-factory-preview-candidate-20261128/verify-hosted-admin-session.mjs`, which reads the cookie through `vercel curl --cookie <file>` and never prints it.
+3. Printful remains contract-only until a real `PRINTFUL_API_KEY` and store account are provisioned and exercised.
+4. The Temporal execution controller is source-contract verified, not run against a live cluster. Its durability derives from Temporal event history; the Factory dispatch controller's persistence is the new claim store.
+5. Delivery-branch reconciliation is partial by design because the histories are unrelated.
+6. On this Windows host the build required a clean `.next` and a single worker (`EA_FACTORY_BUILD_WORKERS=1`); a normal multi-worker build failed in the worker spawn phase with errno `-4094`. The knob is opt-in and does not change default production behavior.
+7. The Turbopack NFT warning about `./next.config.ts` tracing the project remains; it is non-fatal and does not block the build.
+8. `ea-acceptance-final.log` contains one stale `EXIT CODE: 1` from a mistyped harness path (`scripts/run-with-tsx.mjs`); the affected wire-selected suite was re-run successfully.
+9. Nothing was deployed to Production; Production verification and DONE are explicitly not claimed.
+10. The website-demo portal login attempt returned `401`; because the route can refresh the demo fixture on failure, the owner should verify or reset the `demo-website` Client Records fixture. No session was issued.

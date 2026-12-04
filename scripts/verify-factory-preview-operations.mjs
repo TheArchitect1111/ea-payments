@@ -116,11 +116,24 @@ async function testAdministration(tenants, clients) {
 async function signIn(browser, realm, tenant) {
   const context = await browser.newContext();
   const page = await context.newPage();
+  const organizationId = `recEaFactoryPreview${tenant === 'alpha' ? 'Alpha' : 'Beta'}`;
+  const slug = `ea-factory-preview-${tenant}`;
   await page.goto(new URL(`/factory-preview/sign-in?mode=${realm}#${tenant}`, origin).href, { waitUntil: 'domcontentloaded' });
+  console.log(`Complete ${tenant} ${realm} sign-in in Chrome.`);
+  if (realm === 'admin') {
+    await page.waitForURL((url) => url.origin === origin.origin && url.pathname === '/admin/ea-factory/launches', { timeout: 15 * 60_000 });
+    await confirmBuild(context);
+    const selection = await request(context, 'POST', '/api/factory-preview/tenant', 200, { organizationId });
+    assert.equal(selection.portalSlug, slug);
+    return { context, page, organizationId, slug };
+  }
+  await page.waitForURL((url) => url.origin === origin.origin && url.pathname === '/factory-preview/sign-in', { timeout: 15 * 60_000 });
+  await page.getByLabel('Email', { exact: true }).fill(tenant === 'alpha' ? 'brickmail1@gmail.com' : 'freedom@efficiencyarchitects.online');
+  await page.getByLabel('Password', { exact: true }).focus();
   const session = await waitForSession(context, '/api/factory-preview/session');
   assert.equal(session.realm, realm);
-  assert.equal(session.organizationId, `recEaFactoryPreview${tenant === 'alpha' ? 'Alpha' : 'Beta'}`);
-  assert.equal(session.portalSlug, `ea-factory-preview-${tenant}`);
+  assert.equal(session.organizationId, organizationId);
+  assert.equal(session.portalSlug, slug);
   await confirmBuild(context);
   return { context, page, organizationId: session.organizationId, slug: session.portalSlug };
 }
