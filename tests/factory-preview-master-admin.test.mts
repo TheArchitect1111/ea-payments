@@ -232,3 +232,57 @@ test('Preview admin uses Master Portal identity and a unique active tenant membe
     assert.equal(membershipLookups, 0);
   });
 });
+
+test('certification branch uses Sandbox authority only for fixed mapped fixture tenants', async () => {
+  const id = 'recEaFactoryPreviewAlpha';
+  const sandboxId = 'org_preview_ea-factory-alpha';
+  const env = {
+    ...previewEnv,
+    VERCEL_GIT_COMMIT_REF: 'ea/factory-preview-cert-20261202',
+    EA_FACTORY_PREVIEW_TENANT_MAP_JSON: JSON.stringify({ [id]: sandboxId }),
+  };
+  const user = { email, name: 'Preview Admin', role: 'admin', orgId: internalId };
+  let sandboxReads = 0;
+  const dependencies = {
+    env,
+    selectedOrganizationId: id,
+    getOrganization: async () => { throw new Error('Fixture must never access Airtable'); },
+    findMembership: async () => { throw new Error('Fixture must never access Airtable'); },
+    readPreviewAdminMembership: async (organizationId: string, actorEmail: string) => {
+      sandboxReads += 1;
+      assert.equal(organizationId, sandboxId);
+      assert.equal(actorEmail, email);
+      return { role: 'admin', status: 'active' };
+    },
+  };
+
+  const selected = await resolveFactoryPreviewMasterAdmin(user, dependencies);
+  assert.equal(selected.ok, true);
+  if (selected.ok) assert.equal(selected.scope.portalSlug, 'ea-factory-preview-alpha');
+
+  const listed = await listFactoryPreviewAdminTenants(user, dependencies);
+  assert.equal(listed.ok, true);
+  if (listed.ok) assert.deepEqual(listed.tenants.map((tenant) => tenant.organizationId), [id]);
+
+  const noMember = await resolveFactoryPreviewMasterAdmin(user, {
+    ...dependencies,
+    readPreviewAdminMembership: async () => ({ role: 'staff', status: 'active' }),
+  });
+  assert.equal(noMember.ok, false);
+  if (!noMember.ok) assert.equal(noMember.status, 403);
+
+  const mismapped = await resolveFactoryPreviewMasterAdmin(user, {
+    ...dependencies,
+    env: { ...env, EA_FACTORY_PREVIEW_TENANT_MAP_JSON: JSON.stringify({ [id]: 'org_preview_ea-factory-beta' }) },
+  });
+  assert.equal(mismapped.ok, false);
+  assert.equal(sandboxReads, 2);
+
+  const production = await listFactoryPreviewAdminTenants(user, {
+    ...dependencies,
+    env: { ...env, VERCEL_ENV: 'production' },
+  });
+  assert.equal(production.ok, false);
+  if (!production.ok) assert.equal(production.status, 404);
+  assert.equal(sandboxReads, 2);
+});

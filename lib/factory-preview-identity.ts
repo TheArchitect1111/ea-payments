@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { FACTORY_PREVIEW_CERTIFICATION_TENANTS } from '@/lib/factory-preview-certification-tenants';
 import { verifyPassword } from '@/lib/ea-password-hash';
 import { isFactoryPreviewStorageEnabled, resolveFactoryPreviewOrganizationId } from '@/lib/factory-synthetic-project-access.mjs';
 
@@ -8,19 +9,6 @@ export type FactoryPreviewRealm = 'admin' | 'client';
 const MFA_TTL = 600;
 const SESSION_TTL = 3600;
 
-const tenants = {
-  alpha: {
-    organizationId: 'recEaFactoryPreviewAlpha',
-    previewOrganizationId: 'org_preview_ea-factory-alpha',
-    portalSlug: 'ea-factory-preview-alpha',
-  },
-  beta: {
-    organizationId: 'recEaFactoryPreviewBeta',
-    previewOrganizationId: 'org_preview_ea-factory-beta',
-    portalSlug: 'ea-factory-preview-beta',
-  },
-} as const;
-
 function credentials() {
   if (!isFactoryPreviewStorageEnabled()) return [];
   let value: unknown;
@@ -28,7 +16,7 @@ function credentials() {
   catch { return []; }
   if (!value || typeof value !== 'object') return [];
 
-  const records = Object.entries(tenants).map(([key, tenant]) => {
+  const records = Object.entries(FACTORY_PREVIEW_CERTIFICATION_TENANTS).map(([key, tenant]) => {
     const record = (value as Record<string, { email?: unknown; passwordHash?: unknown }>)[key];
     const email = typeof record?.email === 'string' ? record.email.trim().toLowerCase() : '';
     const passwordHash = typeof record?.passwordHash === 'string' ? record.passwordHash : '';
