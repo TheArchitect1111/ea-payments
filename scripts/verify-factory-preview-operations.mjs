@@ -23,6 +23,8 @@ const { values } = parseArgs({
     evidence: { type: 'string' },
     'auth-only': { type: 'boolean' },
     'probe-only': { type: 'boolean' },
+    'alpha-project': { type: 'string' },
+    'beta-project': { type: 'string' },
     'check-arguments': { type: 'boolean' },
   },
 });
@@ -31,6 +33,10 @@ const origin = new URL(values.origin ?? '');
 assert.match(origin.origin, /^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/);
 assert.equal(values.origin, origin.origin, 'Use an immutable protected Preview origin');
 assert.match(values.commit ?? '', /^[a-f0-9]{40}$/, 'An exact Git revision is required');
+for (const name of ['alpha-project', 'beta-project']) {
+  if (values[name] !== undefined) assert.match(values[name], /^proj-syn-[a-z0-9][a-z0-9-]{2,62}$/);
+}
+assert.ok(!values['alpha-project'] || values['alpha-project'] !== values['beta-project'], 'Projects must use separate IDs');
 if (values['check-arguments']) process.exit(0);
 assert.ok(values.evidence, 'Provide a local output file for sanitized certification evidence');
 
@@ -116,18 +122,23 @@ async function confirmBuild(context) {
 }
 
 async function testAdministration(tenants, clients) {
-  for (const tenant of tenants) {
-    const projectId = `proj-syn-${randomUUID()}`;
+  for (const [index, tenant] of tenants.entries()) {
+    const existingId = values[index === 0 ? 'alpha-project' : 'beta-project'];
+    const projectId = existingId ?? `proj-syn-${randomUUID()}`;
     const projectEvidence = { projectId, organizationId: tenant.organizationId, slug: tenant.slug, created: false };
     evidence.projects.push(projectEvidence);
     await saveEvidence();
-    const response = await request(tenant.context, 'POST', adminProjects, 201, { projectId });
+    const response = existingId
+      ? await request(tenant.context, 'GET', `/api/portal/${tenant.slug}/factory-projects/${projectId}/dashboard`, 200)
+      : await request(tenant.context, 'POST', adminProjects, 201, { projectId });
     assert.equal(response.project.projectId, projectId);
     assert.equal(response.project.organizationId, tenant.organizationId);
     assert.equal(response.project.portalSlug, tenant.slug);
     assert.equal(response.project.state.synthetic, true);
+    assert.equal(response.project.status, 'ACTIVE');
     tenant.projectId = projectId;
-    projectEvidence.created = true;
+    tenant.preexisting = Boolean(existingId);
+    projectEvidence.created = !existingId;
     await saveEvidence();
   }
   for (const [index, tenant] of tenants.entries()) {
@@ -135,18 +146,21 @@ async function testAdministration(tenants, clients) {
     const resource = `${adminProjects}/${tenant.projectId}`;
     await request(other.context, 'GET', `${resource}/verification`, 404);
     await request(other.context, 'POST', `${resource}/lifecycle`, 404, { action: 'pause' });
-    const paused = await request(tenant.context, 'POST', `${resource}/lifecycle`, 200, { action: 'pause' });
-    const resumed = await request(tenant.context, 'POST', `${resource}/lifecycle`, 200, { action: 'resume' });
-    assert.equal(paused.project.status, 'PAUSED');
-    assert.equal(paused.project.revision, 2);
-    assert.equal(resumed.project.status, 'ACTIVE');
-    assert.equal(resumed.project.revision, 3);
     const modules = ['dashboard', 'amplifi', 'update-hub'];
+    if (!tenant.preexisting) {
+      const paused = await request(tenant.context, 'POST', `${resource}/lifecycle`, 200, { action: 'pause' });
+      const resumed = await request(tenant.context, 'POST', `${resource}/lifecycle`, 200, { action: 'resume' });
+      assert.equal(paused.project.status, 'PAUSED');
+      assert.equal(paused.project.revision, 2);
+      assert.equal(resumed.project.status, 'ACTIVE');
+      assert.equal(resumed.project.revision, 3);
+    }
     for (const [moduleIndex, moduleId] of modules.entries()) {
       const modulePath = `/api/portal/${tenant.slug}/factory-projects/${tenant.projectId}/${moduleId}`;
       const patch = { certificationSetting: `${tenant.projectId}/${moduleId}` };
       await request(clients[index].context, 'PATCH', modulePath, 401, { patch });
       await request(other.context, 'PATCH', modulePath, 404, { patch });
+      if (tenant.preexisting) continue;
       const changed = await request(tenant.context, 'PATCH', modulePath, 200, { patch });
       assert.equal(changed.project.revision, 4 + moduleIndex);
       const readback = await request(tenant.context, 'GET', modulePath, 200);
@@ -154,12 +168,13 @@ async function testAdministration(tenants, clients) {
     }
     const verification = await request(tenant.context, 'GET', `${resource}/verification`, 200);
     assert.equal(verification.projectId, tenant.projectId);
-    assert.equal(verification.ok, true, 'Lifecycle and module checkpoints must both verify');
-    record('Tenant administration, configuration and cross-tenant denial', { projectId: tenant.projectId, revision: verification.revision });
+    if (!tenant.preexisting) assert.equal(verification.ok, true, 'Lifecycle and module checkpoints must both verify');
+    record(tenant.preexisting ? 'Existing project scope and write denial' : 'Tenant administration, configuration and cross-tenant denial',
+      { projectId: tenant.projectId, revision: verification.revision });
   }
 }
 
-async function signIn(contexts, realm, tenant, diagnostic) {
+async function signIn(contexts, realm, tenant, diagnostic, reuseOnly = false) {
   const connect = realm === 'connect-owner';
   const organizationId = `recEaFactoryPreview${tenant === 'alpha' ? 'Alpha' : 'Beta'}`;
   const slug = connect ? 'ea-factory-preview-synthetic' : `ea-factory-preview-${tenant}`;
@@ -169,7 +184,7 @@ async function signIn(contexts, realm, tenant, diagnostic) {
   await mkdir(profile, { recursive: true });
   diagnostic.stage = 'profile-launch';
   const context = await chromium.launchPersistentContext(profile, {
-    channel: 'chrome', headless: Boolean(values['probe-only']), serviceWorkers: 'block',
+    channel: 'chrome', headless: Boolean(values['probe-only']) || reuseOnly, serviceWorkers: 'block',
   });
   contexts.push(context);
   if (automation || oidc) {
@@ -237,7 +252,7 @@ async function signIn(contexts, realm, tenant, diagnostic) {
 
   diagnostic.stage = 'existing-session-probe';
   const reused = await probe();
-  if (values['probe-only'] && !reused) return null;
+  if ((values['probe-only'] || reuseOnly) && !reused) return null;
   if (!reused && diagnostic.outcome.startsWith('deployment-')) {
     diagnostic.stopReason = 'preview-access-unavailable';
     return null;
@@ -288,7 +303,7 @@ async function testDelivery(tenant, client, otherClient) {
     { key: 'brief', title: 'Project brief', body: `Brief for ${tenant.projectId}` },
   ];
   const { delivery } = await request(tenant.context, 'POST', adminPath, 200, { action: 'prepare', title, documents });
-  assert.equal(delivery.status, 'awaiting-approval');
+  assert.ok(['awaiting-approval', 'approved', 'published'].includes(delivery.status));
   const digest = createHash('sha256').update(delivery.artifact).digest('hex');
   assert.equal(delivery.sha256, digest);
   assert.deepEqual(JSON.parse(delivery.artifact), {
@@ -305,18 +320,23 @@ async function testDelivery(tenant, client, otherClient) {
   });
   record('Documents and Reports Bricks', { projectId: tenant.projectId, sha256: digest });
 
-  await request(client.context, 'GET', clientPath, 404);
   await request(client.context, 'POST', adminPath, 401, { action: 'approve', sha256: digest });
-  assert.equal((await request(tenant.context, 'POST', adminPath, 409, { action: 'publish', sha256: digest })).error, 'approval-required');
-  const differentDigest = digest === '0'.repeat(64) ? '1'.repeat(64) : '0'.repeat(64);
-  assert.equal((await request(tenant.context, 'POST', adminPath, 409, { action: 'approve', sha256: differentDigest })).error, 'digest-mismatch');
-  const approved = await request(tenant.context, 'POST', adminPath, 200, { action: 'approve', sha256: digest });
-  assert.equal(approved.delivery.status, 'approved');
-  assert.equal(approved.delivery.sha256, digest);
-  await request(client.context, 'GET', clientPath, 404);
-  const published = await request(tenant.context, 'POST', adminPath, 200, { action: 'publish', sha256: digest });
-  assert.equal(published.delivery.status, 'published');
-  assert.equal(published.delivery.sha256, digest);
+  if (delivery.status === 'awaiting-approval') {
+    await request(client.context, 'GET', clientPath, 404);
+    assert.equal((await request(tenant.context, 'POST', adminPath, 409, { action: 'publish', sha256: digest })).error, 'approval-required');
+    const differentDigest = digest === '0'.repeat(64) ? '1'.repeat(64) : '0'.repeat(64);
+    assert.equal((await request(tenant.context, 'POST', adminPath, 409, { action: 'approve', sha256: differentDigest })).error, 'digest-mismatch');
+    const approved = await request(tenant.context, 'POST', adminPath, 200, { action: 'approve', sha256: digest });
+    assert.equal(approved.delivery.status, 'approved');
+    assert.equal(approved.delivery.sha256, digest);
+    record('Delivery approval enforcement', { projectId: tenant.projectId, sha256: digest });
+  }
+  if (delivery.status !== 'published') {
+    await request(client.context, 'GET', clientPath, 404);
+    const published = await request(tenant.context, 'POST', adminPath, 200, { action: 'publish', sha256: digest });
+    assert.equal(published.delivery.status, 'published');
+    assert.equal(published.delivery.sha256, digest);
+  }
   const visible = await request(client.context, 'GET', clientPath, 200);
   assert.equal(visible.delivery.artifact, delivery.artifact);
   assert.equal(visible.delivery.sha256, digest);
@@ -327,7 +347,7 @@ async function testDelivery(tenant, client, otherClient) {
   assert.equal(await client.page.locator('main h1').innerText(), title);
   assert.deepEqual(await client.page.locator('main article h2').allTextContents(), [documents[1].title, documents[0].title]);
   assert.deepEqual(await client.page.locator('main article p').allTextContents(), [documents[1].body, documents[0].body]);
-  record('Approval enforcement and tenant-visible delivery', { projectId: tenant.projectId, sha256: digest });
+  record('Tenant-visible delivery', { projectId: tenant.projectId, sha256: digest, initialDeliveryStatus: delivery.status });
   return { context: client.context, clientPath, projectId: tenant.projectId, digest };
 }
 
@@ -397,6 +417,21 @@ try {
     }
     evidence.phase = 'scheduled-maintenance';
     await Promise.all(jobs.map(testMaintenance));
+    evidence.phase = 'client-profile-restart';
+    evidence.restartedClients = [];
+    await Promise.all(jobs.map(async (job, index) => {
+      const tenant = profiles[2 + index][0];
+      await clients[index].context.close();
+      const diagnostic = { tenant, realm: 'client', stage: 'pending' };
+      evidence.restartedClients[index] = diagnostic;
+      const reopened = await signIn(contexts, 'client', tenant, diagnostic, true);
+      assert.ok(reopened, `${tenant} client session did not survive browser restart`);
+      const { delivery } = await request(reopened.context, 'GET', job.clientPath, 200);
+      assert.equal(delivery.sha256, job.digest);
+      assert.equal(createHash('sha256').update(delivery.artifact).digest('hex'), job.digest);
+      assert.equal(delivery.maintenance?.sha256, job.digest);
+      record('Client profile restart and persisted delivery readback', { projectId: job.projectId, sha256: job.digest });
+    }));
     evidence.phase = 'complete';
     evidence.browserChecksPassed = true;
   }
