@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
+import { requireFactoryPreviewAdminScope } from '@/lib/factory-preview-admin-scope';
 import { getAdminPageUser, hasAdminPageAccess } from '@/lib/admin-page-auth';
 import { requireAdminActionFromRequest } from '@/lib/admin-session-guard';
 import {
@@ -19,11 +20,7 @@ type EACPAdminAccess =
 
 export async function requireEACPAdminAction(request: NextRequest): Promise<EACPAdminAccess> {
   if (isFactoryPreviewEACPEnabled()) {
-    const auth = await requireAdminActionFromRequest(request, 'admin:manage');
-    if (!auth.ok) return auth;
-    const preview = await resolveFactoryPreviewMasterAdmin(auth.user, {
-      selectedOrganizationId: request.cookies.get(FACTORY_PREVIEW_TENANT_COOKIE)?.value,
-    });
+    const preview = await requireFactoryPreviewAdminScope(request);
     if (!preview.ok) return preview;
     return {
       ok: true,
