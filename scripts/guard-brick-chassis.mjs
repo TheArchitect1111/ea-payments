@@ -4,7 +4,7 @@
  * writing tracking/registration metadata to Airtable bypasses the registrar.
  * Existing business-domain persistence is allowed; tracking persistence is not.
  */
-import { readFileSync,readdirSync,statSync } from 'node:fs';
+import { existsSync,readFileSync,readdirSync,statSync } from 'node:fs';
 import { join,relative } from 'node:path';
 const root=process.cwd();
 const inputs=['app/api','app/tarris','lib/tb3','lib/amanda-catherine','lib/bricks','lib/services','lib/clients'];
@@ -16,8 +16,9 @@ const exceptions=new Set([
 ]);
 function candidates(dir){
  let out=[];
+ if(!existsSync(join(root,dir)))return out;
  for(const entry of readdirSync(join(root,dir),{withFileTypes:true})){
-  const path=join(dir,entry.name);
+  const path=join(dir,entry.name).replace(/\\/g,'/');
   if(entry.isDirectory())out.push(...candidates(path));
   else if(/\.(ts|tsx|js|mjs)$/.test(path)&&!exclude.has(path)&&!exceptions.has(path))out.push(path);
  }

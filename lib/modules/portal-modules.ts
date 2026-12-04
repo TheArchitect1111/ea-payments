@@ -5,9 +5,11 @@
 import 'server-only';
 
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { PortalClientRecord } from '@/lib/airtable';
 import { getClientByPortalSlug } from '@/lib/airtable';
+import { resolvePortalRequestAuthorization } from '@/lib/modules/resolve-portal-request-authorization';
+import { syntheticOrgId } from '@/lib/platform-store';
 import {
   activeModuleIdsFromEntitlements,
   listEntitlementsForOrg,
@@ -29,7 +31,6 @@ import {
 } from '@/lib/experience-registry';
 import { getCtpSubmissionForPortal } from '@/lib/ctp-submissions';
 import { EA_PORTAL_COOKIE, verifySession, type EAPortalSession } from '@/lib/ea-portal-auth';
-import { syntheticOrgId } from '@/lib/platform-store';
 import { mapModuleIdsToCapabilityIds } from '@/lib/platform/capability-bootstrap';
 import {
   ensurePackageEntitlements,
@@ -345,20 +346,32 @@ export async function requirePortalModule(
 
   const session = await verifySession(token);
   if (!session) portalLoginRedirect(intendedPath);
-  if (session.slug !== slug) redirect(`/portal/${session.slug}`);
+  // Deny cross-tenant paths directly; redirecting to the caller's own workspace
+  // can make the final browser response look like a successful tenant-B route.
+  if (session.slug !== slug) notFound();
+
+  const requestedModule = getModuleDefinition(moduleId);
+  if (!requestedModule) notFound();
+  const authorization = await resolvePortalRequestAuthorization({
+    routeSlug: slug,
+    session,
+    requiredRole: requestedModule.requiredRole,
+  });
+  if (!authorization.ok) notFound();
+  const authorizedRole = authorization.role;
+  const sessionOrgId = session.orgId!.trim();
 
   const client = await getClientByPortalSlug(slug);
   if (!client) portalLoginRedirect(intendedPath);
-
+  const authorizedSession = { ...session, role: authorizedRole };
   const access = await resolvePortalModuleAccess({
-    orgId: session.orgId,
+    orgId: sessionOrgId,
     slug,
     packagePurchased: client.packagePurchased,
     commerceOfferId: client.commerceOfferId,
-    role: session.role,
+    role: authorizedRole,
   });
-
-  if (!access.enabledModuleIds.has(moduleId)) {
+if (!access.enabledModuleIds.has(moduleId)) {
     // Amanda's owner/admin must always be able to administer the learning center.
     // This prevents the owner menu from silently failing while tenant entitlements lag.
     if (
@@ -367,7 +380,7 @@ export async function requirePortalModule(
       session.role &&
       roleAtLeast(session.role, 'admin')
     ) {
-      return { session, client, access };
+      return { session: authorizedSession, client, access };
     }
     // Course assignment is the learner-level authorization source. Do not send
     // a paid Amanda learner back to the portal home while org entitlements lag.
@@ -377,7 +390,7 @@ export async function requirePortalModule(
       session.email &&
       await hasAmandaLearningAccess(slug, session.email)
     ) {
-      return { session, client, access };
+      return { session: authorizedSession, client, access };
     }
     // CTP intake clients still reach their branded workspace if entitlements lag.
     if (moduleId === 'ctp') {
@@ -386,11 +399,11 @@ export async function requirePortalModule(
         email: session.email ?? client.email,
       });
       if (submission) {
-        return { session, client, access };
+        return { session: authorizedSession, client, access };
       }
     }
     redirect(`/portal/${slug}`);
   }
 
-  return { session, client, access };
+  return { session: authorizedSession, client, access };
 }

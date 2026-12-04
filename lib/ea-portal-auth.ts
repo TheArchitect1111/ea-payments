@@ -60,7 +60,12 @@ export async function signSession(
 }
 
 export async function verifySession(token: string): Promise<EAPortalSession | null> {
-  return withLocalDevSessionSecrets(() => verifyHmacSession<EAPortalSession>(token, EA_PORTAL_SESSION));
+  const session = await withLocalDevSessionSecrets(() => verifyHmacSession<EAPortalSession>(token, EA_PORTAL_SESSION));
+  if (!session || typeof session !== 'object' || Array.isArray(session) ||
+      typeof session.slug !== 'string' || !session.slug.trim() ||
+      typeof session.exp !== 'number' || !Number.isFinite(session.exp) || session.exp <= Date.now() ||
+      'partnerId' in session || ('realm' in session && session.realm !== 'portal' && session.realm !== 'simplifi')) return null;
+  return session;
 }
 
 export function makeSessionCookie(value: string) {

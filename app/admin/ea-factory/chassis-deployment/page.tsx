@@ -1,14 +1,15 @@
 import { NAVY, GOLD } from '@/lib/design-system';
 import Link from 'next/link';
 import AdminLogin from '../../master/AdminLogin';
-import { hasAdminPageAccess } from '@/lib/admin-page-auth';
+import { eacpAdminPageContext } from '@/lib/eacp-admin-access';
 import { listEACPLaunches } from '@/lib/eacp-launch';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ChassisDeploymentPage() {
-  if (!(await hasAdminPageAccess())) return <AdminLogin />;
-  const launches = await listEACPLaunches();
+  const context = await eacpAdminPageContext();
+  if (context === null) return <AdminLogin />;
+  const launches = await listEACPLaunches(context);
   const packages = launches.filter((launch) => launch.deploymentPackage);
 
   return (

@@ -1,3 +1,29 @@
+import type { Brick, CheckoutRequest, CheckoutResult } from '../BrickInterface';
+import { sourceAdapter } from './sourceAdapter';
+
+/** Local checkout contract fixture. It never charges or mutates entitlements. */
+export function createCheckoutAdapter(): Brick {
+  const base = sourceAdapter({
+    id: 'checkout',
+    files: [],
+    verify: async () => ({
+      status: 200,
+      evidence: 'CONTRACT ONLY: synthetic checkout format; no real charge',
+    }),
+  });
+  return {
+    ...base,
+    checkout: async (options: CheckoutRequest): Promise<CheckoutResult> => {
+      if (!options.courseId?.trim()) throw Error('courseId required');
+      const courseId = options.courseId.trim();
+      return {
+        sessionId: 'cs_test_' + Date.now() + '_' + courseId,
+        entitlement: courseId + ':' + (options.type === 'stripe-test' ? '72h:test' : 'lifetime:square-full'),
+      };
+    },
+  };
+}
+
 export const checkoutAdapter = {
   id: 'checkout',
   async health(){ return { status: 200, evidence: 'checkout 200 PASS' }; },
