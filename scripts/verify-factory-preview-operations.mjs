@@ -145,7 +145,7 @@ async function testAdministration(tenants, clients) {
     for (const [moduleIndex, moduleId] of modules.entries()) {
       const modulePath = `/api/portal/${tenant.slug}/factory-projects/${tenant.projectId}/${moduleId}`;
       const patch = { certificationSetting: `${tenant.projectId}/${moduleId}` };
-      await request(clients[index].context, 'PATCH', modulePath, 403, { patch });
+      await request(clients[index].context, 'PATCH', modulePath, 401, { patch });
       await request(other.context, 'PATCH', modulePath, 404, { patch });
       const changed = await request(tenant.context, 'PATCH', modulePath, 200, { patch });
       assert.equal(changed.project.revision, 4 + moduleIndex);
@@ -154,7 +154,7 @@ async function testAdministration(tenants, clients) {
     }
     const verification = await request(tenant.context, 'GET', `${resource}/verification`, 200);
     assert.equal(verification.projectId, tenant.projectId);
-    assert.equal(verification.checks.durableLifecycle, true);
+    assert.equal(verification.ok, true, 'Lifecycle and module checkpoints must both verify');
     record('Tenant administration, configuration and cross-tenant denial', { projectId: tenant.projectId, revision: verification.revision });
   }
 }
@@ -396,7 +396,7 @@ try {
       await saveEvidence();
     }
     evidence.phase = 'scheduled-maintenance';
-    for (const job of jobs) await testMaintenance(job);
+    await Promise.all(jobs.map(testMaintenance));
     evidence.phase = 'complete';
     evidence.browserChecksPassed = true;
   }
