@@ -1,15 +1,28 @@
+process.on('uncaughtException', () => {
+  console.error('Verification interrupted. Sensitive diagnostics suppressed.');
+  process.exit(1);
+});
+process.on('unhandledRejection', () => {
+  console.error('Verification request failed. Sensitive diagnostics suppressed.');
+  process.exit(1);
+});
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { chromium } from 'playwright';
+delete process.env.DEBUG;
+delete process.env.PWDEBUG;
+const { chromium } = await import('playwright');
 
 const { values } = parseArgs({
   options: {
     origin: { type: 'string' },
     commit: { type: 'string' },
     evidence: { type: 'string' },
+    'auth-only': { type: 'boolean' },
+    'probe-only': { type: 'boolean' },
     'check-arguments': { type: 'boolean' },
   },
 });
@@ -25,26 +38,72 @@ const branch = 'ea/factory-preview-cert-20261202';
 const adminProjects = '/api/admin/factory/synthetic-projects';
 const evidence = { origin: origin.origin, commit: values.commit, branch, checks: [], projects: [], browserChecksPassed: false };
 
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Bounded network recovery ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+const MAX_NETWORK_RETRIES = 3;
+const RETRY_BASE_MS = 1000;
+const MAX_RETRY_MS = 15000;
+const automation = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+const oidc = process.env.VERCEL_OIDC_TOKEN;
+const accessHeaders = automation ? { 'x-vercel-protection-bypass': automation } : oidc ? { 'x-vercel-trusted-oidc-idp-token': oidc } : {};
+
+async function fetchWithRetry(url, init = {}) {
+  let lastError;
+  for (let attempt = 0; attempt <= MAX_NETWORK_RETRIES; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(url, { ...init, signal: controller.signal });
+      clearTimeout(timeout);
+      if (res.ok) return res;
+      const retryable = res.status === 408 || res.status === 429 || res.status >= 500;
+      if (!retryable || attempt === MAX_NETWORK_RETRIES) return res;
+    } catch (err) {
+      clearTimeout(timeout);
+      lastError = err;
+      if (attempt === MAX_NETWORK_RETRIES) break;
+    }
+    const waitMs = Math.min(MAX_RETRY_MS, RETRY_BASE_MS * (2 ** attempt));
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+  throw lastError instanceof Error ? lastError : new Error(`fetch failed after ${MAX_NETWORK_RETRIES + 1} attempts: ${url}`);
+}
+
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Session management: cache successful auth so it is not repeated ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+
 function record(name, details = {}) {
   evidence.checks.push({ name, ...details });
 }
 
 async function request(context, method, route, expectedStatus, data) {
-  const url = new URL(route, origin);
-  assert.equal(url.origin, origin.origin);
-  const response = await context.request.fetch(url.href, {
-    method,
-    headers: { Origin: origin.origin },
-    data,
-    maxRedirects: 0,
-    timeout: 15_000,
-  });
+  const response = await previewRequest(context, method, route, data);
   try {
-    assert.equal(response.status(), expectedStatus, `${method} ${url.pathname}`);
-    assert.match(response.headers()['content-type'] ?? '', /^application\/json\b/, `${url.pathname} returned an unexpected content type`);
+    assert.equal(response.status(), expectedStatus, `${method} ${route}`);
+    assert.match(response.headers()['content-type'] ?? '', /^application\/json\b/, `${route} returned an unexpected content type`);
     return await response.json();
   } finally {
     await response.dispose();
+  }
+}
+
+async function previewRequest(context, method, route, data) {
+  const url = new URL(route, origin);
+  assert.equal(url.origin, origin.origin);
+  // The tenant selector only reissues the same scoped cookie. Do not replay project mutations.
+  const retryable = method === 'GET' || route === '/api/factory-preview/tenant';
+  const attempts = retryable ? MAX_NETWORK_RETRIES + 1 : 1;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await context.request.fetch(url.href, {
+        method, headers: { ...accessHeaders, Origin: origin.origin }, data, maxRedirects: 0, timeout: 15_000,
+      });
+      if (![408, 429, 502, 503, 504].includes(response.status()) || attempt === attempts - 1) return response;
+      await response.dispose();
+    } catch {
+      if (attempt === attempts - 1) {
+        throw new Error(`${method} ${url.pathname} transport failed; mutation outcomes require readback before retry.`);
+      }
+    }
+    await delay(Math.min(MAX_RETRY_MS, RETRY_BASE_MS * 2 ** attempt));
   }
 }
 
@@ -56,33 +115,20 @@ async function confirmBuild(context) {
   assert.equal((await request(context, 'GET', '/api/health/factory-preview', 200)).ready, true);
 }
 
-async function waitForSession(context, route) {
-  const expiresAt = Date.now() + 15 * 60_000;
-  while (Date.now() < expiresAt) {
-    const response = await context.request.get(new URL(route, origin).href, { maxRedirects: 0, timeout: 15_000 });
-    try {
-      if (response.status() === 200 && /^application\/json\b/.test(response.headers()['content-type'] ?? '')) {
-        return await response.json();
-      }
-      assert.ok([200, 302, 303, 307, 401, 403].includes(response.status()), 'The sign-in probe is unavailable');
-    } finally {
-      await response.dispose();
-    }
-    await delay(2_000);
-  }
-  throw new Error('Timed out waiting for Preview sign-in and MFA');
-}
-
 async function testAdministration(tenants, clients) {
   for (const tenant of tenants) {
     const projectId = `proj-syn-${randomUUID()}`;
+    const projectEvidence = { projectId, organizationId: tenant.organizationId, slug: tenant.slug, created: false };
+    evidence.projects.push(projectEvidence);
+    await saveEvidence();
     const response = await request(tenant.context, 'POST', adminProjects, 201, { projectId });
     assert.equal(response.project.projectId, projectId);
     assert.equal(response.project.organizationId, tenant.organizationId);
     assert.equal(response.project.portalSlug, tenant.slug);
     assert.equal(response.project.state.synthetic, true);
     tenant.projectId = projectId;
-    evidence.projects.push({ projectId, organizationId: tenant.organizationId, slug: tenant.slug });
+    projectEvidence.created = true;
+    await saveEvidence();
   }
   for (const [index, tenant] of tenants.entries()) {
     const other = tenants[1 - index];
@@ -113,31 +159,122 @@ async function testAdministration(tenants, clients) {
   }
 }
 
-async function signIn(browser, realm, tenant) {
-  const context = await browser.newContext();
-  const page = await context.newPage();
+async function signIn(contexts, realm, tenant, diagnostic) {
+  const connect = realm === 'connect-owner';
   const organizationId = `recEaFactoryPreview${tenant === 'alpha' ? 'Alpha' : 'Beta'}`;
-  const slug = `ea-factory-preview-${tenant}`;
-  await page.goto(new URL(`/factory-preview/sign-in?mode=${realm}#${tenant}`, origin).href, { waitUntil: 'domcontentloaded' });
-  console.log(`Complete ${tenant} ${realm} sign-in in Chrome.`);
-  if (realm === 'admin') {
-    await page.waitForURL((url) => url.origin === origin.origin && url.pathname === '/admin/ea-factory/launches', { timeout: 15 * 60_000 });
-    await confirmBuild(context);
-    const selection = await request(context, 'POST', '/api/factory-preview/tenant', 200, { organizationId });
-    assert.equal(selection.portalSlug, slug);
-    return { context, page, organizationId, slug };
+  const slug = connect ? 'ea-factory-preview-synthetic' : `ea-factory-preview-${tenant}`;
+  const profile = join(process.env.LOCALAPPDATA ?? '', 'EA', 'FactoryPreviewProfiles', origin.hostname, `${tenant}-${realm}`);
+  diagnostic.stage = 'profile-folder';
+  assert.ok(process.env.LOCALAPPDATA, 'An operator-local browser profile directory is required');
+  await mkdir(profile, { recursive: true });
+  diagnostic.stage = 'profile-launch';
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chrome', headless: Boolean(values['probe-only']), serviceWorkers: 'block',
+  });
+  contexts.push(context);
+  if (automation || oidc) {
+    await context.route(`${origin.origin}/**`, async route => {
+      try {
+        // Playwright route.continue propagates added headers through redirects.
+        // Fetch only this hop so the browser follows redirects without the header.
+        const response = await route.fetch({
+          headers: { ...route.request().headers(), ...accessHeaders }, maxRedirects: 0, timeout: 15_000,
+        });
+        try { await route.fulfill({ response }); } finally { await response.dispose(); }
+      } catch {
+        await route.abort().catch(() => {});
+      }
+    });
   }
-  await page.waitForURL((url) => url.origin === origin.origin && url.pathname === '/factory-preview/sign-in', { timeout: 15 * 60_000 });
-  await page.getByLabel('Email', { exact: true }).fill(tenant === 'alpha' ? 'brickmail1@gmail.com' : 'freedom@efficiencyarchitects.online');
-  await page.getByLabel('Password', { exact: true }).focus();
-  const session = await waitForSession(context, '/api/factory-preview/session');
-  assert.equal(session.realm, realm);
-  assert.equal(session.organizationId, organizationId);
-  assert.equal(session.portalSlug, slug);
-  await confirmBuild(context);
-  return { context, page, organizationId: session.organizationId, slug: session.portalSlug };
-}
 
+  async function probe() {
+    const admin = realm === 'admin';
+    const response = await previewRequest(context, admin ? 'POST' : 'GET',
+      connect ? `/api/portal/connect/cards/${slug}`
+        : admin ? '/api/factory-preview/tenant' : '/api/factory-preview/session',
+      admin ? { organizationId } : undefined);
+    try {
+      const status = response.status();
+      const json = /^application\/json\b/.test(response.headers()['content-type'] ?? '');
+      diagnostic.httpStatus = status;
+      diagnostic.response = json ? 'json' : 'non-json';
+      if ([301, 302, 303, 307, 308].includes(status)) {
+        const location = response.headers().location;
+        const destination = location ? URL.parse(location, origin) : null;
+        if (destination?.origin === origin.origin &&
+          ['/admin/login', '/portal/login', '/factory-preview/sign-in'].includes(destination.pathname)) {
+          diagnostic.outcome = 'application-sign-in-required';
+        } else {
+          diagnostic.outcome = 'deployment-redirect';
+        }
+        return false;
+      }
+      if (!json && [401, 403].includes(status)) {
+        diagnostic.outcome = 'deployment-access-required';
+        return false;
+      }
+      if (status === 401 || (status === 403 && connect)) {
+        diagnostic.outcome = status === 403 ? 'portal-session-or-permission-required' : 'application-sign-in-required';
+        return false;
+      }
+      if (status !== 200 || !json) {
+        diagnostic.outcome = status === 403 ? 'tenant-permission-denied' : 'unexpected-probe-response';
+        throw new Error('Preview session probe did not succeed.');
+      }
+      diagnostic.outcome = 'scope-validation';
+      if (connect) return true;
+      const session = await response.json();
+      assert.equal(session.portalSlug, slug, 'Preview tenant scope did not match');
+      if (!admin) {
+        assert.equal(session.realm, realm);
+        assert.equal(session.organizationId, organizationId);
+      }
+      return true;
+    } finally {
+      await response.dispose();
+    }
+  }
+
+  diagnostic.stage = 'existing-session-probe';
+  const reused = await probe();
+  if (values['probe-only'] && !reused) return null;
+  if (!reused && diagnostic.outcome.startsWith('deployment-')) {
+    diagnostic.stopReason = 'preview-access-unavailable';
+    return null;
+  }
+  let page;
+  if (!reused) {
+    console.log(`Complete the existing ${tenant} ${realm} sign-in and MFA in Chrome. Leave this profile open while the check runs.`);
+    page = context.pages()[0] ?? await context.newPage();
+    const entry = connect ? `/portal/${slug}/connect/cards` : `/factory-preview/sign-in?mode=${realm}`;
+    diagnostic.stage = 'signin-navigation';
+    await page.goto(new URL(entry, origin).href, {
+      waitUntil: 'domcontentloaded', timeout: 30_000,
+    });
+    await page.bringToFront();
+    const end = Date.now() + 15 * 60_000;
+    let authenticated = false;
+    diagnostic.stage = 'signin-poll';
+    while (Date.now() < end && !page.isClosed()) {
+      if (await probe()) { authenticated = true; break; }
+      if (diagnostic.outcome.startsWith('deployment-')) {
+        diagnostic.stopReason = 'preview-access-unavailable';
+        return null;
+      }
+      await delay(2_000);
+    }
+    if (!authenticated) {
+      diagnostic.stopReason = page.isClosed() ? 'window-closed' : 'signin-timeout';
+      return null;
+    }
+  }
+  diagnostic.stage = 'build-confirmation';
+  await confirmBuild(context);
+  diagnostic.stage = 'ready';
+  diagnostic.outcome = 'verified';
+  record('Preview session verified', { tenant, realm, reused });
+  return { context, page: page ?? context.pages()[0] ?? await context.newPage(), organizationId, slug };
+}
 async function saveEvidence() {
   await writeFile(values.evidence, `${JSON.stringify(evidence, null, 2)}\n`);
 }
@@ -211,32 +348,65 @@ async function testMaintenance({ context, clientPath, projectId, digest }) {
   throw new Error('Timed out waiting for an actual scheduled maintenance receipt');
 }
 
-const edge = await fetch(new URL('/api/ops/build-info', origin), { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
-assert.ok([302, 303, 307, 401, 403].includes(edge.status), 'The immutable Preview URL must be protected');
-await edge.body?.cancel();
-record('Deployment protection', { status: edge.status });
+if (!values['auth-only'] && !values['probe-only']) {
+  const edge = await fetchWithRetry(new URL('/api/ops/build-info', origin), { redirect: 'manual' });
+  assert.ok([302, 303, 307, 401, 403].includes(edge.status), 'The immutable Preview URL must be protected');
+  await edge.body?.cancel();
+  record('Deployment protection', { status: edge.status });
+}
 
-const browser = await chromium.launch({ channel: 'chrome', headless: false });
+const contexts = [];
+// Reserve a fresh evidence path. Existing certification records are immutable inputs.
+await writeFile(values.evidence, `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' });
 try {
-  const admins = [];
-  const clients = [];
-  for (const tenant of ['alpha', 'beta']) {
-    admins.push(await signIn(browser, 'admin', tenant));
-    clients.push(await signIn(browser, 'client', tenant));
+  evidence.phase = 'authenticate';
+  const profiles = [['alpha', 'admin'], ['beta', 'admin'], ['alpha', 'client'], ['beta', 'client']];
+  if (values['auth-only'] || values['probe-only']) profiles.push(['synthetic', 'connect-owner']);
+  evidence.authentication = profiles.map(([tenant, realm]) => ({ tenant, realm, stage: 'pending' }));
+  const sessions = await Promise.all(profiles.map(async ([tenant, realm], index) => {
+    const diagnostic = evidence.authentication[index];
+    try {
+      return await signIn(contexts, realm, tenant, diagnostic);
+    } catch (error) {
+      diagnostic.stopReason = error?.name === 'TimeoutError' ? 'timeout'
+        : error?.code === 'ERR_ASSERTION' ? 'validation-failed' : 'stage-failed';
+      return null;
+    } finally {
+      console.log(JSON.stringify(diagnostic));
+    }
+  }));
+  const failures = sessions.map((result, index) => !result ? profiles[index].join('-') : null).filter(Boolean);
+  if (failures.length) {
+    evidence.authenticationIncomplete = failures;
+    evidence.phase = 'authentication-incomplete';
+    process.exitCode = 2;
+  } else if (values['auth-only'] || values['probe-only']) {
+    record('Exact Preview revision and authenticated tenant sessions', { tenantCount: 2 });
+    evidence.phase = 'authenticated';
+  } else {
+    const admins = sessions.slice(0, 2);
+    const clients = sessions.slice(2, 4);
+    record('Exact Preview revision and authenticated tenant sessions', { tenantCount: 2 });
+    evidence.phase = 'tenant-administration';
+    await testAdministration(admins, clients);
+    const jobs = [];
+    evidence.phase = 'portal-delivery';
+    for (const [index, tenant] of admins.entries()) {
+      jobs.push(await testDelivery(tenant, clients[index], clients[1 - index]));
+      await saveEvidence();
+    }
+    evidence.phase = 'scheduled-maintenance';
+    for (const job of jobs) await testMaintenance(job);
+    evidence.phase = 'complete';
+    evidence.browserChecksPassed = true;
   }
-  record('Exact Preview revision and authenticated tenant sessions', { tenantCount: 2 });
-  await testAdministration(admins, clients);
-  const jobs = [];
-  for (const [index, tenant] of admins.entries()) {
-    jobs.push(await testDelivery(tenant, clients[index], clients[1 - index]));
-    await saveEvidence();
-  }
-  for (const job of jobs) await testMaintenance(job);
-  evidence.browserChecksPassed = true;
+} catch (error) {
+  console.error(`Certification stopped in ${evidence.phase}: ${error?.code === 'ERR_ASSERTION' ? 'validation-failed' : 'stage-failed'}.`);
+  process.exitCode = 1;
 } finally {
   try {
     await saveEvidence();
   } finally {
-    await browser.close();
+    await Promise.allSettled(contexts.map(context => context.close()));
   }
 }
