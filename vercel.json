@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "node scripts/vercel-ignore-work-branches.mjs",
   "framework": "nextjs",
   "crons": [
     { "path": "/api/cron/recovery-monitor", "schedule": "*/5 * * * *" },
