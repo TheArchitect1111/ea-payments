@@ -17,5 +17,6 @@ async function authenticate(req,slug){
  }catch{return null}
 }
 export function handlers(){
- return makeCardHandlers({authenticate,repository:cardRepository,enabled:cardFeatureEnabled,readPublished,canonicalOrigin:previewOrigin(),qrRender:url=>QRCode.toBuffer(url,{type:'png',width:720,margin:4,errorCorrectionLevel:'M'}),qrSvgRender:url=>QRCode.toString(url,{type:'svg',width:720,margin:4,errorCorrectionLevel:'M'})});
+ const qrOptions={width:720,margin:4,errorCorrectionLevel:'M',color:{dark:'#163c32',light:'#ffffff'}};
+ return makeCardHandlers({authenticate,repository:cardRepository,enabled:cardFeatureEnabled,readPublished,canonicalOrigin:previewOrigin(),qrRender:url=>QRCode.toBuffer(url,{...qrOptions,type:'png'}),qrSvgRender:url=>QRCode.toString(url,{...qrOptions,type:'svg'})});
 }

@@ -34,7 +34,7 @@ function transaction(a,work){
 const repository=makeCardRepository(transaction);
 const fields={name:'Alex Fixture',title:'Founder',organization:'EA Test',phone:'+15550123456',email:'fixture@example.invalid',website:'https://example.invalid',showPhone:false,showEmail:true,showWebsite:true};
 let enabled=true,authorized=true;
-const qrOptions={width:720,margin:4,errorCorrectionLevel:'M'};
+const qrOptions={width:720,margin:4,errorCorrectionLevel:'M',color:{dark:'#163c32',light:'#ffffff'}};
 const handlers=makeCardHandlers({authenticate:async()=>authorized?actor:null,repository,enabled:s=>enabled&&(s===undefined||s===slug),canonicalOrigin:origin,readPublished:async id=>{const row=rows.get(id);return row?{id,published:row.published}:null},qrRender:url=>QRCode.toBuffer(url,{...qrOptions,type:'png'}),qrSvgRender:url=>QRCode.toString(url,{...qrOptions,type:'svg'})});
 const get=()=>new Request(origin+'/api/card');
 const post=(body,requestOrigin=origin)=>new Request(origin+'/api/card',{method:'POST',headers:{origin:requestOrigin,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -53,10 +53,17 @@ res=await handlers.published(id,'vcf');const vcf=await res.text();check(res.stat
 const publicUrl=origin+'/connect/card/'+id;
 res=await handlers.published(id,'qr');check(res.status===200&&res.headers.get('content-type')==='image/png'&&Buffer.from(await res.arrayBuffer()).equals(await QRCode.toBuffer(publicUrl,{...qrOptions,type:'png'})),'PNG QR encodes the canonical card URL');
 res=await handlers.published(id,'svg');check(res.status===200&&res.headers.get('content-type')?.startsWith('image/svg+xml')&&res.headers.get('content-security-policy')?.includes('sandbox')&&await res.text()===await QRCode.toString(publicUrl,{...qrOptions,type:'svg'}),'SVG QR encodes the canonical card URL and is sandboxed');
+const contactUrl=publicUrl+'/contact.vcf';
+res=await handlers.published(id,'qr','contact');
+check(res.status===200&&Buffer.from(await res.arrayBuffer()).equals(await QRCode.toBuffer(contactUrl,{...qrOptions,type:'png'})),'PNG QR supports the same-origin contact destination');
+res=await handlers.published(id,'svg','contact');
+check(res.status===200&&await res.text()===await QRCode.toString(contactUrl,{...qrOptions,type:'svg'}),'SVG QR supports the same-origin contact destination');
+check((await handlers.published(id,'svg','https://external.invalid')).status===400&&(await handlers.published(id,'qr',null)).status===400,'QR destinations are limited to one supported choice');
 check((await handlers.owned(post({action:'save',revision:1,id,fields}),slug)).status===409,'stale revision denied');
 res=await handlers.owned(post({action:'save',revision:2,id,fields:{...fields,name:'Edited Draft'}}),slug);check(res.status===200,'draft edit');check(publicCard({id,published:rows.get(id).published}).name===fields.name,'draft edits private');
 res=await handlers.owned(post({action:'unpublish',revision:3,id}),slug);check(res.status===200,'unpublish');
 check((await handlers.published(id,'json')).status===404&&(await handlers.published(id,'vcf')).status===404&&(await handlers.published(id,'qr')).status===404&&(await handlers.published(id,'svg')).status===404,'all public surfaces revoked');
+check((await handlers.published(id,'qr','contact')).status===404&&(await handlers.published(id,'svg','contact')).status===404,'contact-destination QR downloads are revoked');
 enabled=false;check((await handlers.owned(get(),slug)).status===404&&(await handlers.published(id,'json')).status===404,'kill switch');
 Object.assign(process.env,{VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'ea/factory-preview-cert-20261202',EA_FACTORY_PREVIEW_STORAGE:'1',EA_CONNECT_CARD_PREVIEW:'true',EA_CONNECT_CARD_PREVIEW_TENANT:slug});
 check(cardFeatureEnabled(slug)&&!cardFeatureEnabled('another-tenant'),'integrated Preview is isolated to the established synthetic tenant');
