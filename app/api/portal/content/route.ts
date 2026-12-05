@@ -6,6 +6,7 @@ import { z } from 'zod';
 export async function GET(req:NextRequest){
  const auth=await guardPortalApi(req,{realm:'portal'});if(!auth.ok)return portalApiUnauthorized(auth);
  const slug=portalTenant(auth.session).portalSlug,kind=ContentKind.safeParse(req.nextUrl.searchParams.get('kind'));
+ if(!slug)return Response.json({error:'Tenant required'},{status:403});
  if(!kind.success)return Response.json({error:'Invalid content module'},{status:400});
  const initial=await portalContentDefault(slug,kind.data);
  if(!initial)return Response.json({error:'Module not installed'},{status:404});
@@ -19,6 +20,7 @@ export async function POST(req:NextRequest){
  const auth=await guardPortalApi(req,{realm:'portal'});if(!auth.ok)return portalApiUnauthorized(auth);
  if(!['staff','admin','owner'].includes(auth.session.role))return Response.json({error:'Staff only'},{status:403});
  const slug=portalTenant(auth.session).portalSlug;
+ if(!slug)return Response.json({error:'Tenant required'},{status:403});
  const parsed=z.object({kind:ContentKind,action:z.enum(['save','finish','generate']),key:z.string(),
    title:z.string().optional(),visibility:z.enum(['staff','member']).optional(),
    body:z.string().optional(),source:z.string().optional(),mediaType:z.string().optional(),artifact:z.string().optional(),sourceKind:z.enum(['documents','resources']).optional()}).strict().safeParse(await req.json());

@@ -14,7 +14,7 @@ export default async function AmandaDeliveriesPage({ params }: { params: Promise
   const isAmanda = slug.toLowerCase().startsWith('amanda-catherine');
   if (!isAmanda) {
     const tenantDefault=await portalContentDefault(slug,'documents');
-    const staff=['staff','admin','owner'].includes(session.role);
+    const staff=['staff','admin','owner'].includes(session.role ?? '');
     const documents=tenantDefault?await listContent({organizationId:tenantDefault.organizationId,portalSlug:slug},'documents',staff?'staff':'member'):[];
     return <PortalSubpage slug={slug} active="documents" kicker="Deliveries"
       title="Your private deliveries" lede="Tenant-only documents and completed work">

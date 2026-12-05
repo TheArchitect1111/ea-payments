@@ -10,6 +10,7 @@ async function context(req:NextRequest,kind:string){
  const a=await guardPortalApi(req,{realm:'portal'});if(!a.ok)return {error:portalApiUnauthorized(a)} as const;
  const k=FinalKind.safeParse(kind);if(!k.success)return {error:Response.json({error:'Invalid module'},{status:400})} as const;
  const slug=portalTenant(a.session).portalSlug;
+ if(!slug)return {error:Response.json({error:'Tenant required'},{status:403})} as const;
  const initial=slug.startsWith('amanda-catherine')?null:await portalFinalDefault(slug,k.data);
  if(!initial)return {error:Response.json({error:'Module unavailable'},{status:404})} as const;
  return {tenant:{organizationId:initial.organizationId,portalSlug:slug},kind:k.data,
