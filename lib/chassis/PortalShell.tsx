@@ -35,7 +35,8 @@ export type EAPortalTab =
   | 'landing'
   | 'intake'
   | 'applications'
-  | 'reports';
+  | 'reports'
+  | 'settings';
 
 type Props = {
   slug: string;

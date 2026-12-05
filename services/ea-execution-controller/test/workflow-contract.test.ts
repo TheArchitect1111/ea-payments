@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { assessGateEvidence } from '../src/evidence.js';
+import { assessGateEvidence, type GateEvidence } from '../src/evidence.js';
 
 const workflow=await readFile(new URL('../src/workflows.ts',import.meta.url),'utf8');
 const activities=await readFile(new URL('../src/activities.ts',import.meta.url),'utf8');
@@ -18,7 +18,7 @@ assert.match(activities,/artifact:bound/,'manifest validation must bind artifact
 
 const healthy=assessGateEvidence({status:'PASS',gates:{functional:{status:'PASS'},assetQA:{status:'PASS'},desktopVisual:{status:'PASS'},mobileVisual:{status:'PASS'},creativeCritic:{status:'PASS'}}});
 assert.equal(healthy.pass,true);
-const injected=[
+const injected: {gate: GateEvidence; expected: string[]}[]=[
  {gate:{status:'FAIL',gates:{functional:{status:'FAIL'},desktopVisual:{status:'PASS'}}},expected:['functional']},
  {gate:{status:'FAIL',gates:{functional:{status:'PASS'},assetQA:{status:'FAIL'},desktopVisual:{status:'PASS'}}},expected:['assetQA']},
  {gate:{status:'FAIL',gates:{functional:{status:'PASS'},desktopVisual:{status:'FAIL'},mobileVisual:{status:'PASS'}}},expected:['desktopVisual']},

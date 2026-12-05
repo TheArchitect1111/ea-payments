@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { writeFileSync,unlinkSync } from 'node:fs';
 import { NextRequest } from 'next/server.js';
-import { File } from 'node:buffer';
+import { File as NodeFile } from 'node:buffer';
 
-(globalThis as any).File=File;
+if (!globalThis.File) Object.defineProperty(globalThis, 'File', {value: NodeFile, configurable: true});
 const state={role:'staff',slug:'tenant-content',rows:new Map<string,any>(),writes:new Map<string,number>()};
 (globalThis as any).__contentHttp=state;
 const durable=`import {createHash} from 'node:crypto';
