@@ -44,7 +44,7 @@ export function scrubMonitoringEvent<T extends { request?: unknown; extra?: unkn
       event.extra = scrubRecord(event.extra as Record<string, unknown>);
     }
   } catch {
-    // Scrubbing must never break capture.
+    throw new Error('Monitoring sanitization failed');
   }
   return event;
 }

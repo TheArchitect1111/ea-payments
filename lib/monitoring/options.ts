@@ -25,7 +25,7 @@ export function getMonitoringOptions(): BrowserOptions {
     tracesSampleRate: environment === 'production' || environment === 'prod' ? 0.1 : 1.0,
     // GlitchTip groups by fingerprint; keep defaults and avoid flooding.
     sampleRate: 1.0,
-    sendDefaultPii: false,
+
     initialScope: {
       tags: {
         application,
@@ -37,7 +37,7 @@ export function getMonitoringOptions(): BrowserOptions {
       try {
         return scrubMonitoringEvent(event);
       } catch {
-        return event;
+        return null;
       }
     },
   };
