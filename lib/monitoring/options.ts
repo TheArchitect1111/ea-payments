@@ -20,7 +20,6 @@ export function getMonitoringOptions(): BrowserOptions {
   return {
     dsn,
     enabled: Boolean(dsn),
-    sendDefaultPii: false,
     environment,
     release,
     tracesSampleRate: environment === 'production' || environment === 'prod' ? 0.1 : 1.0,
