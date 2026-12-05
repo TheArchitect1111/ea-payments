@@ -7,6 +7,7 @@ import { CAMPAIGN_GOALS } from '@/lib/creative-studio/goals';
 import type {
   CampaignGoalId,
   CampaignStrategy,
+  CreativeCampaign,
   SocialPlatform,
 } from '@/lib/creative-studio/types';
 import { cacheCampaign } from './campaign-cache';

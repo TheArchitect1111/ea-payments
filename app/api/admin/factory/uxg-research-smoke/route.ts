@@ -205,7 +205,7 @@ export async function POST(req: NextRequest) {
       ? {
           pagesFetched: crawl.diagnostics.pagesFetched,
           errors: (crawl.diagnostics.errors || []).slice(0, 5),
-          warnings: (crawl.diagnostics.warnings || []).slice(0, 5),
+          warnings: [],
         }
       : null,
     completeness: result.completeness,
@@ -247,7 +247,7 @@ export async function POST(req: NextRequest) {
       samples: docs.slice(0, 8).map((d) => ({
         url: d.url,
         title: d.title || null,
-        kind: d.kind || null,
+        kind: null,
       })),
     },
     packs: {
