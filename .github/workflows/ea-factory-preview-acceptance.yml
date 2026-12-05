@@ -5,12 +5,64 @@ on:
 permissions:
   contents: read
 jobs:
-  tenant-read:
+  discover-preview:
     if: github.ref_protected && vars.EA_CERTIFICATION_RUN_ENABLED == 'true' && vars.EA_WORKLOAD_ACCEPTANCE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      deployments: read
+    outputs:
+      origin: ${{ steps.discovery.outputs.origin }}
+    steps:
+      - name: Wait for the Vercel Preview for this commit
+        id: discovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {appendFileSync} from 'node:fs';
+          import {setTimeout} from 'node:timers/promises';
+          const {GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_OUTPUT, GH_TOKEN} = process.env;
+          const vercelBotId = 35613825;
+          const deploymentApi = 'https://api.github.com/repos/'+GITHUB_REPOSITORY+'/deployments';
+          const read = async url => {
+            const response = await fetch(url, {
+              headers: {Authorization: 'Bearer '+GH_TOKEN, Accept: 'application/vnd.github+json'},
+              redirect: 'error',
+              signal: AbortSignal.timeout(10000)
+            });
+            if (!response.ok) throw new Error('GitHub deployments API returned HTTP '+response.status);
+            return response.json();
+          };
+          const deadline = Date.now()+17*60*1000;
+          while (Date.now() < deadline) {
+            const deployments = await read(deploymentApi+'?sha='+GITHUB_SHA+'&environment=Preview');
+            const deployment = deployments.find(record =>
+              record.sha === GITHUB_SHA && record.environment === 'Preview' &&
+              record.creator?.id === vercelBotId && Number.isSafeInteger(record.id));
+            if (deployment) {
+              const statuses = await read(deploymentApi+'/'+deployment.id+'/statuses');
+              const status = statuses.find(record =>
+                record.environment === 'Preview' && record.creator?.id === vercelBotId);
+              const origin = status?.environment_url;
+              if (status?.state === 'success' &&
+                  /^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/.test(origin ?? '')) {
+                appendFileSync(GITHUB_OUTPUT, 'origin='+origin+'\n');
+                console.log('Located the Vercel Preview for '+GITHUB_SHA);
+                process.exit(0);
+              }
+            }
+            await setTimeout(20000);
+          }
+          throw new Error('Timed out waiting for a successful Vercel Preview for '+GITHUB_SHA);
+          NODE
+  tenant-read:
+    needs: discover-preview
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         tenant: [alpha, beta]
     environment: ea-factory-preview-${{ matrix.tenant }}
@@ -20,7 +72,7 @@ jobs:
     env:
       TENANT: ${{ matrix.tenant }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-      CERT_ORIGIN: ${{ vars.EA_CERTIFICATION_ORIGIN }}
+      CERT_ORIGIN: ${{ needs.discover-preview.outputs.origin }}
       PROJECT_ID: ${{ vars.EA_CERTIFICATION_PROJECT_ID }}
     steps:
       - name: Verify deployment identity and scoped client delivery

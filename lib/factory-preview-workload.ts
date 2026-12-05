@@ -36,14 +36,16 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
     });
     if (!response.ok) return null;
     const keys = createLocalJWKSet(await response.json());
+    const audience = `https://${deploymentHost}/factory-preview/workload/${revision}`;
     const { payload } = await jwtVerify(token, keys, {
       issuer,
-      audience: `https://${deploymentHost}/factory-preview/workload/${revision}`,
+      audience,
       algorithms: ['RS256'],
       requiredClaims: ['sub', 'iat', 'nbf', 'exp'],
       maxTokenAge: maximumLifetimeSeconds,
     });
     if (
+      payload.aud !== audience ||
       payload.repository !== repository || payload.repository_id !== '1270398262' ||
       payload.repository_owner_id !== '282250447' || payload.workflow_ref !== workflow ||
       payload.ref !== ref || payload.ref_protected !== 'true' ||
