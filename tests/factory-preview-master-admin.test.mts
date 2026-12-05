@@ -15,7 +15,7 @@ const betaId = 'recPreviewBeta';
 const internalId = 'recEAInternal';
 const email = 'admin@example.test';
 const previewEnv = {
-  NODE_ENV: 'test',
+  NODE_ENV: 'test' as const,
   VERCEL: '1',
   VERCEL_ENV: 'preview',
   EA_FACTORY_PREVIEW_STORAGE: '1',
