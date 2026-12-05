@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getProposalByProposalId } from '@/lib/airtable';
 import { proposalDeposit } from '@/lib/proposal-deposit';
+import { getCtpSubmissionByProposalId } from '@/lib/ctp-submissions';
 import PaymentConfirmationEmail from './PaymentConfirmationEmail';
 
 export const dynamic='force-dynamic';
@@ -9,7 +10,7 @@ function fmt(n:number){return new Intl.NumberFormat('en-US',{style:'currency',cu
 
 export default async function ProjectSecuredPage({params,searchParams}:{params:Promise<{proposalId:string}>;searchParams:Promise<{stage?:string;session_id?:string}>}){
  const {proposalId}=await params;const {stage,session_id}=await searchParams;const proposal=await getProposalByProposalId(proposalId);if(!proposal||proposal.recommendedProjectType!=='Quick Quote')notFound();
- const deposit=Math.min(Math.max(proposal.rawFee||proposalDeposit(proposal.recommendedFee),0),proposal.recommendedFee);const final=stage==='final';const paid=final?proposal.recommendedFee:deposit;const balance=final?0:Math.max(0,proposal.recommendedFee-deposit);
+ const deposit=Math.min(Math.max(proposal.rawFee||proposalDeposit(proposal.recommendedFee, (await getCtpSubmissionByProposalId(proposalId).catch(() => null))?.discoveryAnswers),0),proposal.recommendedFee);const final=stage==='final';const paid=final?proposal.recommendedFee:deposit;const balance=final?0:Math.max(0,proposal.recommendedFee-deposit);
  const next=[['01','Confirmation','Your payment and project agreement are recorded.'],['02','Project Setup','We organize the information, access and assets needed for your build.'],['03','Discovery','EA confirms priorities, content and the client journey before production.'],['04','Build Begins','Your project moves into the agreed production timeline.']];
  return <main className="min-h-screen px-3 py-4 sm:px-6 sm:py-8" style={{backgroundColor:CREAM,color:NAVY}}><div className="mx-auto max-w-3xl overflow-hidden rounded-[32px] border border-[#E5E0D5] bg-white shadow-[0_20px_70px_rgba(23,35,59,.10)]">
  <header className="relative overflow-hidden px-6 py-8 text-white sm:px-10 sm:py-10" style={{backgroundColor:NAVY}}><div className="absolute -right-16 -top-20 h-52 w-52 rounded-full border border-white/10"/><div className="relative"><div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 text-xs font-black">EA</div><span className="text-[10px] font-black uppercase tracking-[.18em] text-white/80">Efficiency Architects</span></div><span className="rounded-full border border-white/15 px-3 py-2 text-[10px] font-bold uppercase tracking-[.14em] text-white/60">Project Secured</span></div><div className="mt-9 flex h-14 w-14 items-center justify-center rounded-full text-2xl font-black" style={{backgroundColor:GOLD,color:NAVY}}>✓</div><p className="mt-5 text-xs font-black uppercase tracking-[.2em]" style={{color:GOLD}}>{final?'Payment complete':'You’re officially underway'}</p><h1 className="mt-3 text-4xl font-black leading-tight">Your project is secured.</h1><p className="mt-3 max-w-xl text-sm leading-6 text-white/65">Thank you, {proposal.contactName}. {proposal.businessName} is moving from agreement into project setup.</p></div></header>

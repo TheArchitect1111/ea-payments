@@ -3,7 +3,7 @@ import type {
   IntelligenceCapability,
   IntelligenceObservation,
   IntelligenceRequest,
-} from "../gateway";
+} from "../contracts";
 
 export interface WebsiteSnapshot {
   status: number;

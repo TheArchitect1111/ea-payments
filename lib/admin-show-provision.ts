@@ -93,7 +93,7 @@ export async function runAdminShowProvision(
     clientName,
     organization: businessName,
     email,
-    packagePurchased: 'Website + Portal Starter',
+    packagePurchased: 'Implementation Package',
     commerceOfferId: 'website_portal_starter',
     amountPaid: 0,
     paymentDate: today,
@@ -131,7 +131,7 @@ export async function runAdminShowProvision(
       clientName: businessName,
       organizationName: businessName,
       clientRecordId: clientRow.recordId,
-      packagePurchased: 'Website + Portal Starter',
+      packagePurchased: 'Implementation Package',
       commerceOfferId: 'website_portal_starter',
     });
     orgId = ensured.orgId;
