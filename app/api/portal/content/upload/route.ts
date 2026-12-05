@@ -8,7 +8,7 @@ const TYPES=new Set(['application/pdf','text/plain','text/markdown','image/png',
 const LIMIT=120000;
 export async function POST(req:NextRequest){
  const auth=await guardPortalApi(req,{realm:'portal'});if(!auth.ok)return portalApiUnauthorized(auth);
- if(!['staff','admin','owner'].includes(auth.session.role))return Response.json({error:'Staff only'},{status:403});
+ if(!['staff','admin','owner'].includes(auth.session.role ?? ''))return Response.json({error:'Staff only'},{status:403});
  const slug=portalTenant(auth.session).portalSlug;
  if(!slug)return Response.json({error:'Tenant required'},{status:403});
  try{

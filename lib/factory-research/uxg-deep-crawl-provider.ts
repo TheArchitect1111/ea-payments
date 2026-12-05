@@ -46,8 +46,7 @@ export const uxgDeepCrawlProvider: ResearchProvider = {
     const drafts: ArtifactDraft[] = [
       {
         kind: 'research_crawl_result',
-        title: `UXG research crawl — ${project.client}`,
-        summary: `provider=${result.providerId} completeness=${result.completeness}`,
+        providerId: 'uxg-deep-crawl',
         data: {
           ...result.crawl,
           // Strip nothing required; admin UI should collapse diagnostics.
@@ -56,7 +55,7 @@ export const uxgDeepCrawlProvider: ResearchProvider = {
           capabilityId: 'research',
           sourceType: 'uxg-deep-crawl',
           collectedAt: now,
-          confidence: result.completeness,
+          notes: `Crawl completeness: ${result.completeness}`,
         },
       },
     ];
@@ -64,14 +63,13 @@ export const uxgDeepCrawlProvider: ResearchProvider = {
     if (result.knowledge) {
       drafts.push({
         kind: 'subject_knowledge_pack',
-        title: `Subject knowledge (crawl) — ${project.client}`,
-        summary: result.knowledge.verifiedIdentity.reason,
+        providerId: 'uxg-deep-crawl',
         data: result.knowledge as unknown as Record<string, unknown>,
         provenance: {
           capabilityId: 'research',
           sourceType: 'uxg-deep-crawl',
           collectedAt: now,
-          confidence: result.knowledge.verifiedIdentity.confidence,
+          notes: `Identity confidence: ${result.knowledge.verifiedIdentity.confidence}`,
         },
       });
     }
@@ -79,14 +77,13 @@ export const uxgDeepCrawlProvider: ResearchProvider = {
     if (result.media) {
       drafts.push({
         kind: 'media_brand_pack',
-        title: `Brand/media (crawl) — ${project.client}`,
-        summary: `${result.media.assets.length} assets`,
+        providerId: 'uxg-deep-crawl',
         data: result.media as unknown as Record<string, unknown>,
         provenance: {
           capabilityId: 'research',
           sourceType: 'uxg-deep-crawl',
           collectedAt: now,
-          confidence: result.media.completenessScore,
+          notes: `Media completeness: ${result.media.completeness}`,
         },
       });
     }

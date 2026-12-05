@@ -173,13 +173,13 @@ async function ensureAmandaProject(): Promise<string> {
       kind: 'creative_direction',
       providerId: 'phase2d-wire-seed',
       data: creative,
-      provenance: { source: 'phase2d-wire-seed' },
+      provenance: { capabilityId: 'planning', sourceType: 'phase2d-wire-seed' },
     },
     {
       kind: 'experience_concepts',
       providerId: 'phase2d-wire-seed',
       data: concepts,
-      provenance: { source: 'phase2d-wire-seed' },
+      provenance: { capabilityId: 'production', sourceType: 'phase2d-wire-seed' },
     },
   ]);
   if (!art || !art.appended?.length) {
@@ -267,7 +267,8 @@ async function main() {
     throw new Error(wire.error || 'wire failed');
   }
 
-  const surfaces = wire.surfaces || {};
+  const surfaces = wire.surfaces;
+  if (!surfaces) throw new Error('Wiring returned no surface evidence');
   const smokes = [];
   for (const url of [
     surfaces.portalLoginUrl,

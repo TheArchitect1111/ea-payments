@@ -16,7 +16,7 @@ export default async function Page({ params }: { params: Promise<{ courseId: str
   const destination = getCourseMenuRoute(course, { purchasedCourseIds: ids });
   if (!destination.startsWith('/portal/')) {
     const access = await getAmandaCourseAccessDecision('amanda-catherine', session.email, course.id);
-    if (access.reason === 'TRIAL_EXPIRED') redirect(access.redirect);
+    if (access.reason === 'TRIAL_EXPIRED' && access.redirect) redirect(access.redirect);
     redirect(destination);
   }
   return <PortalSubpage slug="amanda-catherine" active="learning" kicker="AesthetiKine Academy" title={course.title} lede="Your purchased course"><AmandaLearningCenter audience="student-trainee" assignedCourseIds={[course.id]} isAdmin={false} /></PortalSubpage>;

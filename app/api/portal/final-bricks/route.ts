@@ -14,7 +14,7 @@ async function context(req:NextRequest,kind:string){
  const initial=slug.startsWith('amanda-catherine')?null:await portalFinalDefault(slug,k.data);
  if(!initial)return {error:Response.json({error:'Module unavailable'},{status:404})} as const;
  return {tenant:{organizationId:initial.organizationId,portalSlug:slug},kind:k.data,
- email:String(a.session.email||'').trim().toLowerCase(),role:['staff','admin','owner'].includes(a.session.role)?'staff' as const:'member' as const} as const;
+ email:String(a.session.email||'').trim().toLowerCase(),role:['staff','admin','owner'].includes(a.session.role ?? '')?'staff' as const:'member' as const} as const;
 }
 export async function GET(req:NextRequest){
  const c=await context(req,req.nextUrl.searchParams.get('kind')||'');
