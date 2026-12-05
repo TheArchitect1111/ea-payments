@@ -688,7 +688,7 @@ const EXEC_MODULES = new Set([
     slug: 'ea',
     pack: EA_EXECUTIVE_PACK,
     enabledModuleIds: EXEC_MODULES as never,
-    role: 'member',
+    role: 'guest',
   });
   const groups = resolvedNavToSidebarGroups(resolved);
   const flat = groups.flatMap((g) => g.items || (g as { links?: { href: string; label: string }[] }).links || []);
@@ -702,7 +702,7 @@ const EXEC_MODULES = new Set([
   record({
     id: 'NAV-STRUCTURE-DESKTOP-MOBILE',
     routeOrSurface: 'sidebar groups + CX nav (structure for desktop/mobile chrome)',
-    roles: 'member + client',
+    roles: 'guest + client',
     packIds: 'ea-executive, ctp-client',
     flag: 'ON',
     expected: 'non-empty labels/hrefs; no unresolved {slug}; usable by PortalShell/CX chrome',

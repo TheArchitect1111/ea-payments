@@ -51,7 +51,7 @@ test('TB3 $1: same-row canonical Billing paid order, tracking, Member entitlemen
  assert.equal(second.replay,false);
  const report=await api.tb3BonfireReport();assert.equal(report.count,2);
  assert.equal(report.gross_cents,200);assert.equal(report.memberEnabled,true);
- assert.equal(report.orders.every(x=>x.organizationId===tenant.organizationId),true);
+ assert.equal(report.orders.every((x: import('../lib/tb3/bonfire-ledger').BonfireSale)=>x.organizationId===tenant.organizationId),true);
  await assert.rejects(api.ingestVerifiedBonfireOrder({...order('order-1'),amount_cents:200}),/conflict/i);
  assert.equal((await api.listTb3BonfireSales()).length,2);
 });
