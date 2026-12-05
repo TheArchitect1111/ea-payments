@@ -6,7 +6,7 @@ import {resolve, join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {execFileSync, spawnSync} from 'node:child_process';
 const root=process.cwd();
-const compiled=await build({entryPoints:[resolve(root,'lib/services/brickRegistrar.ts')],bundle:true,write:false,platform:'node',format:'esm',packages:'external',plugins:[{name:'transport',setup(b){b.onResolve({filter:/services\/trackingPortal$/},()=>({path:'transport',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`export async function pushToTrackingPortal(e){return {id:e.client_id}};export async function confirmTrackingPayment(){return {}};export async function enqueueTrackingPortalRetry(){};export async function getTestTrackingRegistration(){return null};`,loader:'js'}));}}]});
+const compiled=await build({entryPoints:[resolve(root,'lib/services/brickRegistrar.ts')],bundle:true,write:false,platform:'node',format:'esm',packages:'external',plugins:[{name:'transport',setup(b){b.onResolve({filter:/services\/trackingPortal$/},()=>({path:'transport',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`export async function pushToTrackingPortal(e){return {ok:true,id:e.client_id}};export async function confirmTrackingPayment(){return {}};export async function enqueueTrackingPortalRetry(){};export async function getTestTrackingRegistration(){return null};`,loader:'js'}));}}]});
 async function fixture(){
  const dir=await mkdtemp(join(root,'tests/.factory-'));
  await mkdir(join(dir,'lib/services'),{recursive:true});await mkdir(join(dir,'lib/clients'),{recursive:true});await mkdir(join(dir,'scripts'));

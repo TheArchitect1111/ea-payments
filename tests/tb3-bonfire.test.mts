@@ -77,7 +77,7 @@ test('Bonfire seller CSV: 2 x $1 paid records, Member, Dashboard/Reports readbac
  assert.ok(orders.every(([k,v])=>state.writes.get(k)===1));
  const report=await api.tb3BonfireReport();
  assert.equal(report.count,2);assert.equal(report.gross_cents,200);assert.equal(report.memberEnabled,true);
- assert.ok(report.orders.every(x=>x.tracking==='Bonfire CSV'&&x.order_date==='2026-10-11'&&x.organizationId===tenant.organizationId));
+ assert.ok(report.orders.every((x: import('../lib/tb3/bonfire-ledger').BonfireSale)=>x.tracking==='Bonfire CSV'&&x.order_date==='2026-10-11'&&x.organizationId===tenant.organizationId));
  assert.equal(state.entitlements.get(tenant.organizationId+':member')?.status,'active');
  await assert.rejects(api.importBonfireCsv(csv.replace('csv-order-1,tb3-tee,TB3 T-Shirt,1.00','csv-order-1,tb3-tee,TB3 T-Shirt,2.00')),/conflict|matching/i);
 });

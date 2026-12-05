@@ -1,4 +1,4 @@
-import type { TrackingLead } from '@/lib/services/trackingPortal';
+import type { TrackingLead } from '@/lib/services/brickRegistrar';
 import { createHash } from 'node:crypto';
 import { airtableQuery } from '@/lib/data/airtable-client';
 import { loadStudioRecordFromAirtable, saveStudioRecord } from '@/lib/creative-studio/persistence';
