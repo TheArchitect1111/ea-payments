@@ -1,0 +1,62 @@
+name: EA Preview workload acceptance
+on:
+  push:
+    branches: [ea/final-release-preview-20261205]
+permissions:
+  contents: read
+jobs:
+  tenant-read:
+    if: github.ref_protected && vars.EA_CERTIFICATION_RUN_ENABLED == 'true' && vars.EA_WORKLOAD_ACCEPTANCE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        tenant: [alpha, beta]
+    environment: ea-factory-preview-${{ matrix.tenant }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TENANT: ${{ matrix.tenant }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      CERT_ORIGIN: ${{ vars.EA_CERTIFICATION_ORIGIN }}
+      PROJECT_ID: ${{ vars.EA_CERTIFICATION_PROJECT_ID }}
+    steps:
+      - name: Verify deployment identity and scoped client delivery
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const {TENANT, CERT_ORIGIN, PROJECT_ID, GITHUB_SHA, VERCEL_AUTOMATION_BYPASS_SECRET: secret} = process.env;
+          try {
+            assert.ok(/^https:\/\/ea-payments-[a-z0-9-]+\.vercel\.app$/.test(CERT_ORIGIN ?? ''));
+            assert.ok(/^proj-syn-[a-z0-9][a-z0-9-]{2,62}$/.test(PROJECT_ID ?? ''));
+            assert.ok(secret);
+            const headers = {'x-vercel-protection-bypass':secret};
+            const read = (path, extra={}) => fetch(CERT_ORIGIN+path,{headers:{...headers,...extra},redirect:'manual',signal:AbortSignal.timeout(15000)});
+            const b = await read('/api/ops/build-info');
+            assert.equal(b.status,200);
+            const build = await b.json();
+            assert.equal(build.commitSha,GITHUB_SHA);
+            assert.equal(build.branch,'ea/final-release-preview-20261205');
+            assert.equal(build.environment,'preview');
+            const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+            url.searchParams.set('audience',CERT_ORIGIN+'/factory-preview/workload/'+GITHUB_SHA);
+            const issued = await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN},redirect:'error',signal:AbortSignal.timeout(15000)});
+            assert.equal(issued.status,200);
+            const {value:token} = await issued.json();
+            assert.ok(token);
+            const path = name => '/api/portal/ea-factory-preview-'+name+'/factory-projects/'+PROJECT_ID+'/delivery';
+            const auth = {'x-ea-factory-workload-token':token};
+            assert.equal((await read(path(TENANT))).status,401);
+            assert.equal((await read(path(TENANT==='alpha'?'beta':'alpha'),auth)).status,404);
+            const own = await read(path(TENANT),auth);
+            assert.equal(own.status,200);
+            const {delivery} = await own.json();
+            assert.equal(delivery.status,'published');
+            console.log('TENANT_READ_PASS '+TENANT+'; human approvals and maintenance remain separate gates');
+          } catch {
+            console.error('TENANT_READ_BLOCKED: configuration, deployment identity, authorization or published delivery missing');
+            process.exitCode=1;
+          }
+          NODE
