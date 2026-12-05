@@ -1,8 +1,5 @@
 name: EA Preview workload security tests
 on:
-  push:
-    branches: [work/ea-hosted-certification-20261205]
-    paths: [.github/workflows/ea-preview-workload-unit.yml, .github/workflows/ea-factory-preview-acceptance.yml, lib/factory-preview-workload.ts, tests/factory-preview-workload.test.mts, 'app/api/portal/**/delivery/route.ts', package.json, package-lock.json]
   pull_request:
     branches: [ea/final-release-preview-20261205]
 permissions:
@@ -27,4 +24,8 @@ jobs:
       - run: node --import tsx --test tests/factory-preview-workload.test.mts
       - run: npm run test:factory-preview-delivery
       - run: npm run test:tenant-safety
+      - name: Install independent package dependencies for root compiler
+        run: |
+          npm ci --prefix tools/ea-bolt-slides
+          npm install --prefix services/ea-execution-controller --no-package-lock --no-audit --no-fund
       - run: npm exec -- tsc --noEmit

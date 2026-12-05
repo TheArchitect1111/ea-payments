@@ -69,7 +69,8 @@ test('signed Preview workloads are tenant-bound on the normal delivery route', a
     .sign(key);
   function request(token?: string, slug = dedicatedEnvironment, origin = host) {
     const route = `https://${origin}/api/portal/${slug}/factory-projects/${projectId}/delivery`;
-    const headers = token === undefined ? {} : { [FACTORY_PREVIEW_WORKLOAD_HEADER]: token };
+    const headers = new Headers();
+    if (token !== undefined) headers.set(FACTORY_PREVIEW_WORKLOAD_HEADER, token);
     return GET(new NextRequest(route, { headers }), { params: Promise.resolve({ slug, projectId }) });
   }
 
