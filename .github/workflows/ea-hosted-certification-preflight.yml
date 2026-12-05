@@ -1,0 +1,52 @@
+name: EA isolated hosted certification preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/ea-hosted-certification-20261205]
+    paths: [.github/workflows/ea-hosted-certification-preflight.yml]
+permissions:
+  contents: read
+jobs:
+  hosted-preflight:
+    if: github.ref == 'refs/heads/work/ea-hosted-certification-20261205' && vars.EA_CERTIFICATION_RUN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      CERT_ORIGIN: https://ea-payments-178j7syw1-the-architects-projects-cc813778.vercel.app
+      CERT_SHA: 0f60d180139e03647f841e8606d127da2f0a4a96
+      CERT_BRANCH: ea/final-release-preview-20261205
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - name: Read-only hosted identity and storage readiness
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const {CERT_ORIGIN, CERT_SHA, CERT_BRANCH, VERCEL_AUTOMATION_BYPASS_SECRET: secret} = process.env;
+          async function read(path) {
+            const r = await fetch(CERT_ORIGIN + path, {
+              headers: {'x-vercel-protection-bypass': secret},
+              redirect: 'manual', signal: AbortSignal.timeout(15000)
+            });
+            console.log(path + ': HTTP ' + r.status);
+            assert.equal(r.status, 200, 'Hosted endpoint unavailable');
+            return r.json();
+          }
+          try {
+            if (!secret) {
+              console.error('BLOCKED: deployment protection credential is not configured');
+              process.exit(1);
+            }
+            const build = await read('/api/ops/build-info');
+            assert.equal(build.commitSha, CERT_SHA);
+            assert.equal(build.branch, CERT_BRANCH);
+            assert.equal(build.environment, 'preview');
+            const health = await read('/api/health/factory-preview');
+            assert.equal(health.ready, true);
+            assert.equal(health.check, 'factory-preview-storage');
+            console.log('HOSTED_PREFLIGHT_PASS; application authentication and lifecycle certification remain unverified');
+          } catch {
+            console.error('HOSTED_PREFLIGHT_BLOCKED: identity, access or readiness check failed');
+            process.exitCode = 1;
+          }
+          NODE
