@@ -210,7 +210,7 @@ const EXEC_MODULES = new Set([
   const enabled = isUniversalNavPacksEnabled();
   const pack = resolvePackForOrg({ portalSlug: DEMO_SLUG, preferClientExperience: true });
   const nav = await buildClientExperienceNav(DEMO_SLUG);
-  const labelsOrder = nav.map((i) => `${i.id && ''}${i.id}:${i.label}`);
+  const labelsOrder = nav.map((i) => `${i.id}:${i.label}`);
   // pack order: progress 10, documents 20, messages 30, support 40, journey 50
   const expectedOrder = ['progress', 'documents', 'messages', 'support', 'journey'];
   const orderOk = nav.map((i) => i.id).join(',') === expectedOrder.join(',');
