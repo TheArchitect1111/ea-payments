@@ -37,8 +37,6 @@ export type Organization = {
   industryPackId?: string;
   /** Tenant booking embed URL for Event Hub calendar */
   bookingUrl?: string;
-  nylasGrantId?: string;
-  nylasCalendarId?: string;
   /** Tenant-scoped Nylas connection. The API key remains server environment only. */
   nylasGrantId?: string;
   nylasCalendarId?: string;
@@ -288,6 +286,8 @@ export type OrganizationWorkspaceConfigInput = {
   brandColors?: string;
   industryPackId?: string;
   bookingUrl?: string;
+  nylasGrantId?: string;
+  nylasCalendarId?: string;
 };
 
 /** Durable overlay when Organizations Airtable lacks Theme Id / workspace columns. */

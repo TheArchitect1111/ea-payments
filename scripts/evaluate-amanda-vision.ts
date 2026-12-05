@@ -5,7 +5,7 @@ const root='docs/baseline-screenshots';
 const out='artifacts/visual-quality/vision-report.json';
 const names=['after-home-desktop.png','after-home-mobile.png','after-portal-desktop.png','after-portal-mobile.png'];
 const prompt=`Evaluate this real rendered screenshot of Amanda Catherine's premium website or portal. Do not presume visual perfection. Assess these metrics on 0-10: composition, typography, imageSelection, faceFocalCropping, responsiveBehavior, accessibility, brandConsistency, technicalQuality, premiumQuality. Explain visible flaws only, no fictional details. Return only JSON object with "scores" numeric fields, "issues" array of short descriptions, "fixes" array of specific repair instructions. Brand colors: ink #17211c, sage #596b5b, cream #f6f0e6, paper #fffdf8, gold #b48a49. Approved imagery must not be replaced. A screenshot alone does not prove interactive behavior.`;
-const report={schemaVersion:1,gate:'EA multimodal visual approval',threshold:8.5,status:'BLOCKED_PROVIDER',assessments:[]};
+const report: { schemaVersion: number; gate: string; threshold: number; status: string; error?: string; assessments: Array<{ name: string; provider: string; model?: string; overall: number; scores: Record<string, number>; issues: string[]; fixes: string[]; passed: boolean }> }={schemaVersion:1,gate:'EA multimodal visual approval',threshold:8.5,status:'BLOCKED_PROVIDER',assessments:[]};
 await fs.mkdir('artifacts/visual-quality',{recursive:true});
 try {
  if(!process.env.OPENAI_API_KEY?.trim()&&!process.env.ANTHROPIC_API_KEY?.trim())throw new Error('Vision credentials are not available to GitHub Actions. Vercel Preview variables are not automatically available in GitHub.');

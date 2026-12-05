@@ -17,7 +17,7 @@ export async function handleAmandaSubmit(p:Record<string,any>, r:Awaited<ReturnT
    timestamp:verifiedPayment.timestamp,source:'portal/amanda/payment',is_test:verifiedPayment.is_test===true,
   },verifiedPayment);
   if(!tracked.ok)throw new Error(tracked.error||'Payment tracking failed');
-  return {ok:true,type:'payment_update',tracking:{success:true},...tracked};
+  return {type:'payment_update',tracking:{success:true},...tracked};
  }
  if (!r) throw new Error('Amanda signup registry is required');
  if(p.type==='application')p={...p,...amandaApplicationIdentity(p.formId,p.context,p.program)};

@@ -146,7 +146,7 @@ export async function completeYouTubeResumableUpload(input: {
       'Content-Length': String(body.byteLength),
       'Content-Type': input.mimeType,
     },
-    body,
+    body: Uint8Array.from(body),
     cache: 'no-store',
   });
 
@@ -196,7 +196,7 @@ export async function setYouTubeThumbnail(input: {
       'Content-Type': input.mimeType,
       'Content-Length': String(body.byteLength),
     },
-    body,
+    body: Uint8Array.from(body),
     cache: 'no-store',
   });
 

@@ -33,6 +33,7 @@ function extractImages(markdown: string, pageUrl: string): MediaAssetCrawl[] {
     relevanceCategory: /logo/i.test(originalUrl) ? ('logo' as const) : ('other' as const),
     usageStatus: 'preview_only' as const,
     rejected: false,
+    ownership: 'unknown',
   }));
 }
 
@@ -47,6 +48,7 @@ function extractColors(text: string, sourceUrl: string): BrandAsset[] {
     sourceUrl,
     confidence: 0.35,
     consistentAcrossSources: false,
+    ownership: 'unknown',
   }));
 }
 
@@ -98,6 +100,7 @@ export function createFirecrawlResearchProvider(): UxgResearchProvider {
               relevanceCategory: 'other',
               usageStatus: 'preview_only',
               rejected: false,
+    ownership: 'unknown',
             });
             brandAssets.push({
               kind: 'og_image',
@@ -105,6 +108,7 @@ export function createFirecrawlResearchProvider(): UxgResearchProvider {
               sourceUrl: url,
               confidence: 0.7,
               consistentAcrossSources: false,
+    ownership: 'unknown',
             });
           }
           mediaAssets.push(...extractImages(page.markdown, url));

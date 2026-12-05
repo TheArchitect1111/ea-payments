@@ -29,8 +29,8 @@ process.env.EA_FLAG_FACTORY_DURABLE_RETRIES = 'garbage';
 assert.equal(featureEnabled('factory_durable_retries'), false, 'invalid flag values must fail closed');
 delete process.env.EA_FLAG_FACTORY_DURABLE_RETRIES;
 
-assert.doesNotThrow(() => assertNoPublicSecrets({ SAFE_SECRET: 'x' }));
-assert.throws(() => assertNoPublicSecrets({ NEXT_PUBLIC_API_KEY: 'x' }));
+assert.doesNotThrow(() => assertNoPublicSecrets({ NODE_ENV: 'test', SAFE_SECRET: 'x' }));
+assert.throws(() => assertNoPublicSecrets({ NODE_ENV: 'test', NEXT_PUBLIC_API_KEY: 'x' }));
 
 markProviderFailure('openai', new Error('429 rate limit'), 60_000);
 assert.equal(getProviderRuntimeHealth('openai').status, 'RATE_LIMIT');

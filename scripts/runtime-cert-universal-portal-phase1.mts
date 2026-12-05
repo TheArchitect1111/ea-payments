@@ -157,7 +157,7 @@ const EXEC_MODULES = new Set([
 {
   setFlag(false);
   const enabled = isUniversalNavPacksEnabled();
-  const nav = buildClientExperienceNav(DEMO_SLUG);
+  const nav = await buildClientExperienceNav(DEMO_SLUG);
   const expected = legacyCxExpected(DEMO_SLUG);
   const match =
     enabled === false &&
@@ -181,7 +181,7 @@ const EXEC_MODULES = new Set([
 {
   setFlagZero();
   const enabled = isUniversalNavPacksEnabled();
-  const nav = buildClientExperienceNav(DEMO_SLUG);
+  const nav = await buildClientExperienceNav(DEMO_SLUG);
   const expected = legacyCxExpected(DEMO_SLUG);
   const match =
     enabled === false &&
@@ -209,8 +209,8 @@ const EXEC_MODULES = new Set([
   setFlag(true);
   const enabled = isUniversalNavPacksEnabled();
   const pack = resolvePackForOrg({ portalSlug: DEMO_SLUG, preferClientExperience: true });
-  const nav = buildClientExperienceNav(DEMO_SLUG);
-  const labelsOrder = nav.map((i) => `${i.order ?? ''}${i.id}:${i.label}`);
+  const nav = await buildClientExperienceNav(DEMO_SLUG);
+  const labelsOrder = nav.map((i) => `${i.id && ''}${i.id}:${i.label}`);
   // pack order: progress 10, documents 20, messages 30, support 40, journey 50
   const expectedOrder = ['progress', 'documents', 'messages', 'support', 'journey'];
   const orderOk = nav.map((i) => i.id).join(',') === expectedOrder.join(',');
@@ -608,8 +608,8 @@ const EXEC_MODULES = new Set([
 // ============================================================================
 {
   setFlag(true);
-  const navA = buildClientExperienceNav('org-alpha');
-  const navB = buildClientExperienceNav('org-beta');
+  const navA = await buildClientExperienceNav('org-alpha');
+  const navB = await buildClientExperienceNav('org-beta');
   const hrefLeak =
     navA.some((i) => i.href.includes('org-beta')) ||
     navB.some((i) => i.href.includes('org-alpha'));
@@ -654,7 +654,7 @@ const EXEC_MODULES = new Set([
 // ============================================================================
 {
   setFlag(false);
-  const legacy = buildClientExperienceNav(DEMO_SLUG);
+  const legacy = await buildClientExperienceNav(DEMO_SLUG);
   setFlag(true);
   const packed = buildClientExperienceNavFromPack(DEMO_SLUG);
   // destinations (ids + hrefs) must match; labels intentionally same in Phase 1 CTP pack
@@ -696,7 +696,7 @@ const EXEC_MODULES = new Set([
   const items = groups.flatMap((g) => ('items' in g && Array.isArray(g.items) ? g.items : []));
   const badHref = items.filter((i) => !i.href || i.href.includes('{slug}') || i.href.includes('undefined'));
   const overlapRisk = items.filter((i) => !i.label?.trim());
-  const cx = buildClientExperienceNav(DEMO_SLUG);
+  const cx = await buildClientExperienceNav(DEMO_SLUG);
   const cxBad = cx.filter((i) => !i.href || !i.label);
   const pass = items.length > 0 && badHref.length === 0 && overlapRisk.length === 0 && cxBad.length === 0;
   record({
