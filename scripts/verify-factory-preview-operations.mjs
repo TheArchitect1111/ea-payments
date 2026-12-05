@@ -40,7 +40,7 @@ assert.ok(!values['alpha-project'] || values['alpha-project'] !== values['beta-p
 if (values['check-arguments']) process.exit(0);
 assert.ok(values.evidence, 'Provide a local output file for sanitized certification evidence');
 
-const branch = 'ea/factory-preview-cert-20261202';
+const branch = 'ea/final-release-preview-20261205';
 const adminProjects = '/api/admin/factory/synthetic-projects';
 const evidence = { origin: origin.origin, commit: values.commit, branch, checks: [], projects: [], browserChecksPassed: false };
 
