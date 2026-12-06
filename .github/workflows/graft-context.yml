@@ -7,6 +7,7 @@ on:
       - "AGENTS.md"
       - ".gitignore"
       - ".github/workflows/graft-context.yml"
+      - ".github/workflows/ea-factory-preview-acceptance.yml"
       - "**/*.js"
       - "**/*.mjs"
       - "**/*.cjs"
