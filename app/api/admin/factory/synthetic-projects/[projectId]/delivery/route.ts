@@ -48,3 +48,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     await store?.close().catch(() => {});
   }
 }
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ projectId: string }> }) {
+  const { projectId } = await params;
+  if (!isFactoryPreviewStorageEnabled() || !resolveFactoryWorkflowProjectId(projectId)) return NextResponse.json({error:'Not found.'},{status:404});
+  const auth = await resolveFactoryProjectAdminScope(request);
+  if (!auth.ok) return NextResponse.json({error:auth.error},{status:auth.status});
+  if (!('previewOrganizationId' in auth.scope)) return NextResponse.json({error:'Forbidden'},{status:403});
+  let store;
+  try {
+    store = await factoryPreviewStoreFromEnvironment();
+    const delivery = await store.reviewDelivery(projectId,{actor:auth.scope.actor,organizationId:auth.scope.previewOrganizationId});
+    if (!delivery) return NextResponse.json({error:'Delivery not found.'},{status:404});
+    return NextResponse.json({delivery,tenant:auth.scope.previewOrganizationId},{headers:{'Cache-Control':'no-store'}});
+  } catch(error) {
+    return NextResponse.json({error:'Review unavailable.'},{status:(error as {status?:number})?.status===403?403:503});
+  } finally { await store?.close().catch(()=>{}); }
+}
