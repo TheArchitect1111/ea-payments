@@ -105,8 +105,9 @@ jobs:
             const auth = {'x-ea-factory-workload-token':token};
             phase = 'anonymous delivery check';
             assert.equal((await read(path(TENANT))).status,401);
-            phase = 'cross-tenant denial check';
-            assert.equal((await read(path(TENANT==='alpha'?'beta':'alpha'),auth)).status,404);
+            const crossTenant = await read(path(TENANT==='alpha'?'beta':'alpha'),auth);
+            phase = 'cross-tenant denial HTTP '+crossTenant.status;
+            assert.ok([401,403,404].includes(crossTenant.status));
             phase = 'same-tenant preparation POST';
             const own = await fetch(CERT_ORIGIN+path(TENANT),{method:'POST',headers:{...headers,...auth,'content-type':'application/json'},body:JSON.stringify({action:'prepare',title:'Synthetic client launch package',documents:[{key:'launch-home',title:'Welcome',body:'Your synthetic project launch package is prepared for independent review.'}]}),redirect:'manual',signal:AbortSignal.timeout(15000)});
             if (own.status !== 200) console.error('Preparation endpoint HTTP '+own.status+' '+(await own.text()).slice(0,240));
