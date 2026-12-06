@@ -15,7 +15,7 @@ begin
   if not ea_factory_preview.context_is_valid()
     or p_org is distinct from nullif(current_setting('ea_factory_preview.organization_id', true), '')
     or not exists (select 1 from ea_factory_preview.memberships
-      where organization_id = p_org and actor_email = v_actor and status = 'active' and role in ('admin', 'owner'))
+      where organization_id = p_org and actor_email = v_actor and status = 'active' and role in ('admin', 'owner', 'preparer'))
   then raise insufficient_privilege; end if;
 
   select status into v_status from ea_factory_preview.projects
@@ -24,6 +24,12 @@ begin
   if v_status <> 'ACTIVE' then return jsonb_build_object('error', 'paused'); end if;
   select * into v_delivery from ea_factory_preview.deliveries
     where organization_id = p_org and project_id = p_project;
+
+  if exists (select 1 from ea_factory_preview.memberships
+      where organization_id = p_org and actor_email = v_actor and status = 'active' and role = 'preparer')
+     and p_action <> 'prepare' then
+    return jsonb_build_object('error', 'preparation-only');
+  end if;
 
   if p_action = 'prepare' then
     if p_artifact is null or octet_length(p_artifact) > 262144 then
@@ -58,5 +64,17 @@ begin
   return ea_factory_preview.delivery_payload(v_delivery);
 end;
 $$;
+
+alter table ea_factory_preview.memberships
+  drop constraint if exists memberships_role_check;
+alter table ea_factory_preview.memberships
+  add constraint memberships_role_check
+  check (role in ('viewer', 'staff', 'manager', 'admin', 'owner', 'preparer'));
+
+revoke all on ea_factory_preview.deliveries from ea_factory_preview_runtime;
+revoke all on function ea_factory_preview.change_delivery(text,text,text,text,text)
+  from public, anon, authenticated, service_role, ea_factory_preview_runtime;
+grant execute on function ea_factory_preview.change_delivery(text,text,text,text,text)
+  to ea_factory_preview_app;
 
 commit;

@@ -155,6 +155,21 @@ test('denies missing, inactive, and insufficient membership before project opera
   }
 });
 
+test('preparer membership is limited to preparing deliveries', async () => {
+  const pool = fakePool({ membership: { role: 'preparer', status: 'active' } });
+  const store = makeStore(pool);
+  const preparer = { ...contextA, actor: { ...contextA.actor, role: 'preparer' } };
+
+  assert.equal(await store.changeDelivery('proj-syn-test-project', preparer, {
+    action: 'prepare', artifact: '{"synthetic":true}',
+  }), undefined);
+  assert.ok(pool.calls.some(call => call.sql.includes('ea_factory_preview.change_delivery') && call.values[2] === 'prepare'));
+  for (const action of ['approve', 'publish']) {
+    await assert.rejects(store.changeDelivery('proj-syn-test-project', preparer, { action, sha256: 'a'.repeat(64) }), /sufficient role/);
+  }
+  await assert.rejects(store.getProject('proj-syn-test-project', preparer), /sufficient role/);
+});
+
 test('creates and reads only the tenant row and sends signed transaction-local context', async () => {
   const pool = fakePool();
   const store = makeStore(pool);

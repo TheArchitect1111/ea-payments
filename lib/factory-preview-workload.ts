@@ -67,7 +67,7 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
     return {
       portalSlug: tenant.portalSlug,
       previewOrganizationId: tenant.previewOrganizationId,
-      actor: { email: `ea-factory-preview-${name}-workload@ea.invalid` },
+      actor: { email: `ea-factory-preview-${name}-workload@ea.invalid`, role: 'preparer' },
     };
   } catch {
     return null;
