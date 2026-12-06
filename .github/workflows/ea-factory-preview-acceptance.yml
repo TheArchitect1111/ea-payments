@@ -75,7 +75,7 @@ jobs:
       CERT_ORIGIN: ${{ needs.discover-preview.outputs.origin }}
       PROJECT_ID: ${{ vars.EA_CERTIFICATION_PROJECT_ID }}
     steps:
-      - name: Verify deployment identity and scoped client delivery
+      - name: Prepare tenant delivery and stop for independent human approval
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -102,11 +102,12 @@ jobs:
             const auth = {'x-ea-factory-workload-token':token};
             assert.equal((await read(path(TENANT))).status,401);
             assert.equal((await read(path(TENANT==='alpha'?'beta':'alpha'),auth)).status,404);
-            const own = await read(path(TENANT),auth);
+            const own = await fetch(CERT_ORIGIN+path(TENANT),{method:'POST',headers:{...headers,...auth,'content-type':'application/json'},body:JSON.stringify({action:'prepare',title:'Synthetic client launch package',documents:[{key:'launch-home',title:'Welcome',body:'Your synthetic project launch package is prepared for independent review.'}]}),redirect:'manual',signal:AbortSignal.timeout(15000)});
             assert.equal(own.status,200);
             const {delivery} = await own.json();
-            assert.equal(delivery.status,'published');
-            console.log('TENANT_READ_PASS '+TENANT+'; human approvals and maintenance remain separate gates');
+            assert.equal(delivery.status,'awaiting-approval');
+            assert.equal(typeof delivery.sha256,'string');
+            console.log('TENANT_PREPARATION_PASS '+TENANT+'; independent human delivery approval required');
           } catch {
             console.error('TENANT_READ_BLOCKED: configuration, deployment identity, authorization or published delivery missing');
             process.exitCode=1;

@@ -20,7 +20,7 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
   const deploymentHost = env.VERCEL_URL;
   const revision = env.VERCEL_GIT_COMMIT_SHA;
   if (
-    !token || token.length > 8192 || request.method !== 'GET' ||
+    !token || token.length > 8192 || !['GET', 'POST'].includes(request.method) ||
     !isFactoryPreviewStorageEnabled(env) || env.VERCEL_GIT_COMMIT_REF !== branch ||
     !env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS ||
     !deploymentHost || !/^[a-z0-9][a-z0-9-]+\.vercel\.app$/.test(deploymentHost) ||
