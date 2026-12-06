@@ -32,11 +32,19 @@ function secret() {
   return isFactoryPreviewStorageEnabled() && value && value.length >= 43 ? value : null;
 }
 
-export function factoryPreviewIdentityReady() {
-  if (!secret() || !process.env.RESEND_API_KEY?.trim() || !process.env.RESEND_FROM_EMAIL?.trim() ||
-      process.env.EA_AUTH_2FA_DISABLED === '1') return false;
+export function factoryPreviewIdentityChecks() {
   const accounts = credentials();
-  return accounts.length === 2 && accounts.every(isMapped);
+  return {
+    signingSecret: Boolean(secret()),
+    emailApiKey: Boolean(process.env.RESEND_API_KEY?.trim()),
+    emailSender: Boolean(process.env.RESEND_FROM_EMAIL?.trim()),
+    mfaEnabled: process.env.EA_AUTH_2FA_DISABLED !== '1',
+    identitiesValid: accounts.length === 2,
+    tenantMappingValid: accounts.length === 2 && accounts.every(isMapped),
+  };
+}
+export function factoryPreviewIdentityReady() {
+  return Object.values(factoryPreviewIdentityChecks()).every(Boolean);
 }
 
 export function factoryPreviewPasswordAccepted(email: string, password: string) {
