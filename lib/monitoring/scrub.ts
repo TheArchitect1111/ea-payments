@@ -4,7 +4,7 @@
  */
 
 const SENSITIVE_KEY =
-  /pass(word)?|secret|token|authorization|cookie|api[_-]?key|stripe|card|cvv|ssn|account[_-]?number|private[_-]?key|bearer/i;
+  /pass(word)?|secret|token|authorization|cookie|api[_-]?key|stripe|card|cvv|ssn|account[_-]?number|private[_-]?key|bearer|bypass/i;
 
 function scrubValue(key: string, value: unknown): unknown {
   if (SENSITIVE_KEY.test(key)) return '[Filtered]';
@@ -26,7 +26,7 @@ export function scrubRecord(input: Record<string, unknown>): Record<string, unkn
   return out;
 }
 
-export function scrubMonitoringEvent<T extends { request?: unknown; extra?: unknown; contexts?: unknown }>(
+export function scrubMonitoringEvent<T extends { request?: unknown; extra?: unknown; contexts?: unknown; user?: unknown }>(
   event: T,
 ): T {
   try {
@@ -35,13 +35,29 @@ export function scrubMonitoringEvent<T extends { request?: unknown; extra?: unkn
       if (req.headers && typeof req.headers === 'object') {
         req.headers = scrubRecord(req.headers as Record<string, unknown>);
       }
-      if (req.data && typeof req.data === 'object') {
-        req.data = scrubRecord(req.data as Record<string, unknown>);
+      delete req.data;
+      delete req.query_string;
+      if (typeof req.url === 'string') {
+        try {
+          const url = new URL(req.url);
+          req.url = url.origin + url.pathname;
+        } catch {
+          delete req.url;
+        }
       }
       if (req.cookies) req.cookies = '[Filtered]';
     }
     if (event.extra && typeof event.extra === 'object') {
       event.extra = scrubRecord(event.extra as Record<string, unknown>);
+    }
+    if (event.contexts && typeof event.contexts === 'object') {
+      event.contexts = scrubRecord(event.contexts as Record<string, unknown>);
+    }
+    if (event.user && typeof event.user === 'object') {
+      const user = event.user as Record<string, unknown>;
+      delete user.email;
+      delete user.username;
+      delete user.ip_address;
     }
   } catch {
     throw new Error('Monitoring sanitization failed');

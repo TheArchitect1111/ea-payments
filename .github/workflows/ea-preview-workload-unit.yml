@@ -1,0 +1,31 @@
+name: EA Preview workload security tests
+on:
+  pull_request:
+    branches: [ea/final-release-preview-20261205]
+permissions:
+  contents: read
+concurrency:
+  group: ea-workload-unit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  workload-security:
+    if: vars.EA_CERTIFICATION_RUN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx --test tests/factory-preview-workload.test.mts
+      - run: npm run test:factory-preview-delivery
+      - run: npm run test:tenant-safety
+      - name: Install independent package dependencies for root compiler
+        run: |
+          npm ci --prefix tools/ea-bolt-slides
+          npm ci --prefix services/ea-execution-controller
+      - run: npm exec -- tsc --noEmit

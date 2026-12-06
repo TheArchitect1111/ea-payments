@@ -72,3 +72,13 @@ test('migration is transactional, keeps the HMAC key out of source, and preserve
   assert.doesNotMatch(sql, /insert into ea_factory_preview\.context_signing_keys/);
   assert.doesNotMatch(sql, /(?:grant|revoke)\s+[^;]+\s+on\s+(?:schema|all tables in schema)\s+ayf_/i);
 });
+
+test('independent approval migration grants preparers prepare-only database authority', () => {
+  const approvalSql = readFileSync(path.join(root, 'supabase', 'preview', '020_factory_preview_independent_approval.sql'), 'utf8').toLowerCase();
+  assert.match(approvalSql, /role in \('admin', 'owner', 'preparer'\)/);
+  assert.match(approvalSql, /role = 'preparer'[\s\S]*p_action <> 'prepare'[\s\S]*preparation-only/);
+  assert.match(approvalSql, /revoke all on ea_factory_preview\.deliveries from ea_factory_preview_runtime/);
+  assert.match(approvalSql, /grant execute on function ea_factory_preview\.change_delivery[\s\S]*to ea_factory_preview_app/);
+  assert.match(approvalSql, /prepared_by/);
+  assert.match(approvalSql, /independent-approval-required/);
+});

@@ -40,6 +40,13 @@ export function getMonitoringOptions(): BrowserOptions {
         return null;
       }
     },
+    beforeSendTransaction(event) {
+      try {
+        return scrubMonitoringEvent(event);
+      } catch {
+        return null;
+      }
+    },
   };
 }
 
