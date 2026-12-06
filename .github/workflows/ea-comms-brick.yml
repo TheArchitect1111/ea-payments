@@ -4,6 +4,7 @@ on:
     branches: [feature/ea-comms-brick-20261018]
   pull_request:
     paths:
+      - 'docs/sql/ea-qr-preview-campaigns.sql'
       - 'src/chassis/ea-comms-brick/**'
       - 'package.json'
       - '.github/workflows/ea-comms-brick.yml'
