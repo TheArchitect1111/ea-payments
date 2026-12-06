@@ -9,6 +9,8 @@ on:
       - '.github/workflows/ea-comms-brick.yml'
       - '.github/workflows/ea-factory-preview-acceptance.yml'
       - 'app/factory-preview/review/**'
+      - 'app/api/factory-preview/session/**'
+      - 'lib/factory-preview-identity.ts'
       - 'app/api/admin/factory/synthetic-projects/**'
 permissions:
   contents: read

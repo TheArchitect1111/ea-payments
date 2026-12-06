@@ -6,6 +6,7 @@ import {
   FACTORY_PREVIEW_MFA_COOKIE,
   factoryPreviewIdentityCookie,
   factoryPreviewIdentityReady,
+  factoryPreviewIdentityChecks,
   factoryPreviewPasswordAccepted,
   resolveFactoryPreviewPrincipal,
 } from '@/lib/factory-preview-identity';
@@ -36,7 +37,11 @@ export async function POST(request: NextRequest) {
     if (body.realm !== 'client') {
       return respond({ error: 'Factory Preview administrators must use EA Master Portal sign-in.' }, 403);
     }
-    if (!factoryPreviewIdentityReady()) return respond({ error: 'Preview sign-in is not configured.' }, 503);
+    if (!factoryPreviewIdentityReady()) {
+      const failed = Object.entries(factoryPreviewIdentityChecks()).filter(([,ok]) => !ok).map(([name]) => name);
+      console.warn('[factory-preview-auth] Configuration checks failed:', failed.join(', '));
+      return respond({ error: 'Preview sign-in is not configured.' }, 503);
+    }
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     if (!factoryPreviewPasswordAccepted(email, password)) {
@@ -57,7 +62,11 @@ export async function POST(request: NextRequest) {
   }
 
   if (body?.action === 'verify') {
-    if (!factoryPreviewIdentityReady()) return respond({ error: 'Preview sign-in is not configured.' }, 503);
+    if (!factoryPreviewIdentityReady()) {
+      const failed = Object.entries(factoryPreviewIdentityChecks()).filter(([,ok]) => !ok).map(([name]) => name);
+      console.warn('[factory-preview-auth] Configuration checks failed:', failed.join(', '));
+      return respond({ error: 'Preview sign-in is not configured.' }, 503);
+    }
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     const challenge = request.cookies.get(FACTORY_PREVIEW_MFA_COOKIE)?.value;
     const session = /^[A-Za-z0-9_-]{16}$/.test(code) && completeFactoryPreviewChallenge(challenge, code, 'client');
