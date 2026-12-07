@@ -9,7 +9,8 @@ const suites=[
  'tests/ea-principal-supervision.test.mjs',
  'tests/factory-preview-supabase-store.test.mjs',
  'tests/ea-principal-integrated-rehearsal.test.mjs',
- 'tests/ea-principal-execution.test.mjs'
+ 'tests/ea-principal-execution.test.mjs',
+ 'tests/ea-principal-runtime.test.mjs'
 ];
 const startedAt=new Date().toISOString();
 const result=spawnSync(process.execPath,['--test','--test-concurrency=1',...suites],{encoding:'utf8',timeout:120000,maxBuffer:4*1024*1024});
