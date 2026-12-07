@@ -35,12 +35,15 @@ export async function runPrincipalNativeBrickAcceptance(project:ScopedProject):P
  const key='principal-native-acceptance-v1';
  const input={key,title:'Fictional marketing draft',sourceText:'A fictional studio helps businesses plan their next steps.'};
  const draft=await api.generateFinal(tenant,'amplifi',input,'staff');
+ if(!['draft','ready'].includes(draft.state))throw Error('Unexpected Amplifi state');
  const countAfterDraft=writes;
  const replay=await api.generateFinal(tenant,'amplifi',input,'staff');
  const draftReplay=draft.id===replay.id&&writes===countAfterDraft;
  // Advance only to review-ready, never publish.
  const ready=await api.transitionFinal(tenant,'amplifi',key,{state:'ready'},'staff');
  const update=await api.saveFinal(tenant,'update-hub',{key,title:'Fictional update',body:'Internal review complete.',visibility:'staff'},'staff');
+ if(!['submitted','delivered','responded'].includes(update.state))throw Error('Unexpected Update Hub state');
+ if(update.state==='submitted')await api.transitionFinal(tenant,'update-hub',key,{state:'delivered'},'staff');
  const response=await api.transitionFinal(tenant,'update-hub',key,{state:'responded',reply:'Internal test response only.'},'staff');
  const readDraft=await api.readFinal(tenant,'amplifi',key,'staff');
  const readUpdate=await api.readFinal(tenant,'update-hub',key,'staff');
@@ -54,7 +57,7 @@ export async function runPrincipalNativeBrickAcceptance(project:ScopedProject):P
   amplifiGeneration:draft.id===ready.id&&draft.body.includes(input.sourceText),
   amplifiReview:readDraft.state==='ready'&&ready.state==='ready',
   updateHubWorkflow:update.id===response.id&&readUpdate.state==='responded'&&readUpdate.reply==='Internal test response only.',
-  durablePortReadback:drafts.length===1&&updates.length===1&&drafts[0].id===readDraft.id&&updates[0].id===readUpdate.id,
+  durablePortReadback:Object.keys(records).length===4&&drafts.length===1&&updates.length===1&&drafts[0].id===readDraft.id&&updates[0].id===readUpdate.id,
   replay:draftReplay,crossTenantDenied,staffOnlyDenied
  };
  if(!Object.values(checks).every(Boolean))throw Error('Native Brick acceptance failed');
