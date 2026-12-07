@@ -195,3 +195,28 @@ test('rejects unsafe synthetic payloads and never targets AYF private tables', a
   assert.ok(pool.calls.every(call => !/\bayf_(client|delivery|workflow)_private\./.test(call.sql)));
   assert.ok(pool.calls.some(call => call.sql.includes('has_schema_privilege') && call.values[0]?.includes('ayf_client_private') && call.values[0]?.includes('ayf_workflow_private')));
 });
+
+
+test('Principal draft checkpoint is tenant-scoped, revision-guarded and idempotent', async () => {
+  const pool=fakePool(), store=makeStore(pool), id='proj-syn-principal-test';
+  const draft={status:'assembled-draft-review-required',projectId:id,organizationId:contextA.organizationId,requestDigest:'a'.repeat(64),releaseAuthorized:false,functionalVerification:false,visualFidelityVerified:false};
+  await store.createProject({...contextA,projectId:id,portalSlug:'tenant-a',state:{}});
+  await assert.rejects(store.savePrincipalAssembly(id,0,draft,contextA),/changed concurrently/);
+  await assert.rejects(store.savePrincipalAssembly(id,1,{...draft,releaseAuthorized:true},contextA),/unverified scoped draft/);
+  const other={organizationId:'org_preview_tenant-b',actor:{email:'b@example.invalid'}};
+  await assert.rejects(store.savePrincipalAssembly(id,1,draft,other),/tenant mismatch/);
+  assert.equal(await store.savePrincipalAssembly(id,1,{...draft,organizationId:other.organizationId},other),null);
+  const saved=await store.savePrincipalAssembly(id,1,draft,contextA);
+  assert.equal(saved.revision,2);
+  assert.deepEqual(saved.state.principalAssembly,draft);
+  assert.equal((await store.savePrincipalAssembly(id,1,draft,contextA)).revision,2);
+  await assert.rejects(store.savePrincipalAssembly(id,2,{...draft,requestDigest:'b'.repeat(64)},contextA),/requires separate review/);
+  const paused=pool.projects.get(contextA.organizationId+':'+id);
+  paused.status='PAUSED';
+  await assert.rejects(store.savePrincipalAssembly(id,2,draft,contextA),/Paused projects/);
+});
+test('staff cannot write Principal assembly checkpoint',async()=>{
+  const id='proj-syn-principal-staff';
+  const draft={status:'assembled-draft-review-required',projectId:id,organizationId:contextA.organizationId,requestDigest:'a'.repeat(64),releaseAuthorized:false,functionalVerification:false,visualFidelityVerified:false};
+  await assert.rejects(makeStore(fakePool({membership:{role:'staff',status:'active'}})).savePrincipalAssembly(id,1,draft,contextA),/sufficient role/);
+});
