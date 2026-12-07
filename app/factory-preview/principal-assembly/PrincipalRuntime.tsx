@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import s from './principal.module.css';
 type Runtime={drafts:{id:string;body:string;status:string}[];updates:{id:string;body:string;status:string}[];projection:{draftCount:number;updateCount:number;modules:string[]}};
 export default function PrincipalRuntime({projectId}:{projectId:string}){
  const [state,setState]=useState<Runtime|null>(null),[body,setBody]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
@@ -14,21 +15,22 @@ export default function PrincipalRuntime({projectId}:{projectId:string}){
   }catch(e){setNotice(e instanceof Error?e.message:'Runtime unavailable');}
   finally{setBusy(false);}
  };
- return <section className="space-y-3 rounded-xl border p-4">
-  <h2 className="font-semibold">Synthetic functional rehearsal</h2>
-  <p className="text-sm">Internal test records only. Existing live Bricks, external publishing and client entitlements are not activated.</p>
-  <button type="button" disabled={busy||!projectId} onClick={()=>void execute({kind:'activate'})} className="rounded border px-3 py-2">Open synthetic workspace</button>
-  {notice&&<p role="status">{notice}</p>}
+ return <section className={s.panel}>
+  <p className={s.eyebrow}>Functional rehearsal</p>
+  <h2>Test the workspace</h2>
+  <p className={s.muted}>Internal test records only. Existing live Bricks, external publishing and client entitlements are not activated.</p>
+  <button type="button" disabled={busy||!projectId} onClick={()=>void execute({kind:'activate'})} className={s.secondary}>Open synthetic workspace</button>
+  {notice&&<p className={s.status} role="status">{notice.replaceAll('-',' ')}</p>}
   {state&&<>
-   <h3 className="font-semibold">Dashboard</h3><p>{state.projection.draftCount} internal drafts · {state.projection.updateCount} internal updates</p>
-   <label className="block">Fictional test content<textarea maxLength={500} rows={3} value={body} onChange={e=>setBody(e.target.value)} className="block w-full rounded border p-2"/></label>
-   <div className="flex flex-wrap gap-2">
-    <button type="button" disabled={busy||!body.trim()} onClick={()=>void execute({kind:'save-draft',id:crypto.randomUUID(),body})} className="rounded border px-3 py-2">Save Amplifi test draft</button>
-    <button type="button" disabled={busy||!body.trim()} onClick={()=>void execute({kind:'save-update',id:crypto.randomUUID(),body})} className="rounded border px-3 py-2">Save Update Hub test record</button>
-    <button type="button" disabled={busy} onClick={()=>void execute({kind:'maintain'})} className="rounded border px-3 py-2">Check and repair totals</button>
+   <h3>Dashboard</h3><div className={s.metricGrid}><div className={s.metric}><strong>{state.projection.draftCount}</strong><span>Internal drafts</span></div><div className={s.metric}><strong>{state.projection.updateCount}</strong><span>Internal updates</span></div></div>
+   <label className={s.field}>Fictional test content<textarea maxLength={500} rows={3} value={body} onChange={e=>setBody(e.target.value)} disabled={busy}/></label>
+   <div className={s.row}>
+    <button type="button" disabled={busy||!body.trim()} onClick={()=>void execute({kind:'save-draft',id:crypto.randomUUID(),body})} className={s.secondary}>Save Amplifi test draft</button>
+    <button type="button" disabled={busy||!body.trim()} onClick={()=>void execute({kind:'save-update',id:crypto.randomUUID(),body})} className={s.secondary}>Save Update Hub test record</button>
+    <button type="button" disabled={busy} onClick={()=>void execute({kind:'maintain'})} className={s.secondary}>Check and repair totals</button>
    </div>
-   <h3 className="font-semibold">Amplifi rehearsal</h3>{state.drafts.map(r=><p key={r.id} className="rounded border p-2">{r.body}</p>)}
-   <h3 className="font-semibold">Update Hub rehearsal</h3>{state.updates.map(r=><p key={r.id} className="rounded border p-2">{r.body}</p>)}
+   <h3 >Amplifi rehearsal</h3>{state.drafts.map(r=><p key={r.id} className={s.listItem}>{r.body}</p>)}
+   <h3 >Update Hub rehearsal</h3>{state.updates.map(r=><p key={r.id} className={s.listItem}>{r.body}</p>)}
   </>}
  </section>;
 }
