@@ -9,6 +9,8 @@ import AmandaSiteUpdateHub from '@/app/portal/components/AmandaSiteUpdateHub';
 import { getPublishedFeedItems, getPendingRequests } from '@/lib/update-hub-feed';
 import { UPDATE_HUB_CHANNEL_LABELS, UPDATE_HUB_CHANNELS } from '@/lib/update-hub-channels';
 import { getAmandaSiteContent } from '@/lib/amanda-catherine/site-content';
+import FactorySyntheticProjectPanel from '@/app/portal/components/FactorySyntheticProjectPanel';
+import { factoryProjectWorkflowMode, resolveFactoryWorkflowProjectId } from '@/lib/factory-synthetic-project-access.mjs';
 import '../ea-portal.css';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +20,11 @@ function fmtDate(value?: string): string {
   return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export default async function UpdatesPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function UpdatesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ factoryProjectId?: string | string[] }> }) {
   const { slug } = await params;
+  const query = await searchParams;
+  const workflowMode = factoryProjectWorkflowMode();
+  const projectId = resolveFactoryWorkflowProjectId(query?.factoryProjectId);
   const { client } = await requirePortalModule(slug, 'update-hub');
 
   if (slug.toLowerCase().startsWith('amanda-catherine')) {
@@ -28,6 +33,7 @@ export default async function UpdatesPage({ params }: { params: Promise<{ slug: 
       <PortalShell slug={slug} active="updates">
         <main className="ep-main">
           <PortalModuleChromeStrip />
+          {projectId ? <FactorySyntheticProjectPanel slug={slug} moduleId="update-hub" projectId={projectId} storageMode={workflowMode!} /> : null}
         {!slug.startsWith('amanda-catherine') ? <FinalBrickPanel kind="update-hub" title="update-hub workspace" /> : null}
           <AmandaSiteUpdateHub slug={slug} initialContent={content} />
         </main>
@@ -46,6 +52,7 @@ export default async function UpdatesPage({ params }: { params: Promise<{ slug: 
     <PortalShell slug={slug} active="updates">
       <main className="ep-main">
         <PortalModuleChromeStrip />
+        {projectId ? <FactorySyntheticProjectPanel slug={slug} moduleId="update-hub" projectId={projectId} storageMode={workflowMode!} /> : null}
         <div className="ep-welcome">
           <p className="ep-welcome-label">Update Hub™</p>
           <h1 className="ep-welcome-heading">Communications & Requests</h1>

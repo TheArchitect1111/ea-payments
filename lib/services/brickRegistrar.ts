@@ -78,7 +78,7 @@ export async function registerBrickEvent(event:BrickEvent | BrickInteractionEven
    }
    // Caller must pass a payment event constructed by a verified provider handler.
    const paid=await confirmTrackingPayment(verifiedPayment);
-   return {ok:true,...paid};
+   return { ...paid };
   }
   if(e.payment_reference||verifiedPayment)
    return {ok:false,error:'Unverified payment reference on signup'};
@@ -95,7 +95,7 @@ export async function registerBrickEvent(event:BrickEvent | BrickInteractionEven
   };
   try {
    const result=await pushToTrackingPortal(lead);
-   return {ok:true,...result};
+   return { ...result };
   }catch(trackingError){
    if(e.is_test)throw trackingError;
    // Business save has already succeeded. Retain the exact registration in the

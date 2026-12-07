@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { brickHash, readBrickRecord, writeBrickRecord } from '@/lib/bricks/durable';
+import { brickHash, readBrickRecord } from '@/lib/bricks/durable';
 import { TB3_ORGANIZATION_ID, TB3_PORTAL_SLUG } from '@/lib/tb3/contracts';
-import { loadTenantInstall, persistTenantInstall } from '@/lib/modules/tenant-install';
-import { setModuleEnabled, listEntitlementsForOrg } from '@/lib/entitlements';
+import { loadTenantInstall } from '@/lib/modules/tenant-install';
+import { listEntitlementsForOrg } from '@/lib/entitlements';
 
 export const tb3Tenant = { organizationId: TB3_ORGANIZATION_ID, portalSlug: TB3_PORTAL_SLUG };
 export const BonfireOrder = z.object({
@@ -28,40 +28,24 @@ export function bonfireSignatureValid(body:string,signature:string|null,secret:s
   return actual.length===expected.length && timingSafeEqual(actual,expected);
 }
 
+
 async function requireTb3Installed(){
-  try{const rec=await loadTenantInstall(TB3_ORGANIZATION_ID);if(rec&&rec.portalSlug===TB3_PORTAL_SLUG&&rec.state==='installed'&&(rec.admitted as string[]).includes('billing')&&(rec.admitted as string[]).includes('member'))return rec;}catch{}
-  console.log('[tb3 bonfire] FIXED provisioning tb3');
-  await persistTenantInstall({organizationId:TB3_ORGANIZATION_ID,portalSlug:TB3_PORTAL_SLUG,version:1 as const,admitted:['billing','member'] as any,requested:['billing','member'],brickIds:[],state:'installed' as const} as any).catch(e=>console.log('install fail',e));
-  await setModuleEnabled(TB3_ORGANIZATION_ID,'billing' as any,true,'manual').catch(e=>console.log('billing ent fail',e));
-  await setModuleEnabled(TB3_ORGANIZATION_ID,'member' as any,true,'manual').catch(e=>console.log('member ent fail',e));
-  return {organizationId:TB3_ORGANIZATION_ID,portalSlug:TB3_PORTAL_SLUG,state:'installed',admitted:['billing','member']} as any;
+ const rec = await loadTenantInstall(TB3_ORGANIZATION_ID);
+ if(!rec || rec.organizationId !== TB3_ORGANIZATION_ID ||
+    rec.portalSlug !== TB3_PORTAL_SLUG ||
+    rec.state !== 'installed')
+   throw Error('TB3 installation required');
+ return rec;
 }
 
-export async function ingestVerifiedBonfireOrder(input:unknown,origin:'bonfire'|'bonfire-csv'='bonfire',orderDate?:string){
-  await requireTb3Installed();
-  const order=BonfireOrder.parse(input), id=receiptId(order.order_id);
-  const before=await readBrickRecord<BonfireSale>(tb3Tenant,id);
-  const row:BonfireSale={...tb3Tenant,id,order_id:order.order_id,offerId:order.product_id,product:order.product_name,amount_cents:order.amount_cents,currency:order.currency,customer:order.customer.name,customer_email:order.customer.email,payment_reference:order.order_id,payment_status:'paid',...(orderDate?{order_date:orderDate}:{}),tracking:origin==='bonfire-csv'?'Bonfire CSV':'Bonfire',source:origin};
-  if(before){
-    if(JSON.stringify(before)!==JSON.stringify(row))throw Error('Conflicting Bonfire order replay');
-    await ensureMemberEntitlement();
-    return {sale:before,replay:true};
-  }
-  // DIRECT BRICK WRITE - bypass commerce-family entitlement check that was blocking
-  const billingId='billing-'+brickHash([TB3_ORGANIZATION_ID,order.order_id,origin]);
-  await writeBrickRecord(tb3Tenant,billingId,{...tb3Tenant,id:billingId,externalOrderId:order.order_id,source:origin,offerId:order.product_id,title:order.product_name,amount:order.amount_cents,currency:order.currency,email:order.customer.email,name:order.customer.name,status:'verified'});
-  await writeBrickRecord(tb3Tenant,id,row);
-  await writeBrickRecord(tb3Tenant,trackingId(order.order_id),{...tb3Tenant,orderId:order.order_id,event:'merch_payment_confirmed',source:origin,amount_cents:order.amount_cents});
-  const old=await readBrickRecord<typeof tb3Tenant & {keys:string[]}>(tb3Tenant,indexId);
-  if(!old?.keys.includes(id))await writeBrickRecord(tb3Tenant,indexId,{...tb3Tenant,keys:[...(old?.keys||[]),id]});
-  await ensureMemberEntitlement();
-  return {sale:row,replay:false};
+export async function ingestVerifiedBonfireOrder(
+ input:unknown,
+ origin:'bonfire'|'bonfire-csv'='bonfire',
+ orderDate?:string
+):Promise<{sale:BonfireSale;replay:boolean}>{
+ throw Error('TB3 requires Printful; Bonfire ingestion disabled');
 }
-async function ensureMemberEntitlement(){
-  const entitled=await setModuleEnabled(TB3_ORGANIZATION_ID,'member',true,'manual');
-  const readback=(await listEntitlementsForOrg(TB3_ORGANIZATION_ID)).find(x=>x.moduleId==='member');
-  if(!entitled||entitled.status!=='active'||!readback||readback.status!=='active')throw Error('TB3 member entitlement was not durably confirmed');
-}
+
 export async function listTb3BonfireSales(){
   await requireTb3Installed();
   const idx=await readBrickRecord<typeof tb3Tenant & {keys:string[]}>(tb3Tenant,indexId);

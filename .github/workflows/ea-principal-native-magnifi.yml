@@ -1,0 +1,14 @@
+name: EA Principal native Magnifi regression
+on:
+  push:
+    branches: [ea/principal-execution-20261207]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm ci --no-audit --no-fund
+      - run: node --import tsx --test tests/ea-principal-native-bricks.test.mts tests/portal-route-authorization.test.mts tests/final-nine.test.mts tests/ea-client-workspace.test.mts

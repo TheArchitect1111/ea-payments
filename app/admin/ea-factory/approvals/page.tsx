@@ -1,15 +1,16 @@
 import { NAVY, GOLD } from '@/lib/design-system';
 import Link from 'next/link';
 import AdminLogin from '../../master/AdminLogin';
-import { hasAdminPageAccess } from '@/lib/admin-page-auth';
+import { eacpAdminPageContext } from '@/lib/eacp-admin-access';
 import { listEACPApprovals } from '@/lib/eacp-launch';
 import ApprovalActions from './ApprovalActions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ApprovalsPlaceholderPage() {
-  if (!(await hasAdminPageAccess())) return <AdminLogin />;
-  const approvals = await listEACPApprovals();
+  const context = await eacpAdminPageContext();
+  if (context === null) return <AdminLogin />;
+  const approvals = await listEACPApprovals(context);
 
   return (
     <main className="min-h-screen bg-[#FAF8F3] text-neutral-900">

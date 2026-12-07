@@ -36,6 +36,9 @@ for (const nft of nfts) {
   }
   for (const rel of data.files || []) {
     const s = String(rel);
+    // This application adapter calls the separate worker over HTTP.
+    const tracedPath = path.resolve(path.dirname(nft), s);
+    if (tracedPath === path.join(ROOT, 'lib', 'uxg', 'research', 'crawl4ai-provider.ts')) continue;
     for (const re of FORBIDDEN) {
       if (re.test(s)) {
         hits.push({ nft: path.relative(ROOT, nft), file: s, rule: String(re) });

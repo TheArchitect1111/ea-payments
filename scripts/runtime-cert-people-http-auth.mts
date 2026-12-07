@@ -51,9 +51,10 @@ async function cookieFor(input: {
   email: string;
   orgId?: string;
 }): Promise<string> {
+  if (input.role !== 'staff' && input.role !== 'owner' && input.role !== 'guest') throw new Error('Unsupported certification role');
   const token = await signSession({
     slug: input.slug,
-    role: input.role as 'staff' | 'owner' | 'guest' | 'member',
+    role: input.role,
     email: input.email,
     orgId: input.orgId,
   });

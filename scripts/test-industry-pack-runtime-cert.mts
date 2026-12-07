@@ -123,7 +123,7 @@ const CX_LEGACY_LABELS = ['Your Project', 'Documents', 'Contact', 'Help', 'Journ
 {
   setFlag('unset');
   const enabled = isUniversalNavPacksEnabled();
-  const legacy = buildClientExperienceNav(DEMO_SLUG);
+  const legacy = await buildClientExperienceNav(DEMO_SLUG);
   const pass =
     enabled === false &&
     legacy.length === 5 &&
@@ -147,7 +147,7 @@ const CX_LEGACY_LABELS = ['Your Project', 'Documents', 'Contact', 'Help', 'Journ
 {
   setFlag('0');
   const enabled = isUniversalNavPacksEnabled();
-  const legacy = buildClientExperienceNav(DEMO_SLUG);
+  const legacy = await buildClientExperienceNav(DEMO_SLUG);
   record({
     id: 'FLAG-0-legacy-cx-nav',
     routes: legacy.map((i) => i.href),
@@ -207,7 +207,7 @@ const CX_LEGACY_LABELS = ['Your Project', 'Documents', 'Contact', 'Help', 'Journ
     portalSlug: DEMO_SLUG,
     preferClientExperience: true,
   });
-  const packed = buildClientExperienceNav(DEMO_SLUG);
+  const packed = await buildClientExperienceNav(DEMO_SLUG);
   const fromPack = buildClientExperienceNavFromPack(DEMO_SLUG);
   const ids = packed.map((i) => i.id);
   const labels = packed.map((i) => i.label);
@@ -623,8 +623,8 @@ const CX_LEGACY_LABELS = ['Your Project', 'Documents', 'Contact', 'Help', 'Journ
 // ---------------------------------------------------------------------------
 {
   setFlag('1');
-  const a = buildClientExperienceNav(DEMO_SLUG);
-  const b = buildClientExperienceNav(OTHER_SLUG);
+  const a = await buildClientExperienceNav(DEMO_SLUG);
+  const b = await buildClientExperienceNav(OTHER_SLUG);
   const execA = resolveIndustryNav({
     slug: 'org-alpha',
     pack: EA_EXECUTIVE_PACK,
@@ -663,9 +663,9 @@ const CX_LEGACY_LABELS = ['Your Project', 'Documents', 'Contact', 'Help', 'Journ
 // ---------------------------------------------------------------------------
 {
   setFlag('unset');
-  const off = buildClientExperienceNav(DEMO_SLUG);
+  const off = await buildClientExperienceNav(DEMO_SLUG);
   setFlag('1');
-  const on = buildClientExperienceNav(DEMO_SLUG);
+  const on = await buildClientExperienceNav(DEMO_SLUG);
   // Destinations should match structurally (same ids); pack may use same labels
   record({
     id: 'flag-off-vs-on-cx-destination-parity',

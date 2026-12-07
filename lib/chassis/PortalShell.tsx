@@ -35,7 +35,8 @@ export type EAPortalTab =
   | 'landing'
   | 'intake'
   | 'applications'
-  | 'reports';
+  | 'reports'
+  | 'settings';
 
 type Props = {
   slug: string;
@@ -84,6 +85,7 @@ const FALLBACK_TITLES: Record<EAPortalTab, string> = {
   intake: 'Intake',
   applications: 'Applications',
   reports: 'Reports',
+  settings: 'Settings',
 };
 
 function titleFromNav(chrome: PortalWorkspaceChrome, active: EAPortalTab): string | undefined {

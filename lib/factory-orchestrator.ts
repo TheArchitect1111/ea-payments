@@ -9,6 +9,7 @@ import {
 } from '@/lib/factory-capabilities';
 import { ensureProjectContext, loadProjectContext } from '@/lib/factory-project-context';
 import { getProject, transitionFactoryProject } from '@/lib/factory-project';
+import { withFactoryProjectClaim } from '@/lib/factory-project-claim';
 import type { FactoryPipelineStatus, FactoryProject } from '@/lib/factory-project-store';
 import { EA_PLATFORM_URL } from '@/lib/platform-urls';
 import { emitPulseEvent } from '@/lib/pulse-bus';
@@ -111,6 +112,12 @@ export async function orchestrateOnce(projectId: string): Promise<OrchestratorSt
  * One step per job protects Vercel request budgets while preserving full automation.
  */
 export async function runFactoryOrchestrator(projectId: string): Promise<FactoryProject | null> {
+  const claim = await withFactoryProjectClaim(projectId, () => runClaimedFactoryOrchestrator(projectId));
+  return claim.acquired ? claim.result : null;
+}
+
+/** Caller must hold the Factory project claim. */
+export async function runClaimedFactoryOrchestrator(projectId: string): Promise<FactoryProject | null> {
   let project = await getProject(projectId);
   if (!project) return null;
 

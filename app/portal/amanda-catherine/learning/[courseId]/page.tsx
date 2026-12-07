@@ -10,12 +10,13 @@ export default async function Page({ params }: { params: Promise<{ courseId: str
   const { courseId } = await params;
   const course = AMANDA_COURSES.find(c => c.id === courseId);
   if (!course) notFound();
-  const { client, session } = await requirePortalModule('amanda-catherine', 'dashboard');
-  const ids = await getAmandaAssignedCourseIds('amanda-catherine', session.email || client.email);
+  const { session } = await requirePortalModule('amanda-catherine', 'dashboard');
+  if (!session.email) notFound();
+  const ids = await getAmandaAssignedCourseIds('amanda-catherine', session.email);
   const destination = getCourseMenuRoute(course, { purchasedCourseIds: ids });
   if (!destination.startsWith('/portal/')) {
-    const access = await getAmandaCourseAccessDecision('amanda-catherine', session.email || client.email, course.id);
-    if (access.reason === 'TRIAL_EXPIRED') redirect(access.redirect);
+    const access = await getAmandaCourseAccessDecision('amanda-catherine', session.email, course.id);
+    if (access.reason === 'TRIAL_EXPIRED' && access.redirect) redirect(access.redirect);
     redirect(destination);
   }
   return <PortalSubpage slug="amanda-catherine" active="learning" kicker="AesthetiKine Academy" title={course.title} lede="Your purchased course"><AmandaLearningCenter audience="student-trainee" assignedCourseIds={[course.id]} isAdmin={false} /></PortalSubpage>;

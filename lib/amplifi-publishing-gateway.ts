@@ -179,7 +179,7 @@ export async function publishThroughGateway(input: {
   }
 
   const nativeAccounts = (await loadAmplifiConnections(portalSlug)).filter(
-    (account) => (account as NativeAccount & { provider: string }).provider !== GATEWAY_PROVIDER,
+    (account) => String(account.provider) !== GATEWAY_PROVIDER,
   );
   if (!nativeAccounts.length) {
     return [{ ok: false, provider: 'native', error: 'Connect at least one social account before publishing.' }];

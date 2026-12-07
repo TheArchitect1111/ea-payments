@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { BRICK_IDS, type Brick } from './BrickInterface';
+import { BRICK_IDS, type Brick, type NonPaymentPriceContract } from './BrickInterface';
 import { assertPriceContract } from './priceContract';
 /** Client-independent click verification; runtime adapters must supply real evidence. */
-export async function clickTest(bricks: readonly Brick[], courseId: string, type: 'stripe-test'|'square-full'='stripe-test') {
- const seen=new Map<string,Brick>();
+export async function clickTest(bricks: readonly Brick<{ amountCad: number; contractId: string } | NonPaymentPriceContract>[], courseId: string, type: 'stripe-test'|'square-full'='stripe-test') {
+ const seen=new Map<string,Brick<{ amountCad: number; contractId: string } | NonPaymentPriceContract>>();
  for(const brick of bricks){assert(!seen.has(brick.id),'Duplicate brick '+brick.id);seen.set(brick.id,brick);}
  const results=[];
  for(const id of BRICK_IDS){try{

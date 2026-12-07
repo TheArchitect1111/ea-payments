@@ -61,13 +61,6 @@ export async function executeProduction(context: ProjectContext): Promise<Capabi
     builders: registry.list().map((b) => b.id),
   });
 
-  await setProjectContextStatus(
-    projectId,
-    'BUILDING',
-    'production',
-    'ProductionController dispatching builders',
-  );
-
   try {
     const allDrafts: ArtifactDraft[] = [];
     const builderRuns: Array<Record<string, unknown>> = [];

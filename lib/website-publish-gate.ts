@@ -34,6 +34,12 @@ import {
   savePortalMemberHome,
 } from '@/lib/portal-member-home';
 import { EA_PLATFORM_URL } from '@/lib/platform-urls';
+import { isFactoryPreviewStorageEnabled } from '@/lib/factory-synthetic-project-access.mjs';
+
+type PreviewPublisherContext = {
+  organizationId: string;
+  actor: { email: string; role?: string };
+};
 
 export type WebsitePortalProvisionInput = {
   portalSlug: string;
@@ -70,6 +76,8 @@ export type WebsitePortalProvisionInput = {
     purpose?: string;
     whatSuccessLooksLike?: string;
   };
+  previewProjectId?: string;
+  previewContext?: PreviewPublisherContext;
 };
 
 export type WebsitePublishGateResult = {
@@ -85,6 +93,12 @@ export type WebsitePublishGateResult = {
 };
 
 function baseUrl(): string {
+  if (isFactoryPreviewStorageEnabled()) {
+    const deploymentHost = process.env.VERCEL_URL?.trim();
+    return deploymentHost && /^[a-z0-9.-]+$/i.test(deploymentHost)
+      ? `https://${deploymentHost}`
+      : '';
+  }
   return (process.env.NEXT_PUBLIC_BASE_URL || EA_PLATFORM_URL).replace(/\/$/, '');
 }
 
@@ -188,6 +202,29 @@ export async function findPublishedSitePage(portalSlug: string): Promise<Experie
   const slug = portalSlug.trim().toLowerCase();
   if (!slug) return null;
 
+  if (isFactoryPreviewStorageEnabled()) {
+    const { factoryPreviewStoreFromEnvironment } =
+      await import('@/lib/factory-synthetic-project-store-loader.mjs');
+    const store = await factoryPreviewStoreFromEnvironment();
+    try {
+      const page = await store.readPublishedWebsitePage(slug);
+      if (!page) return null;
+      return {
+        id: page.pageId,
+        organizationId: '',
+        portalSlug: page.portalSlug,
+        title: page.title,
+        status: 'published',
+        puckData: page.puckData as Data,
+        updatedAt: page.updatedAt,
+        publishedAt: page.publishedAt,
+        previewPath: sitePathForSlug(page.portalSlug),
+      };
+    } finally {
+      await store.close();
+    }
+  }
+
   const org = await findOrganizationByPortalSlug(slug);
   if (!org?.id || org.id.startsWith('org_')) return null;
 
@@ -280,32 +317,83 @@ export async function publishWebsiteThroughDirectorGate(
   }
 
   try {
-    const organizationId = await resolveOrganizationId(input, slug);
-    if (!organizationId) {
-      return {
-        ok: false,
-        error:
-          'Website publish requires a durable organization. Check Airtable Organizations for this portal slug.',
-      };
+    const previewMode = isFactoryPreviewStorageEnabled();
+    let organizationId = '';
+    if (previewMode) {
+      if (!input.previewProjectId || !input.previewContext) {
+        return { ok: false, error: 'Authenticated Preview project context is required to publish this website.' };
+      }
+      const { factoryPreviewStoreFromEnvironment } =
+        await import('@/lib/factory-synthetic-project-store-loader.mjs');
+      const store = await factoryPreviewStoreFromEnvironment();
+      try {
+        const project = await store.getProject(input.previewProjectId, input.previewContext);
+        if (!project || project.status !== 'ACTIVE') {
+          return { ok: false, error: 'An active Preview Factory project in your tenant is required.' };
+        }
+        if (project.portalSlug !== slug) {
+          return { ok: false, error: 'Preview website slug must match the persisted project tenant slug.' };
+        }
+      } finally {
+        await store.close();
+      }
+    } else {
+      const resolved = await resolveOrganizationId(input, slug);
+      if (!resolved) {
+        return {
+          ok: false,
+          error:
+            'Website publish requires a durable organization. Check Airtable Organizations for this portal slug.',
+        };
+      }
+      organizationId = resolved;
     }
 
     const businessName =
       input.organizationName?.trim() || input.businessName.trim() || 'Your Business';
 
-    await syncOrganizationPortalSkin(organizationId, {
-      primaryColor: input.primaryColor,
-      accentColor: input.accentColor,
-      logoUrl: input.logoUrl,
-      workspaceName: businessName,
-      themeId: input.themeId,
-    });
-    await ensureDefaultMemberHome({
-      portalSlug: slug,
-      organizationId,
-      organizationName: businessName,
-    });
+    if (!previewMode) {
+      await syncOrganizationPortalSkin(organizationId, {
+        primaryColor: input.primaryColor,
+        accentColor: input.accentColor,
+        logoUrl: input.logoUrl,
+        workspaceName: businessName,
+        themeId: input.themeId,
+      });
+      await ensureDefaultMemberHome({
+        portalSlug: slug,
+        organizationId,
+        organizationName: businessName,
+      });
+    }
 
-    const existing = await findPublishedSitePage(slug);
+    let existing: ExperiencePage | null;
+    if (previewMode) {
+      const { factoryPreviewStoreFromEnvironment } =
+        await import('@/lib/factory-synthetic-project-store-loader.mjs');
+      const store = await factoryPreviewStoreFromEnvironment();
+      try {
+        const page = await store.readPublishedWebsitePageForProject(
+          input.previewProjectId!,
+          input.previewContext!,
+        );
+        existing = page ? {
+          id: page.pageId,
+          organizationId: '',
+          portalSlug: page.portalSlug,
+          title: page.title,
+          status: 'published',
+          puckData: page.puckData as Data,
+          updatedAt: page.updatedAt,
+          publishedAt: page.publishedAt,
+          previewPath: sitePathForSlug(page.portalSlug),
+        } : null;
+      } finally {
+        await store.close();
+      }
+    } else {
+      existing = await findPublishedSitePage(slug);
+    }
     if (existing && !input.force) {
       return {
         ok: true,
@@ -316,7 +404,11 @@ export async function publishWebsiteThroughDirectorGate(
       };
     }
 
-    const portalLogin = input.portalLoginHref || publicPortalLoginUrl(slug);
+    const previewDeliveryPath =
+      `/factory-preview/delivery/${slug}/${input.previewProjectId}`;
+    const portalLogin = previewMode
+      ? `/factory-preview/sign-in?mode=client&next=${encodeURIComponent(previewDeliveryPath)}`
+      : input.portalLoginHref || publicPortalLoginUrl(slug);
     const sitePath = sitePathForSlug(slug);
     const industry = input.industry?.trim();
     const existingWebsiteUrl = input.existingWebsiteUrl?.trim() || undefined;
@@ -420,30 +512,52 @@ export async function publishWebsiteThroughDirectorGate(
       previewPath: previewPathForPage(slug, id),
     };
 
-    await saveExperiencePage(page);
-    const saved = await getExperiencePage(id);
-    if (!saved) {
-      return { ok: false, error: 'Failed to persist website page', directorReview, directorGate };
-    }
+    let savedId = id;
+    let savedPreviewPath = page.previewPath;
+    if (previewMode) {
+      const { factoryPreviewStoreFromEnvironment } =
+        await import('@/lib/factory-synthetic-project-store-loader.mjs');
+      const store = await factoryPreviewStoreFromEnvironment();
+      try {
+        const saved = await store.writePublishedWebsitePage(
+          input.previewProjectId!,
+          page.puckData,
+          input.previewContext!,
+        );
+        if (!saved) {
+          return { ok: false, error: 'Preview Factory project not found during website persistence.', directorReview, directorGate };
+        }
+        savedId = saved.pageId;
+        savedPreviewPath = sitePathForSlug(slug);
+      } finally {
+        await store.close();
+      }
+    } else {
+      await saveExperiencePage(page);
+      const saved = await getExperiencePage(id);
+      if (!saved) {
+        return { ok: false, error: 'Failed to persist website page', directorReview, directorGate };
+      }
 
-    if (airtableConfigured()) {
-      const durable = await verifyExperiencePageDurable(id);
-      if (!durable) {
-        return {
-          ok: false,
-          error:
-            'Website page saved to memory but not confirmed in Airtable Creative Studio. Ensure the Creative Studio table exists and Record Type includes Experience.',
-          directorReview,
-          directorGate,
-        };
+      if (airtableConfigured()) {
+        const durable = await verifyExperiencePageDurable(id);
+        if (!durable) {
+          return {
+            ok: false,
+            error:
+              'Website page saved to memory but not confirmed in Airtable Creative Studio. Ensure the Creative Studio table exists and Record Type includes Experience.',
+            directorReview,
+            directorGate,
+          };
+        }
       }
     }
 
     return {
       ok: true,
-      pageId: saved.id,
+      pageId: savedId,
       siteUrl: siteUrlForSlug(slug),
-      previewPath: saved.previewPath,
+      previewPath: savedPreviewPath,
       directorReview,
       directorGate,
       compositionSignature: composed.composed.compositionSignature,
@@ -464,6 +578,12 @@ export async function publishExistingExperiencePageThroughDirectorGate(input: {
   organizationId: string;
   portalSlug: string;
 }): Promise<WebsitePublishGateResult> {
+  if (isFactoryPreviewStorageEnabled()) {
+    return {
+      ok: false,
+      error: 'Experience Builder republish is unavailable in isolated Preview; publish from an active Preview Factory project.',
+    };
+  }
   const page = await getExperiencePage(input.pageId, input.organizationId);
   if (!page || page.portalSlug !== input.portalSlug) {
     return { ok: false, error: 'Portal access denied for this page.' };

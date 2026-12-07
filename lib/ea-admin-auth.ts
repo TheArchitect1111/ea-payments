@@ -43,20 +43,25 @@ export function signAdminSession(user?: AdminSessionUser): string {
   return `${encoded}.${sig}`;
 }
 
-export function parseAdminSession(token: string | undefined): AdminSessionUser | null {
-  if (!token) return null;
+export function inspectAdminSession(token: string | undefined):
+  | { ok: true; user: AdminSessionUser }
+  | { ok: false; reason: 'missing' | 'signing_unavailable' | 'invalid_signature' | 'invalid_payload' | 'expired' } {
+  if (!token) return { ok: false, reason: 'missing' };
   const sec = secret();
-  if (!sec) return null;
+  if (!sec) return { ok: false, reason: 'signing_unavailable' };
 
   const dotIdx = token.lastIndexOf('.');
-  if (dotIdx === -1) return null;
+  if (dotIdx === -1) return { ok: false, reason: 'invalid_signature' };
 
   const encoded = token.slice(0, dotIdx);
   const provided = token.slice(dotIdx + 1);
 
   try {
     const expectedSig = signPayload(encoded);
-    if (!expectedSig || provided !== expectedSig) return null;
+    if (!expectedSig || provided.length !== expectedSig.length || !/^[a-f0-9]+$/.test(provided) ||
+        !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expectedSig))) {
+      return { ok: false, reason: 'invalid_signature' };
+    }
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
       email?: string;
       name?: string;
@@ -64,17 +69,24 @@ export function parseAdminSession(token: string | undefined): AdminSessionUser |
       orgId?: string;
       exp?: number;
     };
-    if (typeof payload.exp !== 'number' || payload.exp < Date.now()) return null;
-    if (!payload.email) return { email: 'admin', name: 'Admin', role: 'owner', orgId: 'ea' };
-    return {
+    if (typeof payload.exp !== 'number') return { ok: false, reason: 'invalid_payload' };
+    if (payload.exp < Date.now()) return { ok: false, reason: 'expired' };
+    if (typeof payload.email !== 'string' || !payload.email.trim() ||
+        typeof payload.role !== 'string' || !['owner', 'admin', 'administrator', 'manager', 'staff', 'viewer', 'guest'].includes(payload.role.toLowerCase())) return { ok: false, reason: 'invalid_payload' };
+    return { ok: true, user: {
       email: payload.email,
       name: payload.name || payload.email,
-      role: payload.role || 'admin',
+      role: payload.role,
       orgId: payload.orgId,
-    };
+    } };
   } catch {
-    return null;
+    return { ok: false, reason: 'invalid_payload' };
   }
+}
+
+export function parseAdminSession(token: string | undefined): AdminSessionUser | null {
+  const result = inspectAdminSession(token);
+  return result.ok ? result.user : null;
 }
 
 export function verifyAdminSession(token: string | undefined): boolean {

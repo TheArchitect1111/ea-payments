@@ -2,7 +2,7 @@ import { NAVY, GOLD } from '@/lib/design-system';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import AdminLogin from '../../../master/AdminLogin';
-import { hasAdminPageAccess } from '@/lib/admin-page-auth';
+import { eacpAdminPageContext } from '@/lib/eacp-admin-access';
 import { getEACPLaunch, statusLabel } from '@/lib/eacp-launch';
 import { CopyCodexPrompt, RepoReviewForm } from './LaunchDetailActions';
 
@@ -13,9 +13,10 @@ type PageProps = {
 };
 
 export default async function EACPLaunchDetailPage({ params }: PageProps) {
-  if (!(await hasAdminPageAccess())) return <AdminLogin />;
+  const context = await eacpAdminPageContext();
+  if (context === null) return <AdminLogin />;
   const { id } = await params;
-  const launch = await getEACPLaunch(id);
+  const launch = await getEACPLaunch(id, context);
 
   if (!launch) notFound();
 

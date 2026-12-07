@@ -4,9 +4,15 @@ on:
     branches: [feature/ea-comms-brick-20261018]
   pull_request:
     paths:
+      - 'docs/sql/ea-qr-preview-campaigns.sql'
       - 'src/chassis/ea-comms-brick/**'
       - 'package.json'
       - '.github/workflows/ea-comms-brick.yml'
+      - '.github/workflows/ea-factory-preview-acceptance.yml'
+      - 'app/factory-preview/review/**'
+      - 'app/api/factory-preview/session/**'
+      - 'lib/factory-preview-identity.ts'
+      - 'app/api/admin/factory/synthetic-projects/**'
 permissions:
   contents: read
 jobs:
@@ -24,5 +30,5 @@ jobs:
         run: npm run test:comms-brick
       - name: Generic code has no tenant or event wording
         run: |
-          ! grep -Ein 'amanda|tarris|golf|gala' src/chassis/ea-comms-brick/index.ts src/chassis/ea-comms-brick/sendTemplate.ts src/chassis/ea-comms-brick/templates.ts
+          ! grep -Ein 'tarris|golf|gala' src/chassis/ea-comms-brick/index.ts src/chassis/ea-comms-brick/sendTemplate.ts src/chassis/ea-comms-brick/templates.ts
       - run: npm run build

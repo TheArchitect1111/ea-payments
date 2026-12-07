@@ -13,7 +13,7 @@ import {
   type SkinBriefRecord,
   type SkinProjectType,
 } from './skin-factory';
-import { readEACPStore, updateEACPStore } from './eacp-store';
+import { readEACPStore, updateEACPStore, type EACPStoreContext } from './eacp-store';
 
 export type EACPLaunchStatus =
   | 'draft'
@@ -193,7 +193,7 @@ export function parseEACPCommand(command: string): Partial<EACPLaunchInput> {
   return values;
 }
 
-export async function createEACPLaunch(input: EACPLaunchInput): Promise<EACPLaunchRecord> {
+export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPStoreContext): Promise<EACPLaunchRecord> {
   const normalized = normalizeLaunchInput(input);
   const timestamp = new Date().toISOString();
   const id = createLaunchId();
@@ -297,31 +297,31 @@ export async function createEACPLaunch(input: EACPLaunchInput): Promise<EACPLaun
     store.launches = [record, ...store.launches.filter((launch) => launch.id !== record.id)];
     store.approvals = [approvalRecord, ...store.approvals.filter((approval) => approval.launchId !== record.id)];
     store.auditEvents = [...store.auditEvents, ...auditTrail];
-  });
+  }, context);
 
   return record;
 }
 
-export async function listEACPLaunches() {
-  const store = await readEACPStore();
+export async function listEACPLaunches(context?: EACPStoreContext) {
+  const store = await readEACPStore(context);
   return store.launches.map((launch) => hydrateLaunchAudit(launch, store.auditEvents));
 }
 
-export async function getEACPLaunch(id: string) {
-  const store = await readEACPStore();
+export async function getEACPLaunch(id: string, context?: EACPStoreContext) {
+  const store = await readEACPStore(context);
   const launch = store.launches.find((item) => item.id === id);
   return launch ? hydrateLaunchAudit(launch, store.auditEvents) : undefined;
 }
 
-export async function listEACPApprovals() {
-  return (await readEACPStore()).approvals;
+export async function listEACPApprovals(context?: EACPStoreContext) {
+  return (await readEACPStore(context)).approvals;
 }
 
-export async function listEACPCodexHandoffs() {
-  return (await readEACPStore()).codexHandoffs;
+export async function listEACPCodexHandoffs(context?: EACPStoreContext) {
+  return (await readEACPStore(context)).codexHandoffs;
 }
 
-export async function reviewEACPRepos(launchId: string, input: RepoReviewInput) {
+export async function reviewEACPRepos(launchId: string, input: RepoReviewInput, context?: EACPStoreContext) {
   let updated: EACPLaunchRecord | undefined;
   await updateEACPStore((store) => {
     const launch = store.launches.find((item) => item.id === launchId);
@@ -362,11 +362,11 @@ export async function reviewEACPRepos(launchId: string, input: RepoReviewInput) 
     const event = audit(launch.id, 'repo-modified', 'Repo Modified', 'Recommended repository set was reviewed before approval.', input.reviewerName || 'Reviewer');
     store.auditEvents = [...store.auditEvents, event];
     updated = hydrateLaunchAudit(launch, store.auditEvents);
-  });
+  }, context);
   return updated;
 }
 
-export async function decideEACPApproval(launchId: string, decision: EACPApprovalDecision, reviewerName: string, comments: string) {
+export async function decideEACPApproval(launchId: string, decision: EACPApprovalDecision, reviewerName: string, comments: string, context?: EACPStoreContext) {
   let updated: EACPLaunchRecord | undefined;
   await updateEACPStore((store) => {
     const launch = store.launches.find((item) => item.id === launchId);
@@ -397,11 +397,11 @@ export async function decideEACPApproval(launchId: string, decision: EACPApprova
     store.auditEvents = [...store.auditEvents, ...auditEvents];
     store.approvals = [approval, ...store.approvals.filter((item) => item.launchId !== launchId)];
     updated = hydrateLaunchAudit(launch, store.auditEvents);
-  });
+  }, context);
   return updated;
 }
 
-export async function transitionEACPLaunchLifecycle(launchId: string, action: EACPLifecycleAction, actor = 'EA Operator', detail = '') {
+export async function transitionEACPLaunchLifecycle(launchId: string, action: EACPLifecycleAction, actor = 'EA Operator', detail = '', context?: EACPStoreContext) {
   let updated: EACPLaunchRecord | undefined;
 
   await updateEACPStore((store) => {
@@ -433,7 +433,7 @@ export async function transitionEACPLaunchLifecycle(launchId: string, action: EA
     events.push(audit(launch.id, next.auditType, next.label, detail || next.detail, actor));
     store.auditEvents = [...store.auditEvents, ...events];
     updated = hydrateLaunchAudit(launch, store.auditEvents);
-  });
+  }, context);
 
   return updated;
 }

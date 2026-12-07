@@ -246,16 +246,15 @@ export function composePuckDataFromDirector(input: LayoutComposerInput): Data {
     emitComposition(item.compositionId, item.scene.copy, index, hrefs),
   );
 
-  return {
-    root: {
-      props: {
+  const rootProps = {
         title: brand,
         compositionSignature: composed.compositionSignature,
         primaryArchetype: input.director.creativeDirection.primaryArchetype,
         ...(input.primaryColor ? { primaryColor: input.primaryColor } : {}),
         ...(input.accentColor ? { accentColor: input.accentColor } : {}),
-      },
-    },
+  };
+  return {
+    root: { props: rootProps },
     content,
     zones: {},
   };

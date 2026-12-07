@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:lan": "next dev --hostname 0.0.0.0",
-    "build": "next build",
+    "build": "node scripts/verify-principal-native-build.mjs && node scripts/test-ea-connect-hosted-preview.mjs && next build",
     "check:server-function-trace": "node scripts/check-server-function-trace-size.mjs",
     "build:check-trace": "next build && node scripts/check-server-function-trace-size.mjs && node scripts/check-uxg-research-not-in-trace.mjs",
     "check:uxg-research-trace": "node scripts/check-uxg-research-not-in-trace.mjs",
@@ -45,6 +45,10 @@
     "test:factory-orchestrator": "node scripts/test-factory-orchestrator.mjs",
     "test:universal-quick-launch": "node scripts/test-universal-quick-launch.mjs",
     "test:factory-project-context": "node scripts/test-factory-project-context.mjs",
+    "test:factory-synthetic-project": "node --test tests/factory-synthetic-project-store.test.mjs",
+    "test:factory-project-chassis": "node --import tsx --test tests/factory-project-chassis-profile.test.mjs",
+    "test:factory-synthetic-workflow": "node --import tsx scripts/test-factory-synthetic-workflow.mjs",
+    "test:factory-preview-supabase": "node --test tests/factory-preview-supabase-store.test.mjs tests/factory-preview-supabase-migration.test.mjs",
     "test:factory-capability-registry": "node scripts/test-factory-capability-registry.mjs",
     "test:factory-research": "node scripts/test-factory-research.mjs",
     "test:factory-entity-audit": "node scripts/test-factory-entity-audit.mjs",
@@ -52,6 +56,11 @@
     "test:factory-discovery": "node scripts/test-factory-discovery.mjs",
     "test:factory-planning": "node scripts/test-factory-planning.mjs",
     "test:factory-production": "node scripts/test-factory-production.mjs",
+    "test:factory-production-retry-gate": "node --import tsx --test tests/factory-production-retry-gate.test.mts",
+    "test:factory-project-claim": "node --import tsx --test tests/factory-project-claim.test.mts",
+    "test:factory-preview-delivery": "node --import tsx --test tests/factory-preview-master-admin.test.mts tests/factory-preview-identity.test.mts tests/eacp-preview-project.test.mts tests/factory-preview-delivery-artifact.test.mts && node --test tests/factory-preview-delivery.test.mjs tests/factory-preview-website-publish.test.mjs",
+    "test:factory-claim-migrations": "node --test tests/factory-claim-migration-compatibility.test.mjs",
+    "test:factory-brick-certification": "node --import tsx scripts/test-factory-brick-certification.mjs",
     "test:factory-concept-previews": "npx --yes tsx scripts/test-factory-concept-previews.ts",
     "test:factory-identity-concept-pack": "node scripts/test-factory-identity-concept-pack.mjs && npx --yes tsx scripts/test-factory-identity-concept-pack.ts",
     "test:factory-durable-concept-previews": "npx --yes tsx scripts/test-factory-durable-concept-previews.ts",
@@ -113,7 +122,7 @@
     "test:ea-immersive-template": "node scripts/test-ea-immersive-template.mjs",
     "test:amanda-dollar-e2e": "node --import tsx --test tests/amanda-dollar-test.test.ts",
     "test:amanda-public": "playwright test --config=playwright.amanda.config.ts",
-    "test": "npm run test:amanda-dollar-e2e && npm run test:chassis-autowire && npm run test:blockers-certified && npm run test:remaining-bricks && npm run test:commerce-family && npm run test:capture-family && npm run test:capture-customer-routes && npm run test:content-family && npm run test:content-http && npm run test:final-nine && npm run test:final-nine-http && npm run test:tb3-bonfire && npm run test:brick-registrar && npm run test:tb3-brick-wire && npm run test:tb3-merch-registrar && npm run test:brick-chassis-guard && npm run test:client-factory && npm run test:amanda-wiring && npm run test:comms-brick",
+    "test": "npm run test:amanda-dollar-e2e && npm run test:chassis-autowire && npm run test:blockers-certified && npm run test:remaining-bricks && npm run test:commerce-family && npm run test:capture-family && npm run test:capture-customer-routes && npm run test:content-family && npm run test:content-http && npm run test:final-nine && npm run test:final-nine-http && npm run test:tb3-bonfire && npm run test:brick-registrar && npm run test:tb3-brick-wire && npm run test:tb3-merch-registrar &&  npm run test:factory-project-claim && npm run test:factory-preview-delivery && npm run test:factory-claim-migrations && npm run test:factory-production-retry-gate && npm run test:factory-brick-certification && npm run test:brick-chassis-guard && npm run test:client-factory && npm run test:amanda-wiring && npm run test:comms-brick",
     "test:chassis-autowire": "node --import tsx --test tests/chassis-autowire.test.mts",
     "test:blockers-certified": "node --import tsx --test tests/blockers-certified.test.mts",
     "test:blockers-ui": "node scripts/test-blockers-ui.mjs",
@@ -154,22 +163,25 @@
     "@remotion/bundler": "^4.0.507",
     "@remotion/cli": "^4.0.507",
     "@remotion/renderer": "^4.0.507",
-    "@sentry/nextjs": "^10.59.0",
+    "@sentry/nextjs": "11.23.0",
     "@vercel/blob": "^2.8.0",
     "framer-motion": "^12.40.0",
     "gsap": "^3.15.0",
     "heic2any": "^0.0.4",
+    "jose": "5.10.0",
     "jszip": "^3.10.1",
     "lenis": "^1.3.23",
     "mammoth": "^1.12.0",
-    "next": "16.2.9",
+    "next": "16.5.0",
     "pdf-parse": "^2.4.5",
+    "pg": "8.23.1",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "remotion": "^4.0.507",
+    "resend": "^6.42.0",
     "stripe": "^22.2.1",
-    "zod": "^3.25.76"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.0",
@@ -184,5 +196,16 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.1",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@measured/puck": {
+      "uuid": "11.1.1"
+    },
+    "@remotion/renderer": {
+      "ws": "8.23.1"
+    },
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
+    }
   }
 }
