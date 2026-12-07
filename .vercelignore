@@ -38,5 +38,6 @@ tests/*
 !tests/capture-family.test.mts
 !tests/content-family.test.mts
 !tests/ea-principal-native-bricks.test.mts
+!tests/factory-principal-vision.test.mjs
 scripts/runtime-cert-*
 scripts/test-factory-synthetic-workflow.mjs
