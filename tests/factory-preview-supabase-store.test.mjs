@@ -220,3 +220,16 @@ test('staff cannot write Principal assembly checkpoint',async()=>{
   const draft={status:'assembled-draft-review-required',projectId:id,organizationId:contextA.organizationId,requestDigest:'a'.repeat(64),releaseAuthorized:false,functionalVerification:false,visualFidelityVerified:false};
   await assert.rejects(makeStore(fakePool({membership:{role:'staff',status:'active'}})).savePrincipalAssembly(id,1,draft,contextA),/sufficient role/);
 });
+
+test('Principal supervision snapshot uses admin tenant scope and does not mutate state',async()=>{
+  const pool=fakePool(), store=makeStore(pool), id='proj-syn-supervision-test';
+  await store.createProject({...contextA,projectId:id,portalSlug:'tenant-a',state:{}});
+  const start=pool.calls.length;
+  const snapshot=await store.readPrincipalSnapshot(id,contextA);
+  assert.equal(snapshot.project.revision,1);
+  assert.equal(snapshot.project.organizationId,contextA.organizationId);
+  assert.deepEqual(snapshot.audit,[]);
+  assert.equal(pool.calls.slice(start).some(c=>c.sql.startsWith('update ')),false);
+  assert.equal(await store.readPrincipalSnapshot(id,{organizationId:'org_preview_tenant-b',actor:{email:'b@example.invalid'}}),null);
+  await assert.rejects(makeStore(fakePool({membership:{role:'staff',status:'active'}})).readPrincipalSnapshot(id,contextA),/sufficient role/);
+});
