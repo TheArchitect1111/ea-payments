@@ -11,27 +11,28 @@ const context=(name:'alpha'|'beta')=>{
  assert.match(email,/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
  return {organizationId:t.previewOrganizationId,actor:{email,role:'viewer'}};
 };
+let stage='configuration';
 async function main(){
  const store=createFactoryPreviewSupabaseStore();
  try{
-  const boundary=await store.ready();
+  stage='database boundary';const boundary=await store.ready();
   assert.equal(boundary.projectRef,FACTORY_PREVIEW_PROJECT_REF);
   assert.equal(boundary.ayfPrivateAccess,false);
-  const a=context('alpha'),b=context('beta');
+  stage='configured identity validation';const a=context('alpha'),b=context('beta');
   assert.notEqual(a.actor.email,b.actor.email);
   for(const [c,t,id,other] of [[a,tenants.alpha,alphaId,betaId],[b,tenants.beta,betaId,alphaId]] as const){
-   assert.equal(await store.clientWorkspace(other,t.portalSlug,c,false,runClientWorkspace),null);
-   assert.equal(await store.clientWorkspace(other,t.portalSlug,c,true,runClientWorkspace),null);
-   const before=await store.clientWorkspace(id,t.portalSlug,c,false,runClientWorkspace);
+   stage=t.name+' cross-tenant read';assert.equal(await store.clientWorkspace(other,t.portalSlug,c,false,runClientWorkspace),null);
+   stage=t.name+' cross-tenant write';assert.equal(await store.clientWorkspace(other,t.portalSlug,c,true,runClientWorkspace),null);
+   stage=t.name+' own viewer read';const before=await store.clientWorkspace(id,t.portalSlug,c,false,runClientWorkspace);
    assert.ok(before,'Authorized viewer read required');
-   const first=await store.clientWorkspace(id,t.portalSlug,c,true,runClientWorkspace);
+   stage=t.name+' durable submit';const first=await store.clientWorkspace(id,t.portalSlug,c,true,runClientWorkspace);
    assert.equal(first?.receipt?.state,'submitted');
-   assert.deepEqual(await store.clientWorkspace(id,t.portalSlug,c,false,runClientWorkspace),first);
-   assert.deepEqual(await store.clientWorkspace(id,t.portalSlug,c,true,runClientWorkspace),first);
+   stage=t.name+' durable readback';assert.deepEqual(await store.clientWorkspace(id,t.portalSlug,c,false,runClientWorkspace),first);
+   stage=t.name+' replay';assert.deepEqual(await store.clientWorkspace(id,t.portalSlug,c,true,runClientWorkspace),first);
    console.log(t.name+': viewer scope, durable submit, readback, replay and cross-tenant read/write denial PASS');
   }
   console.log('HOSTED SANDBOX WORKSPACE STORAGE: PASS');
   console.log('Browser rendering and interactive session acceptance: not exercised by this test.');
  }finally{await store.close()}
 }
-main().catch((e)=>{console.error('WORKSPACE ACCEPTANCE FAILED:', e?.name??'Error', e?.code??'', e?.status??'');process.exitCode=1});
+main().catch((e)=>{console.error('WORKSPACE ACCEPTANCE FAILED:', stage,e?.name??'Error', e?.code??'', e?.status??'');process.exitCode=1});
