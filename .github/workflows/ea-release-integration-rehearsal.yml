@@ -1,0 +1,130 @@
+name: EA isolated release integration
+on:
+  push:
+    branches: [ea/release-integration-20261207]
+    paths: ['.github/workflows/ea-release-integration-rehearsal.yml']
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    if: github.ref == 'refs/heads/ea/release-integration-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    outputs:
+      merged: ${{ steps.merge.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Reconcile pinned Preview and preserve Production-specific files
+        id: merge
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/ea/release-integration-20261207
+          PROD=39f832c19bdd2b70fc06f7a363b9b2dd8d29c277
+          PREVIEW=43585775c1d7a70966de24cdc3594f22255da6df
+          git fetch --no-tags origin "$PREVIEW"
+          git merge-base --is-ancestor "$PROD" HEAD
+          git config user.name "EA Release Rehearsal"
+          git config user.email "ea-release-rehearsal@users.noreply.github.com"
+          git -c core.hooksPath=/dev/null merge --no-ff --no-commit "$PREVIEW" || test -f "$(git rev-parse --git-path MERGE_HEAD)"
+          echo "Initial conflicts:"
+          git diff --name-only --diff-filter=U
+          protected=(
+            '.github/workflows/tb3-phase1-gate.yml'
+            '.github/workflows/tb3-phase2-e2e.yml'
+            'app/amanda-catherine/courses/[courseSlug]/page.tsx'
+            'app/amanda-catherine/page.tsx'
+            'app/api/ea-payments/test-checkout/route.ts'
+            'app/api/tb3/paypal/oauth-diagnostic/route.ts'
+            'app/portal/amanda-catherine/enrollment-success/page.tsx'
+            'app/tarris/agreement/page.tsx'
+            'app/tarris/book/booking-form.tsx'
+            'app/tarris/future/layout.tsx'
+            'app/tarris/future/page.tsx'
+            'app/tarris/layout.tsx'
+            'app/tarris/page.tsx'
+            'app/tarris/sign/page.tsx'
+            'app/tarris/tb3-film.tsx'
+            'components/amanda/AmandaClassesGrid.tsx'
+            'lib/amanda-catherine/class-cta-policy.ts'
+            'lib/amanda-catherine/config.ts'
+            'lib/amanda-catherine/confirmation-letters.ts'
+            'lib/amanda-catherine/course-resources.ts'
+            'lib/tb3/paypal-oauth-config.ts'
+            'lib/tb3/paypal-oauth-diagnostic.ts'
+            'lib/tb3/paypal-oauth-operator-auth.ts'
+            'lib/tb3/paypal-oauth-token.ts'
+            'playwright.tb3-phase2.config.ts'
+            'public/tb3/LOCK.txt'
+            'public/tb3/logo.png'
+            'public/tb3/merch/MOCK_HAT_RED.jpg'
+            'public/tb3/merch/MOCK_HAT_WHITE.jpg'
+            'public/tb3/merch/MOCK_HOODIE_RED.jpg'
+            'public/tb3/merch/MOCK_HOODIE_WHITE.jpg'
+            'public/tb3/merch/MOCK_HOODIE_WHITE_LOGO_DETAIL_1.jpg'
+            'public/tb3/merch/MOCK_HOODIE_WHITE_LOGO_DETAIL_2.jpg'
+            'public/tb3/merch/MOCK_SWEATSHIRT_WHITE_LOGO_DETAIL.jpg'
+            'public/tb3/merch/MOCK_TEE_LONG_RED.jpg'
+            'public/tb3/merch/MOCK_TEE_LONG_WHITE.jpg'
+            'public/tb3/merch/MOCK_TEE_SHORT_RED.jpg'
+            'public/tb3/merch/MOCK_TEE_SHORT_WHITE.jpg'
+            'public/tb3/merch/manifest.json'
+            'public/tb3/merch/tb3-drop-alert.svg'
+            'public/tb3/signature.png'
+            'scripts/test-tb3-phase1-contract.mjs'
+            'specs/tb3-phase1-20261103.md'
+            'specs/tb3-phase2-20261103.md'
+            'src/chassis/adapters/staging.adapter.ts'
+            'tests/tb3-paypal-oauth-operator-auth.test.mts'
+            'tests/tb3-phase2.spec.ts'
+          )
+          # Exact Production versions take priority in all changed Production-side files.
+          # Preview variants remain on their existing branch for separate review.
+          for path in "${protected[@]}"; do
+            git restore --source="$PROD" --staged --worktree -- "$path"
+          done
+          if test -n "$(git diff --name-only --diff-filter=U)"; then
+            echo "Unresolved conflicts outside the Production preservation manifest"
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+          git diff --cached --quiet "$PROD" -- "${protected[@]}"
+          git -c core.hooksPath=/dev/null commit -m "Integrate EA Preview while preserving all 47 Production-specific files"
+          git merge-base --is-ancestor "$PROD" HEAD
+          git merge-base --is-ancestor "$PREVIEW" HEAD
+          git diff --quiet "$PROD" HEAD -- "${protected[@]}"
+          git push origin HEAD:refs/heads/ea/release-integration-20261207
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "PRODUCTION FILE PRESERVATION: 47/47"
+          echo "INTEGRATION ONLY; NO PRODUCTION RELEASE"
+  verify:
+    needs: reconcile
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.reconcile.outputs.merged }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Isolated Factory and authorization regressions
+        run: |
+          node scripts/verify-ea-principal-certification.mjs
+          npm run test:factory-preview-delivery
+          node --import tsx --test --test-concurrency=1 tests/ea-principal-native-bricks.test.mts tests/portal-route-authorization.test.mts tests/ea-client-workspace.test.mts tests/ea-preview-workspace-actor.test.mts tests/final-nine.test.mts tests/capture-family.test.mts tests/content-family.test.mts
+      - name: Client-specific regression checks
+        run: |
+          node --import tsx --test tests/tb3-paypal-oauth-operator-auth.test.mts tests/amanda-wiring.test.mts
+          node scripts/test-tb3-phase1-contract.mjs
+      - name: Compile candidate without Production credentials
+        run: npm run build
