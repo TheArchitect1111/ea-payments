@@ -9,5 +9,7 @@ if(process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='preview'&&process.env.VER
  if(hosted.status!==0||hosted.error){console.error('Hosted synthetic client acceptance failed');process.exit(1);}
  const handoff=spawnSync(process.execPath,['--import','tsx','scripts/verify-hosted-principal-handoff.mts'],{stdio:'inherit',timeout:90000});
  if(handoff.status!==0||handoff.error){console.error('Autonomous handoff acceptance failed');process.exit(1);}
+ const vision=spawnSync(process.execPath,['--import','tsx','scripts/verify-hosted-principal-vision.mts'],{stdio:'inherit',timeout:150000});
+ if(vision.status!==0||vision.error){console.error('Image-driven acceptance failed');process.exit(1);}
 
 }
