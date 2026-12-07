@@ -13,5 +13,7 @@ if(process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='preview'&&process.env.VER
  if(mapping.status!==0||mapping.error){console.error('Requirement mapping regression failed');process.exit(1);}
  const vision=spawnSync(process.execPath,['--import','tsx','scripts/verify-hosted-principal-vision.mts'],{stdio:'inherit',timeout:300000});
  if(vision.status!==0||vision.error){console.error('Image-driven acceptance failed');process.exit(1);}
+ const delivery=spawnSync(process.execPath,['--import','tsx','scripts/verify-stage4-delivery.mts'],{stdio:'inherit',timeout:120000});
+ if(delivery.status!==0||delivery.error){console.error('Stage 4 synthetic delivery rehearsal failed');process.exit(1);}
 
 }

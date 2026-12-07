@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 import type {Data} from '@measured/puck';
 import {buildPrincipalWebsiteDraft} from '@/lib/factory-principal-presentation.mjs';
+import s from '@/app/factory-preview/principal-assembly/principal.module.css';
 import { cookies } from 'next/headers';
 import ClientWorkspace from './ClientWorkspace';
 import { notFound, redirect } from 'next/navigation';
@@ -36,9 +37,9 @@ export default async function FactoryDeliveryPage({ params,searchParams }: {
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
-      {solution&&website&&<><section aria-label="Approved website design" className="mb-8 overflow-hidden rounded-xl border">
+      {solution&&website&&<><section aria-label="Approved website design" className={s.previewStage} style={{marginBottom:32}}><div className={s.websiteFrame} data-layout={solution.website.presentation.layout} data-tone={solution.website.presentation.tone} data-density={solution.website.presentation.density}>
        <ExperiencePreview title={solution.website.brand} data={website} footerLabel="Approved fictional website review"/>
-      </section>
+      </div></section>
       <section id="client-workspace" className="mb-8 rounded-xl border p-5 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-widest">Protected fictional client delivery</p>
         <h2 className="mt-3 text-3xl font-semibold">{solution.portal.headline}</h2><p className="mt-2">{solution.portal.description}</p>
