@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import {createFactoryPreviewSupabaseStore,FACTORY_PREVIEW_PROJECT_REF} from '../lib/factory-preview-supabase-store.mjs';
 import {runClientWorkspace} from '../lib/ea-client-workspace';
 import {FACTORY_PREVIEW_CERTIFICATION_TENANTS as tenants} from '../lib/factory-preview-certification-tenants';
-const required=['EA_FACTORY_PREVIEW_DATABASE_URL','EA_FACTORY_PREVIEW_CONTEXT_SECRET','EA_FACTORY_PREVIEW_DATABASE_CA_PEM','EA_FACTORY_PREVIEW_IDENTITIES'];
+const required=['EA_FACTORY_PREVIEW_DATABASE_URL','EA_FACTORY_PREVIEW_CONTEXT_SECRET','EA_FACTORY_PREVIEW_DATABASE_CA_PEM'];
 if(required.some(k=>!process.env[k]?.trim()))throw Error('Required Preview-only configuration unavailable; no operation performed.');
-const configured=JSON.parse(process.env.EA_FACTORY_PREVIEW_IDENTITIES!);
+
 const alphaId='proj-syn-1796423140129-7xoero',betaId='proj-syn-beta-cert-20261206';
 const context=(name:'alpha'|'beta')=>{
- const t=tenants[name],email=String(configured[name]?.email??'').trim().toLowerCase();
+ const t=tenants[name],email='principal-acceptance-'+name+'@ea.invalid';
  assert.match(email,/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
  return {organizationId:t.previewOrganizationId,actor:{email,role:'viewer'}};
 };
+if(process.env.VERCEL!=='1'||process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!=='ea/principal-execution-20261207')throw Error('Protected Preview build required');
 let stage='configuration';
 async function main(){
  const store=createFactoryPreviewSupabaseStore();
