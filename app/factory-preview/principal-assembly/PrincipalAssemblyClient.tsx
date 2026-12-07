@@ -3,6 +3,7 @@ import {useEffect,useState,type FormEvent} from 'react';
 import type {Data} from '@measured/puck';
 import PrincipalSupervision from './PrincipalSupervision';
 import PrincipalRuntime from './PrincipalRuntime';
+import PrincipalNativeBricks from './PrincipalNativeBricks';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 import s from './principal.module.css';
 import {fictionalReference} from './fictional-references';
@@ -145,6 +146,7 @@ function Studio({projectId,onChangeProject}:{projectId:string;onChangeProject:(i
       <button className={s.secondary} type="button" disabled={busy||!valid} onClick={resume}>Resume work orders</button>
       {executionStatus&&<p className={s.status} role="status" style={{marginTop:12}}>{executionStatus.replaceAll('-',' ')}</p>}
      </section>
+     <PrincipalNativeBricks projectId={projectId} onVerified={()=>setRevision(v=>v+1)}/>
      <PrincipalRuntime projectId={projectId}/>
     </>}
    </div>
