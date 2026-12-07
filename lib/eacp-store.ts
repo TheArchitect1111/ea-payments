@@ -3,6 +3,7 @@ import os from 'node:os';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { getAirtableApiKey } from './integration-env';
+import { createEACPTransactionalStore } from './eacp-transactional-store.mjs';
 import type { EACPApprovalRecord, EACPAuditEvent, EACPCodexHandoffRecord, EACPLaunchRecord } from './eacp-launch';
 import { createFactoryPreviewSupabaseStore } from './factory-preview-supabase-store.mjs';
 import { resolveFactoryPreviewOrganizationId } from './factory-synthetic-project-access.mjs';
@@ -123,12 +124,31 @@ function getFactoryPreviewEACPStore(context?: EACPStoreContext) {
   return factoryPreviewEACPStore;
 }
 
+let productionTransactionalStore: ReturnType<typeof createEACPTransactionalStore> | undefined;
+function getProductionTransactionalStore() {
+  if (process.env.VERCEL !== '1' || process.env.VERCEL_ENV !== 'production' ||
+      process.env.EACP_PRODUCTION_STORAGE !== 'postgres' || isolatedTest) return null;
+  productionTransactionalStore ??= createEACPTransactionalStore();
+  return productionTransactionalStore;
+}
+
+async function readTransactionalStore(store: ReturnType<typeof createEACPTransactionalStore>): Promise<EACPStoreData> {
+  try {
+    return await store.read() as EACPStoreData;
+  } catch {
+    throw new EACPPersistenceConfigurationError('Transactional EACP storage unavailable; fallback refused.');
+  }
+}
+
 export async function readEACPStore(context?: EACPStoreContext): Promise<EACPStoreData> {
   const previewStore = getFactoryPreviewEACPStore(context);
   if (previewStore) {
     const data = await previewStore.readEACPStore(context);
     return data ? normalizeStore(data as Partial<EACPStoreData>) : structuredClone(DEFAULT_STORE);
   }
+
+  const transactional = getProductionTransactionalStore();
+  if (transactional) return readTransactionalStore(transactional);
 
   const airtable = await readAirtableStore();
   if (airtable) return airtable;
@@ -163,6 +183,21 @@ export async function writeEACPStore(data: EACPStoreData, expectedVersion?: numb
     return;
   }
 
+  const transactional = getProductionTransactionalStore();
+  if (transactional) {
+    try {
+      await transactional.write(data, expectedVersion);
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'EACP_STORE_CONFLICT') {
+        throw new EACPStoreConflictError();
+      }
+      throw new EACPPersistenceConfigurationError('Transactional EACP write refused or unavailable.');
+    }
+    return;
+  }
+  if (requiresDurablePersistence() && !isolatedTest) {
+    throw new EACPPersistenceConfigurationError('Legacy Airtable EACP writes disabled; transactional cutover required.');
+  }
   const wroteAirtable = await writeAirtableStore(data, expectedVersion);
   if (wroteAirtable) return;
 
@@ -303,7 +338,7 @@ function requiresDurablePersistence() {
 /** Live Principal requires the actual durable approval, never a local fallback. */
 export async function readDurableProductionEACPStore():Promise<EACPStoreData>{
  if(process.env.VERCEL!=='1'||process.env.VERCEL_ENV!=='production')throw new EACPPersistenceConfigurationError();
- const store=await readAirtableStore();
- if(!store)throw new EACPPersistenceConfigurationError('Durable launch approval unavailable');
- return store;
+ const transactional=getProductionTransactionalStore();
+ if(!transactional)throw new EACPPersistenceConfigurationError('Live Principal requires transactional EACP storage.');
+ return readTransactionalStore(transactional);
 }
