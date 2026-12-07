@@ -41,14 +41,14 @@ export async function POST(request: NextRequest) {
     if (!eligible(initial)) return response({ error: 'Project unavailable' }, 404);
     const claimed = await withFactoryProjectClaim(projectId, async () => {
       const project = await scopedStore.getProject(projectId, scope);
-      if (!eligible(project)) return response({ error: 'Project unavailable' }, 404);
+      if (!project || !eligible(project)) return response({ error: 'Project unavailable' }, 404);
       if (project.status !== 'ACTIVE') return response({ error: 'Project is paused or inactive' }, 409);
       const prior = project.state?.modules?.dashboard?.principalDraft;
       if (prior?.digest === digest) return response({ ok: true, replay: true, digest, plan, revision: project.revision });
       // Do not overwrite a different draft without a separate future approval flow.
       if (prior) return response({ error: 'Existing draft requires review before replacement' }, 409);
       const saved = await scopedStore.updateModuleState(projectId, 'dashboard', { principalDraft: { digest, plan } }, scope);
-      if (!eligible(saved)) return response({ error: 'Project unavailable' }, 404);
+      if (!saved || !eligible(saved)) return response({ error: 'Project unavailable' }, 404);
       return response({ ok: true, replay: false, digest, plan, revision: saved.revision }, 201);
     });
     return claimed.acquired ? claimed.result : response({ error: 'Project busy; retry after reload' }, 409);
