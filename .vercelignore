@@ -33,6 +33,8 @@ scripts/run-people-phase2c-local-cert.mjs
 scripts/integrated-runtime/
 sesGrid*
 sName=*
-tests/
+tests/*
+!tests/final-nine.test.mts
+!tests/ea-principal-native-bricks.test.mts
 scripts/runtime-cert-*
 scripts/test-factory-synthetic-workflow.mjs
