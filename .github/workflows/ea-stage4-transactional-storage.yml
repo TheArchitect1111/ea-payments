@@ -1,0 +1,54 @@
+name: EA Stage 4 transactional storage acceptance
+on:
+  push:
+    branches: [ea/stage4-transactional-storage-20261207]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ea-stage4-transactional
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_admin
+          POSTGRES_DB: eacp_stage4_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Provision disposable database
+        env:
+          PGPASSWORD: disposable_test_admin
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: eacp_stage4_test
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "create role ea_eacp_runtime login password 'disposable_test_runtime' nosuperuser nocreatedb nocreaterole nobypassrls;"
+          psql -v ON_ERROR_STOP=1 -f scripts/sql/eacp-transactional-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          begin;
+          insert into ea_eacp.store(id,version,payload) values(1,1,'{"version":1,"updatedAt":"synthetic","launches":[{"id":"preserved"}],"approvals":[],"codexHandoffs":[],"auditEvents":[]}');
+          insert into ea_eacp.history(version,payload) select version,payload from ea_eacp.store;
+          commit;
+          SQL
+      - name: Atomic write acceptance
+        env:
+          EACP_TEST_DATABASE_URL: postgresql://ea_eacp_runtime:disposable_test_runtime@localhost:5432/eacp_stage4_test
+        run: node --test tests/eacp-transactional-store.test.mjs
+      - run: npm run test:factory-preview-supabase
+      - run: npm run test:factory-preview-delivery
+      - run: node --import tsx --test tests/ea-principal-live-policy.test.mts
+      - run: npm run build
