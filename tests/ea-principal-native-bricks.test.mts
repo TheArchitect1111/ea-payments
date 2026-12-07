@@ -7,11 +7,15 @@ const fixture=(suffix='alpha')=>{
 };
 test('native shared engine generates, reviews, responds and denies unauthorized reads',async()=>{
  const p=fixture(),e=await runPrincipalNativeBrickAcceptance(p);
- assert.equal(Object.keys(e.checks).length,8);
+ assert.equal(Object.keys(e.checks).length,11);
  assert.ok(Object.values(e.checks).every(Boolean));
- assert.equal(Object.keys(e.records).length,4);
+ assert.equal(Object.keys(e.records).length,9);
  assert.equal(e.releaseAuthorized,false);
- assert.ok(e.pending.includes('simplifi'));assert.ok(e.pending.includes('dashboard'));
+ assert.deepEqual(e.pending,[]);
+ assert.deepEqual(e.dashboard,{draftCount:1,updateCount:1,captureCount:1,routedCount:1});
+ assert.ok(!JSON.stringify(e).includes('example.invalid'));
+ assert.ok(!JSON.stringify(e).includes('"email"'));
+ assert.equal(e.checks.simplifiCapture,true);assert.equal(e.checks.dashboardContent,true);
  p.state.principalNativeBricks=JSON.parse(JSON.stringify(e));
  assert.deepEqual(await runPrincipalNativeBrickAcceptance(p),e);
 });
@@ -31,4 +35,11 @@ test('two projects have separate records; cross-tenant record tampering is rejec
  assert.ok(Object.keys(first.records).every(id=>!Object.hasOwn(second.records,id)));
  a.state.principalNativeBricks={...first,records:second.records};
  await assert.rejects(runPrincipalNativeBrickAcceptance(a),/Tenant mismatch/);
+});
+
+test('Simplifi is not provisioned when absent from approved plan',async()=>{
+ const p=fixture();p.state.principalAssembly.plan.bricks.pop();
+ const e=await runPrincipalNativeBrickAcceptance(p);
+ assert.equal(Object.keys(e.records).length,6);assert.equal(Object.keys(e.checks).length,9);
+ assert.equal(e.dashboard.captureCount,0);assert.equal(e.checks.simplifiCapture,undefined);
 });
