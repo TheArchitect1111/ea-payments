@@ -7,6 +7,7 @@ import { withFactoryProjectClaim } from '@/lib/factory-project-claim';
 import { MODULE_IDS, CHASSIS_STANDARD_MODULE_IDS, getModuleDefinition, moduleHref, type ModuleId } from '@/lib/modules/registry';
 import { critiqueScreenshotWithConfiguredProvider } from '@/lib/experience-creation/vision-critic-provider';
 import { composeDirectedWebsite, puckContainsFeatureCards } from '@/lib/layout-composer';
+import { drainPrincipalExecution } from '@/lib/ea-principal-execution.mjs';
 import { compileFactoryPlan } from '@/lib/factory-principal-plan.mjs';
 import { readPrincipalImage, interpretPrincipalVision, mergePrincipalMappings } from '@/lib/factory-principal-vision.mjs';
 
@@ -107,7 +108,14 @@ export async function POST(request: NextRequest) {
           plan:planned.plan,mapping,releaseAuthorized:false,visualFidelityVerified:false,functionalVerification:false};
         const saved=await store.savePrincipalAssembly(id,p.revision,assembly,scope);
         if(!saved||!scoped(saved,id,scope.organizationId))return response({error:'Assembly save unavailable'},503);
-        return response({assembly:saved.state.principalAssembly,replay:false,revision:saved.revision},201);
+        // Attempt the internal work queue after the draft is durable. Interrupted work can be resumed via the execution route.
+        let executionStatus='queued';
+        try{
+          const result=await drainPrincipalExecution(()=>store.advancePrincipalWork(id,scope,catalog,standard));
+          executionStatus=result?.status??'review-required';
+        }catch{executionStatus='interrupted-resumable';}
+        const latest=await store.getProject(id,scope);
+        return response({assembly:saved.state.principalAssembly,replay:false,revision:latest?.revision??saved.revision,executionStatus},201);
       });
       return claimed.acquired?claimed.result:response({error:'Project busy'},409);
     } finally {await store.close();}
