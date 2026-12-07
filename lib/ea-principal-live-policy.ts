@@ -19,7 +19,7 @@ export type LivePayload=z.infer<typeof Payload>;
 export function livePrincipalEnabled(env:NodeJS.ProcessEnv=process.env){return env.VERCEL==='1'&&env.VERCEL_ENV==='production'&&env.EA_FACTORY_PRINCIPAL_LIVE_ENABLED==='1'&&env.EA_FACTORY_PREVIEW_STORAGE!=='1';}
 function ordered(v:any):any{return Array.isArray(v)?v.map(ordered):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([,x])=>x!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,ordered(x)])):v}
 export const liveDigest=(v:unknown)=>createHash('sha256').update(JSON.stringify(ordered(v))).digest('hex');
-export const liveRecordId=(s:Pick<LiveScope,'organizationId'|'projectId'>)=>'principal-live-'+liveDigest([s.organizationId,s.projectId]);
+export const liveRecordId=(s:Pick<LiveScope,'organizationId'|'projectId'>)=>'principal-live-'+liveDigest(s.projectId);
 export const livePageId=(p:LivePayload)=>'exp-home-principal-'+liveDigest([p.scope.organizationId,p.scope.projectId,p.websiteDigest]).slice(0,32);
 export function buildLivePrincipalWebsite(solution:FactorySolution,slug:string):Data{
  const s=FactorySolutionSnapshot.parse(solution);Slug.parse(slug);

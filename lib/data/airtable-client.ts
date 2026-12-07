@@ -87,6 +87,8 @@ export type AirtableQueryOptions = {
   maxRecords?: number;
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
+  fresh?: boolean;
+  strict?: boolean;
 };
 
 export async function airtableQuery(
@@ -111,6 +113,7 @@ export async function airtableQuery(
 
     if (!res.ok) {
       const text = await res.text();
+      if (options.strict) throw new Error('Durable Airtable read unavailable');
       if (res.status === 404 || text.includes('INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND')) {
         return [];
       }
@@ -118,10 +121,11 @@ export async function airtableQuery(
     }
 
     const data = (await res.json()) as { records?: AirtableRecord[] };
+    if(options.strict&&!Array.isArray(data.records))throw Error('Invalid durable Airtable response');
     return data.records ?? [];
   };
 
-  if (!AIRTABLE_CACHEABLE_READ_TABLES.has(table)) return executeQuery();
+  if (options.fresh || options.strict || !AIRTABLE_CACHEABLE_READ_TABLES.has(table)) return executeQuery();
   return airtableReadCache.get(url.toString(), executeQuery);
 }
 

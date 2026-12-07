@@ -9,7 +9,7 @@
 import type { Data } from '@measured/puck';
 import {buildLivePrincipalWebsite,liveDigest,livePrincipalEnabled,type LiveScope} from '@/lib/ea-principal-live-policy';
 import {FactorySolutionSnapshot,type FactorySolution} from '@/lib/factory-preview-delivery-artifact';
-import {loadStudioRecordFromAirtable} from '@/lib/creative-studio/persistence';
+import {loadStudioRecordStrict,saveStudioRecordStrict,listStudioRecordsStrict} from '@/lib/creative-studio/persistence';
 import { airtableConfigured } from '@/lib/data/airtable-client';
 import {
   getExperiencePage,
@@ -330,24 +330,30 @@ export function preparePrincipalWebsitePublication(input:WebsitePortalProvisionI
  return {puckData,websiteDigest,directorReview,directorGate,site};
 }
 
+export async function findPrincipalPublishedSiteStrict(organizationId:string,slug:string){
+ const rows=await listStudioRecordsStrict<ExperiencePage>('experience',organizationId);
+ const pages=rows.filter(p=>p?.organizationId===organizationId&&p.portalSlug===slug&&p.status==='published'&&p.puckData);
+ if(pages.length>1)throw Error('Multiple existing published pages require review');
+ return pages[0]??null;
+}
 async function publishReviewedPrincipalWebsite(input:WebsitePortalProvisionInput):Promise<WebsitePublishGateResult>{
  const release=input.principalRelease!;
  if(!livePrincipalEnabled())return {ok:false,error:'Live Principal publication disabled'};
  const ready=preparePrincipalWebsitePublication(input);
  if(!ready.directorGate.ok)return {ok:false,error:ready.directorGate.error,directorGate:ready.directorGate,directorReview:ready.directorReview};
- const slug=release.scope.portalSlug,org=await findOrganizationByPortalSlug(slug);
+ const slug=release.scope.portalSlug,org=await findOrganizationByPortalSlug(slug,{fresh:true});
  if(!org||org.status!=='Active'||org.id!==release.scope.organizationId||org.clientRecordId!==release.scope.clientRecordId)return {ok:false,error:'Live organization mismatch'};
  // Read the durable approval again at the actual publication boundary.
  const {checkedLiveRecord,liveRecordId,livePageId}=await import('@/lib/ea-principal-live-policy');
- const raw=await loadStudioRecordFromAirtable('media',liveRecordId(release.scope));
+ const raw=await loadStudioRecordStrict('media',liveRecordId(release.scope),release.scope.organizationId);
  const approved=checkedLiveRecord(raw,release.scope);
  if(approved.status!=='publishing'||approved.payload.websiteDigest!==ready.websiteDigest||livePageId(approved.payload)!==release.pageId||liveDigest(approved.payload.solution)!==liveDigest(release.solution))return {ok:false,error:'Durable release approval mismatch'};
- const existing=await findPublishedSitePage(slug);
+ const existing=await findPrincipalPublishedSiteStrict(org.id,slug);
  if(existing&&existing.id!==release.pageId)return {ok:false,error:'Existing website preserved'};
  const page:ExperiencePage={id:release.pageId,organizationId:org.id,portalSlug:slug,title:'Home',status:'published',puckData:ready.puckData,updatedAt:new Date().toISOString(),publishedAt:existing?.publishedAt||new Date().toISOString(),previewPath:previewPathForPage(slug,release.pageId)};
  if(existing&&liveDigest(existing.puckData)!==ready.websiteDigest)return {ok:false,error:'Published content changed; review required'};
- if(!existing)await saveExperiencePage(page);
- const durable=await loadStudioRecordFromAirtable<ExperiencePage>('experience',release.pageId);
+ if(!existing)await saveStudioRecordStrict({recordType:'experience',id:page.id,organizationId:org.id,title:page.title,payload:page,expected:null});
+ const durable=await loadStudioRecordStrict<ExperiencePage>('experience',release.pageId,org.id);
  if(!durable||durable.organizationId!==org.id||durable.portalSlug!==slug||durable.status!=='published'||liveDigest(durable.puckData)!==ready.websiteDigest)return {ok:false,error:'Published page readback mismatch'};
  return {ok:true,pageId:release.pageId,siteUrl:siteUrlForSlug(slug),previewPath:page.previewPath,directorGate:ready.directorGate,directorReview:ready.directorReview,compositionSignature:ready.websiteDigest};
 }

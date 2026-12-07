@@ -1,6 +1,8 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   airtableConfigured,
+  airtableCreate,
+  airtableUpdate,
   airtableQuery,
   airtableUpsertByField,
   escapeAirtableString,
@@ -269,4 +271,47 @@ export async function listAllStudioRecords<T>(
     console.error('[creative-studio] Airtable list-all failed:', err);
     return fromMemory;
   }
+}
+
+/** Strict release-boundary reads never use memory or the Airtable TTL cache,
+ * and distinguish a missing record from an unavailable provider. */
+async function strictStudioRow(recordType:'campaign'|'brand'|'media'|'experience',id:string){
+ if(!airtableConfigured())throw Error('Durable storage unavailable');
+ const key=studioRecordKey(recordType,id);
+ const rows=await airtableQuery(TABLE,{filterByFormula:`{Record Key}='${escapeAirtableString(key)}'`,maxRecords:2,fresh:true,strict:true});
+ if(rows.length>1)throw Error('Duplicate durable records');
+ const row=rows[0];
+ if(!row)return null;
+ if(row.fields['Record Key']!==key||typeof row.fields['Payload JSON']!=='string'||!row.fields['Payload JSON'].trim())throw Error('Malformed durable record');
+ return {row,payload:decodePayload<any>(row.fields['Payload JSON'])};
+}
+export async function loadStudioRecordStrict<T>(recordType:'campaign'|'brand'|'media'|'experience',id:string,organizationId?:string):Promise<T|null>{
+ const found=await strictStudioRow(recordType,id);
+ if(!found)return null;
+ if(organizationId&&found.row.fields['Organization ID']!==organizationId)throw Error('Durable record tenant mismatch');
+ return found.payload as T;
+}
+const stable=(v:any):string=>JSON.stringify(v,(_key,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+/** Caller must hold the existing distributed project/tenant lease. */
+export async function saveStudioRecordStrict(input:{recordType:'campaign'|'brand'|'media'|'experience';id:string;organizationId:string;title:string;payload:unknown;expected:unknown}){
+ const current=await strictStudioRow(input.recordType,input.id);
+ if(current&&current.row.fields['Organization ID']!==input.organizationId)throw Error('Durable record tenant mismatch');
+ if(stable(current?.payload??null)!==stable(input.expected))throw Error('Durable record changed');
+ const fields={'Record Key':studioRecordKey(input.recordType,input.id),'Record Type':RECORD_TYPE_LABEL[input.recordType],'Organization ID':input.organizationId,Title:input.title,'Payload JSON':encodePayload(input.payload),'Updated At':new Date().toISOString()};
+ const row=current?await airtableUpdate(TABLE,current.row.id,fields,true):await airtableCreate(TABLE,fields,true);
+ if(!row)throw Error('Durable write unavailable');
+ const after=await loadStudioRecordStrict(input.recordType,input.id,input.organizationId);
+ if(stable(after)!==stable(input.payload))throw Error('Durable record readback mismatch');
+ clearStudioMemoryKey(input.recordType,input.id);
+ return after;
+}
+/** Bounded fail-closed inventory; never assume an incomplete list means no live page. */
+export async function listStudioRecordsStrict<T>(recordType:'experience',organizationId:string):Promise<T[]>{
+ if(!airtableConfigured())throw Error('Durable storage unavailable');
+ const rows=await airtableQuery(TABLE,{filterByFormula:`AND({Record Type}='${RECORD_TYPE_LABEL[recordType]}',{Organization ID}='${escapeAirtableString(organizationId)}')`,maxRecords:100,fresh:true,strict:true});
+ if(rows.length>=100)throw Error('Tenant inventory exceeds bounded review');
+ return rows.map(row=>{
+  if(row.fields['Organization ID']!==organizationId||typeof row.fields['Payload JSON']!=='string')throw Error('Durable record tenant mismatch');
+  return decodePayload<T>(row.fields['Payload JSON']);
+ });
 }

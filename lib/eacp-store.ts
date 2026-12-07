@@ -265,3 +265,11 @@ function normalizeStore(parsed: Partial<EACPStoreData>): EACPStoreData {
 function requiresDurablePersistence() {
   return process.env.VERCEL === '1' || process.env.VERCEL === 'true';
 }
+
+/** Live Principal requires the actual durable approval, never a local fallback. */
+export async function readDurableProductionEACPStore():Promise<EACPStoreData>{
+ if(process.env.VERCEL!=='1'||process.env.VERCEL_ENV!=='production')throw new EACPPersistenceConfigurationError();
+ const store=await readAirtableStore();
+ if(!store)throw new EACPPersistenceConfigurationError('Durable launch approval unavailable');
+ return store;
+}

@@ -3,10 +3,10 @@ import {z} from 'zod';
 import {getOrganizationById,findOrganizationByPortalSlug} from '@/lib/organizations';
 import {findMembership} from '@/lib/memberships';
 import {getClientByRecordId} from '@/lib/airtable';
-import {getFactoryProject,verifyFactoryProjectDurable} from '@/lib/factory-project-store';
-import {getEACPLaunch} from '@/lib/eacp-launch';
+import {type FactoryProject,verifyFactoryProjectDurable} from '@/lib/factory-project-store';
+import {readDurableProductionEACPStore} from '@/lib/eacp-store';
 import {getControlPlaneReleaseState,registerFactoryWiredControlPlane} from '@/lib/control-plane-bridge';
-import {loadStudioRecordFromAirtable,saveStudioRecord} from '@/lib/creative-studio/persistence';
+import {loadStudioRecordStrict,saveStudioRecordStrict} from '@/lib/creative-studio/persistence';
 import {withFactoryProjectClaim} from '@/lib/factory-project-claim';
 import {requireClientFactoryAssembly} from '@/lib/modules/client-factory-assembly';
 import {ensureTenantFoundation} from '@/lib/tenant-foundation';
@@ -17,7 +17,7 @@ import {buildDefaultMemberHome,savePortalMemberHome,getPortalMemberHome,type Por
 import {publicPortalLoginUrl,publicPortalUrl} from '@/lib/ctp-portal-host';
 import {persistFactoryFulfillment} from '@/lib/factory-fulfillment';
 import {isSiteQuarantined} from '@/lib/site-quarantine';
-import {findPublishedSitePage,publishWebsiteThroughDirectorGate,preparePrincipalWebsitePublication} from '@/lib/website-publish-gate';
+import {findPrincipalPublishedSiteStrict,publishWebsiteThroughDirectorGate,preparePrincipalWebsitePublication} from '@/lib/website-publish-gate';
 import {buildFactorySolutionSnapshot} from '@/lib/factory-preview-delivery-artifact';
 import {assemblePrincipalFromImages} from '@/lib/ea-principal-image-assembly';
 import {readPrincipalImage} from '@/lib/factory-principal-vision.mjs';
@@ -31,32 +31,31 @@ const fail=(message:string)=>{throw Error(message)};
 export async function resolveLivePrincipalContext(input:{organizationId:string;projectId:string},email:string){
  if(!livePrincipalEnabled())fail('Live principal disabled');
  if(!/^rec[A-Za-z0-9]{3,}$/.test(input.organizationId)||!email||!/^[-A-Za-z0-9]{3,96}$/.test(input.projectId)||/^proj-syn-|^synthetic-|^preview-/i.test(input.projectId))fail('Invalid live project scope');
- const org=await getOrganizationById(input.organizationId);
+ const org=await getOrganizationById(input.organizationId,{fresh:true});
  if(!org||org.status!=='Active'||org.id!==input.organizationId||!org.portalSlug||!org.clientRecordId)throw Error('Active onboarded organization required');
  const actor=norm(email),membership=await findMembership(actor,org.id);
  if(!membership||membership.organizationId!==org.id||norm(membership.userEmail)!==actor||membership.status!=='active'||!['admin','owner'].includes(membership.role))fail('Active tenant administrator required');
- const [client,bySlug,project]=await Promise.all([getClientByRecordId(org.clientRecordId),findOrganizationByPortalSlug(org.portalSlug),getFactoryProject(input.projectId)]);
+ const [client,bySlug,project]=await Promise.all([getClientByRecordId(org.clientRecordId),findOrganizationByPortalSlug(org.portalSlug,{fresh:true}),loadStudioRecordStrict<FactoryProject>('media','factory-project-'+input.projectId,'ea-factory')]);
  if(!client||client.id!==org.clientRecordId||client.portalAccessStatus!=='Active'||client.portalSlug!==org.portalSlug||bySlug?.id!==org.id)throw Error('Active client portal binding required');
  const member=await findMembership(client.email,org.id);
  if(!member||member.organizationId!==org.id||member.status!=='active'||norm(member.userEmail)!==norm(client.email))fail('Client membership not active');
- if(!project||project.id!==input.projectId||!project.launchId||!await verifyFactoryProjectDurable(project.id)||!['UNDER_REVIEW','COMPLETE','QA','PUBLISHED','PUBLISHING'].includes(project.pipelineStatus))throw Error('Durable reviewed Factory project required');
+ if(!project||project.id!==input.projectId||!project.launchId||!['UNDER_REVIEW','COMPLETE','QA','PUBLISHED','PUBLISHING'].includes(project.pipelineStatus))throw Error('Durable reviewed Factory project required');
  const names=[org.name,client.clientName,client.organization??''].map(norm);
  if(!names.includes(norm(project.client))||project.fulfillment?.portal.organizationId&&project.fulfillment.portal.organizationId!==org.id)fail('Project client binding mismatch');
- const launch=await getEACPLaunch(project.launchId);
- if(!launch||launch.id!==project.launchId||norm(launch.client)!==norm(project.client)||launch.approvalRecord.status!=='approved'||!['approved','building','built','deployed'].includes(launch.status))fail('Approved launch required');
+ const launch=(await readDurableProductionEACPStore()).launches.find(l=>l.id===project.launchId);
+ if(!launch||launch.id!==project.launchId||norm(launch.client)!==norm(project.client)||launch.approvalRecord.status!=='approved'||!['approved','building','ready-for-deployment','deployed'].includes(launch.status))fail('Approved launch required');
  const scope=PrincipalLiveScope.parse({organizationId:org.id,projectId:project.id,portalSlug:org.portalSlug,clientRecordId:client.id,launchId:project.launchId});
  if(isSiteQuarantined(scope.portalSlug))fail('Site is quarantined');
  return {scope,actor,project,org,client};
 }
 type Context=Awaited<ReturnType<typeof resolveLivePrincipalContext>>;
 async function read(c:Context){
- const raw=await loadStudioRecordFromAirtable<LiveRecord>('media',liveRecordId(c.scope));
+ const raw=await loadStudioRecordStrict<LiveRecord>('media',liveRecordId(c.scope),c.scope.organizationId);
  return raw?checkedLiveRecord(raw,c.scope):null;
 }
-async function save(c:Context,r:LiveRecord){
+async function save(c:Context,r:LiveRecord,expected:LiveRecord|null){
  const value=checkedLiveRecord(r,c.scope);
- const out=await saveStudioRecord({recordType:'media',id:liveRecordId(c.scope),organizationId:c.scope.organizationId,title:'Reviewed Principal solution',payload:value});
- if(!out.ok||!out.persistedToAirtable)fail('Durable review storage unavailable');
+ await saveStudioRecordStrict({recordType:'media',id:liveRecordId(c.scope),organizationId:c.scope.organizationId,title:'Reviewed Principal solution',payload:value,expected});
  const actual=await read(c);
  if(!actual||liveDigest(actual)!==liveDigest(value))fail('Review storage readback mismatch');
  return value;
@@ -78,7 +77,7 @@ async function result(c:Context,r:LiveRecord|null){
 export async function getLivePrincipal(c:Context){return result(c,await read(c))}
 export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'|'release',body:FormData|{digest:string;reviewed?:boolean},oidc?:string){
  // One durable project lease covers all state transitions, including resumed installation.
- const claimed=await withFactoryProjectClaim('principal-live-'+liveDigest(c.scope.organizationId),async()=>{
+ const tenantClaim=await withFactoryProjectClaim('principal-live-tenant-'+liveDigest(c.scope.organizationId),async()=>withFactoryProjectClaim('principal-live-project-'+liveDigest(c.scope.projectId),async()=>{
   const current=await resolveLivePrincipalContext(c.scope,c.actor);
   let prior=await read(current);
   if(action==='assemble'){
@@ -99,7 +98,7 @@ export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'
    const solution=buildFactorySolutionSnapshot(assembly,current.scope.organizationId,current.scope.projectId);
    const {plan}=await preflight(current,solution);
    const payload={scope:current.scope,solution,admitted:[...plan.admitted].sort(),websiteDigest:liveDigest(buildLivePrincipalWebsite(solution,current.scope.portalSlug)),packagePurchased:current.client.packagePurchased,commerceOfferId:current.client.commerceOfferId};
-   prior=await save(current,createLiveRecord(payload,current.actor));
+   prior=await save(current,createLiveRecord(payload,current.actor),null);
    return result(current,prior);
   }
   if(!prior||body instanceof FormData)throw Error('Review package required');
@@ -107,7 +106,7 @@ export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'
   if(action==='approve'){
    const review=preparePrincipalWebsitePublication(websiteInput(current,prior));
    if(!review.directorGate.ok)throw Error('Experience Director approval required');
-   return result(current,await save(current,approveLiveRecord(prior,current.scope,current.actor,requested,body.reviewed===true)));
+   return result(current,await save(current,approveLiveRecord(prior,current.scope,current.actor,requested,body.reviewed===true),prior));
   }
   const record=canReleaseLiveRecord(prior,current.scope,requested);
   if(record.status==='published')return result(current,record);
@@ -118,11 +117,11 @@ export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'
   if(!control.ok||!control.ready)throw Error('Control Plane release gates not ready');
   const review=preparePrincipalWebsitePublication(websiteInput(current,record));
   if(!review.directorGate.ok||review.websiteDigest!==record.payload.websiteDigest)throw Error('Reviewed website no longer passes');
-  const existing=await findPublishedSitePage(current.scope.portalSlug);
+  const existing=await findPrincipalPublishedSiteStrict(current.scope.organizationId,current.scope.portalSlug);
   if(existing&&existing.id!==livePageId(record.payload))throw Error('Existing live website preserved');
   const {plan,installation}=await preflight(current,record.payload.solution);
   if(!same(plan.admitted,record.payload.admitted))throw Error('Approved module set changed');
-  await save(current,{...record,status:'publishing'});
+  const publishing=await save(current,{...record,status:'publishing'},record);
   if(installation==='install'){
    const installed=await ensureTenantFoundation({portalSlug:current.scope.portalSlug,clientName:current.client.clientName,organizationName:current.org.name,clientRecordId:current.client.id,packagePurchased:current.client.packagePurchased,commerceOfferId:current.client.commerceOfferId,requestedModuleIds:record.payload.admitted,assemblyMode:'certified'});
    if(installed.orgId!==current.scope.organizationId||!installed.assemblyEvidence)throw Error('Certified installation identity mismatch');
@@ -135,7 +134,7 @@ export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'
    const home={...buildDefaultMemberHome({portalSlug:slug,organizationId:org,organizationName:current.org.name}),purpose:record.payload.solution.portal.description,talkingPoint:record.payload.solution.portal.headline,tiles:record.payload.solution.portal.modules.map(m=>m.name).slice(0,8)};
    await savePortalMemberHome(home);
   }
-  const savedHome=await loadStudioRecordFromAirtable<PortalMemberHome>('experience','member-home-'+slug);
+  const savedHome=await loadStudioRecordStrict<PortalMemberHome>('experience','member-home-'+slug,org);
   if(savedHome?.organizationId!==org||savedHome.portalSlug!==slug)throw Error('Durable member home not verified');
   const site=await publishWebsiteThroughDirectorGate(websiteInput(current,record));
   if(!site.ok||!site.siteUrl||site.pageId!==livePageId(record.payload)||!site.directorGate?.ok)throw Error('Website publication not verified');
@@ -143,8 +142,8 @@ export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'
   if(!bridge.ok)throw Error('Monitoring registration not verified');
   const fulfillment=await persistFactoryFulfillment({projectId:current.scope.projectId,websiteStatus:'live',websiteUrl:site.siteUrl,previewPath:site.previewPath,portalSlug:slug,organizationId:org,portalUrl:publicPortalUrl(slug),portalLoginUrl:publicPortalLoginUrl(slug),portalProvisioned:true,loginCtaPresent:true,memberHomeSaved:true,directorGateVerified:true,controlPlane:{verified:true,manifestRecordId:bridge.manifestRecordId,governanceRecordId:bridge.governanceRecordId,acceptanceRecordId:bridge.acceptanceRecordId}});
   if(fulfillment.status!=='verified'||!await verifyFactoryProjectDurable(current.scope.projectId))throw Error('Durable fulfillment incomplete');
-  return result(current,await save(current,{...record,status:'published',siteUrl:site.siteUrl}));
- });
- if(!claimed.acquired)throw Error('Tenant operation already running');
- return claimed.result;
+  return result(current,await save(current,{...record,status:'published',siteUrl:site.siteUrl},publishing));
+ }));
+ if(!tenantClaim.acquired||!tenantClaim.result.acquired)throw Error('Tenant or project operation already running');
+ return tenantClaim.result.result;
 }

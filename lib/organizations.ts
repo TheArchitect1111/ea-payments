@@ -70,7 +70,7 @@ function mapOrganization(record: AirtableRecord): Organization {
   };
 }
 
-export async function getOrganizationById(orgId: string): Promise<Organization | null> {
+export async function getOrganizationById(orgId: string,options?:{fresh?:boolean}): Promise<Organization | null> {
   if (!platformStoreConfigured() || orgId.startsWith('org_')) {
     return null;
   }
@@ -78,7 +78,7 @@ export async function getOrganizationById(orgId: string): Promise<Organization |
   const records = await platformQuery(
     ORGANIZATIONS_TABLE,
     `RECORD_ID()='${orgId.replace(/'/g, "\\'")}'`,
-    1,
+    1,options,
   );
   if (!records[0]) return null;
   const org = mapOrganization(records[0]);
@@ -106,7 +106,7 @@ export async function listOrganizations(options?: {
 }
 
 export async function findOrganizationByPortalSlug(
-  portalSlug: string,
+  portalSlug: string,options?:{fresh?:boolean},
 ): Promise<Organization | null> {
   if (!platformStoreConfigured()) return null;
 
@@ -118,7 +118,7 @@ export async function findOrganizationByPortalSlug(
     const bySlug = await platformQuery(
       ORGANIZATIONS_TABLE,
       `LOWER({Slug})='${safe}'`,
-      1,
+      1,options,
     );
     if (bySlug[0]) return mapOrganization(bySlug[0]);
   } catch (err) {
@@ -130,7 +130,7 @@ export async function findOrganizationByPortalSlug(
     const byPortal = await platformQuery(
       ORGANIZATIONS_TABLE,
       `LOWER({Portal Slug})='${safe}'`,
-      1,
+      1,options,
     );
     return byPortal[0] ? mapOrganization(byPortal[0]) : null;
   } catch (err) {

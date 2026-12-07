@@ -44,9 +44,9 @@ export function authHeaders(): Record<string, string> {
 export async function platformQuery(
   table: string,
   filterByFormula?: string,
-  maxRecords = 100,
+  maxRecords = 100,options?:{fresh?:boolean},
 ): Promise<AirtableRecord[]> {
-  return airtableQuery(table, { filterByFormula, maxRecords });
+  return airtableQuery(table, { filterByFormula, maxRecords, fresh:options?.fresh,strict:options?.fresh });
 }
 
 export async function platformCreate(
