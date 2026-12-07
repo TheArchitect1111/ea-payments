@@ -3,4 +3,9 @@ if(process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='preview'&&process.env.VER
  const result=spawnSync(process.execPath,['--import','tsx','--test','--test-concurrency=1','tests/final-nine.test.mts','tests/capture-family.test.mts','tests/content-family.test.mts','tests/ea-principal-native-bricks.test.mts','tests/portal-route-authorization.test.mts','tests/ea-client-workspace.test.mts'],{stdio:'inherit',timeout:90000});
  if(result.status!==0||result.error){console.error('Native Brick regression failed');process.exit(1);}
  console.log('Native Brick shared-engine regression passed');
+ // Explicit synthetic acceptance rehearsal for this Preview branch only.
+ // Never executed on Production or ordinary builds. No credentials printed.
+ const hosted=spawnSync(process.execPath,['--import','tsx','scripts/verify-hosted-client-workspace.mts'],{stdio:'inherit',timeout:90000});
+ if(hosted.status!==0||hosted.error){console.error('Hosted synthetic client acceptance failed');process.exit(1);}
+
 }
