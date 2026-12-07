@@ -1,0 +1,348 @@
+[
+  {
+    "project_id": "proj-syn-stage2-harbor-20261207",
+    "website": {
+      "puckData": {
+        "root": {
+          "props": {
+            "title": "Fictional Harbor Studio",
+            "accentColor": "#D2B48C",
+            "primaryColor": "#2F4F4F"
+          }
+        },
+        "zones": {},
+        "content": [
+          {
+            "type": "EASiteNav",
+            "props": {
+              "id": "principal-0",
+              "brand": "Fictional Harbor Studio",
+              "links": [
+                {
+                  "href": "#principal-about",
+                  "label": "A clearer path forward"
+                }
+              ],
+              "ctaHref": "#principal-contact",
+              "ctaLabel": "Explore the studio",
+              "brandNote": ""
+            }
+          },
+          {
+            "type": "EAHero",
+            "props": {
+              "id": "principal-1",
+              "focal": "center",
+              "title": "Build a clearer future.",
+              "ctaHref": "#principal-contact",
+              "eyebrow": "Fictional Harbor Studio",
+              "variant": "threshold",
+              "ctaLabel": "Explore the studio",
+              "imageUrl": "",
+              "subtitle": "A fictional planning studio"
+            }
+          },
+          {
+            "type": "EATextSection",
+            "props": {
+              "id": "principal-2",
+              "body": "Dashboard · Marketing drafts · Project updates",
+              "label": "about",
+              "scale": "md",
+              "title": "A clearer path forward",
+              "variant": "default",
+              "anchorId": "principal-about",
+              "accentValue": "",
+              "accentCaption": ""
+            }
+          },
+          {
+            "type": "EATextSection",
+            "props": {
+              "id": "principal-3",
+              "body": "Review the assembled portal in this protected Preview.",
+              "label": "Next step",
+              "scale": "md",
+              "title": "Explore the workspace",
+              "variant": "default",
+              "anchorId": "principal-contact",
+              "accentValue": "",
+              "accentCaption": ""
+            }
+          },
+          {
+            "type": "EASiteFooter",
+            "props": {
+              "id": "principal-4",
+              "note": "Fictional Preview only",
+              "brand": "Fictional Harbor Studio",
+              "address": "",
+              "columns": [
+                {
+                  "links": [
+                    {
+                      "href": "#principal-about",
+                      "label": "A clearer path forward"
+                    }
+                  ],
+                  "title": "Explore"
+                }
+              ],
+              "tagline": "Internal design draft",
+              "returnHref": "#top",
+              "returnLabel": "Back to top"
+            }
+          }
+        ]
+      },
+      "presentation": {
+        "tone": "light",
+        "layout": "split",
+        "density": "comfortable",
+        "ctaLabel": "Explore the studio",
+        "sections": [
+          {
+            "body": "Dashboard · Marketing drafts · Project updates",
+            "kind": "about",
+            "title": "A clearer path forward"
+          }
+        ]
+      },
+      "compositionSignature": "d931e8d43dcbb7bc457ac9ac82d5fb147bbaf41d1a10eb655ad4c528e2248fc0"
+    },
+    "portal": {
+      "bricks": [
+        {
+          "id": "amplifi",
+          "href": "/portal/ea-factory-stage2-fixture/amplifi",
+          "name": "Amplifi™",
+          "availability": "preview-standard-unverified",
+          "requiredRole": "guest"
+        },
+        {
+          "id": "dashboard",
+          "href": "/portal/ea-factory-stage2-fixture",
+          "name": "Dashboard",
+          "availability": "preview-standard-unverified",
+          "requiredRole": "guest"
+        },
+        {
+          "id": "update-hub",
+          "href": "/portal/ea-factory-stage2-fixture/updates",
+          "name": "Update Hub™",
+          "availability": "preview-standard-unverified",
+          "requiredRole": "guest"
+        }
+      ],
+      "headline": "Your planning desk",
+      "accentColor": "#DCE6F0",
+      "description": "Access your marketing draft review and project updates in one place.",
+      "presentation": {
+        "tone": "light",
+        "layout": "sidebar",
+        "density": "comfortable",
+        "navigation": [
+          "dashboard",
+          "amplifi",
+          "update-hub"
+        ]
+      },
+      "primaryColor": "#1F3A57"
+    },
+    "dashboard": {
+      "draftCount": 1,
+      "routedCount": 0,
+      "updateCount": 1,
+      "captureCount": 0
+    },
+    "assembly_digest": "eec40e14df44e748a06249bc35b8703b1065d650d6674c7bb9b8957763b3e849",
+    "artifact_digest": "fb134f3481e5b6f3c51621bbe036c3a7949a945ed9eeab2a95b9dcf54c8ea4ba",
+    "records": [
+      {
+        "body": "Amplifi content draft\\n\\nA fictional studio helps businesses plan their next steps.\\n\\nApproval required before publication.",
+        "state": "ready",
+        "title": "Fictional marketing draft",
+        "module": "amplifi"
+      },
+      {
+        "body": "Internal review complete.",
+        "state": "responded",
+        "title": "Fictional update",
+        "module": "update-hub"
+      }
+    ]
+  },
+  {
+    "project_id": "proj-syn-stage2-horizon-20261207",
+    "website": {
+      "puckData": {
+        "root": {
+          "props": {
+            "title": "Fictional Horizon Studio",
+            "accentColor": "#d6b87e",
+            "primaryColor": "#244663"
+          }
+        },
+        "zones": {},
+        "content": [
+          {
+            "type": "EASiteNav",
+            "props": {
+              "id": "principal-0",
+              "brand": "Fictional Horizon Studio",
+              "links": [
+                {
+                  "href": "#principal-about",
+                  "label": "A clearer path forward"
+                }
+              ],
+              "ctaHref": "#principal-contact",
+              "ctaLabel": "Explore the studio",
+              "brandNote": ""
+            }
+          },
+          {
+            "type": "EAHero",
+            "props": {
+              "id": "principal-1",
+              "focal": "center",
+              "title": "Make progress visible.",
+              "ctaHref": "#principal-contact",
+              "eyebrow": "Fictional Horizon Studio",
+              "variant": "threshold",
+              "ctaLabel": "Explore the studio",
+              "imageUrl": "",
+              "subtitle": "A fictional business workshop"
+            }
+          },
+          {
+            "type": "EATextSection",
+            "props": {
+              "id": "principal-2",
+              "body": "Dashboard · Marketing drafts · Project updates",
+              "label": "about",
+              "scale": "md",
+              "title": "A clearer path forward",
+              "variant": "default",
+              "anchorId": "principal-about",
+              "accentValue": "",
+              "accentCaption": ""
+            }
+          },
+          {
+            "type": "EATextSection",
+            "props": {
+              "id": "principal-3",
+              "body": "Review the assembled portal in this protected Preview.",
+              "label": "Next step",
+              "scale": "md",
+              "title": "Explore the workspace",
+              "variant": "default",
+              "anchorId": "principal-contact",
+              "accentValue": "",
+              "accentCaption": ""
+            }
+          },
+          {
+            "type": "EASiteFooter",
+            "props": {
+              "id": "principal-4",
+              "note": "Fictional Preview only",
+              "brand": "Fictional Horizon Studio",
+              "address": "",
+              "columns": [
+                {
+                  "links": [
+                    {
+                      "href": "#principal-about",
+                      "label": "A clearer path forward"
+                    }
+                  ],
+                  "title": "Explore"
+                }
+              ],
+              "tagline": "Internal design draft",
+              "returnHref": "#top",
+              "returnLabel": "Back to top"
+            }
+          }
+        ]
+      },
+      "presentation": {
+        "tone": "dark",
+        "layout": "split",
+        "density": "comfortable",
+        "ctaLabel": "Explore the studio",
+        "sections": [
+          {
+            "body": "Dashboard · Marketing drafts · Project updates",
+            "kind": "about",
+            "title": "A clearer path forward"
+          }
+        ]
+      },
+      "compositionSignature": "47739bed4719213d4058d409a6df260efc6966f46883d5bebc7c59c2ea75980f"
+    },
+    "portal": {
+      "bricks": [
+        {
+          "id": "amplifi",
+          "href": "/portal/ea-factory-preview-synthetic/amplifi",
+          "name": "Amplifi™",
+          "availability": "preview-standard-unverified",
+          "requiredRole": "guest"
+        },
+        {
+          "id": "dashboard",
+          "href": "/portal/ea-factory-preview-synthetic",
+          "name": "Dashboard",
+          "availability": "preview-standard-unverified",
+          "requiredRole": "guest"
+        },
+        {
+          "id": "update-hub",
+          "href": "/portal/ea-factory-preview-synthetic/updates",
+          "name": "Update Hub™",
+          "availability": "preview-standard-unverified",
+          "requiredRole": "guest"
+        }
+      ],
+      "headline": "Your workspace",
+      "accentColor": "#D6E4F0",
+      "description": "Access marketing draft review and project updates to stay informed and collaborate effectively.",
+      "presentation": {
+        "tone": "light",
+        "layout": "sidebar",
+        "density": "comfortable",
+        "navigation": [
+          "dashboard",
+          "amplifi",
+          "update-hub"
+        ]
+      },
+      "primaryColor": "#2C3E50"
+    },
+    "dashboard": {
+      "draftCount": 1,
+      "routedCount": 0,
+      "updateCount": 1,
+      "captureCount": 0
+    },
+    "assembly_digest": "278da7d172e2c04ba1848c1eb46f38b45def863f6505d313939dda44f3f59c30",
+    "artifact_digest": "e611ebe3070750f7801858d114094e660dcf9cc97183e32aa5b133f4daddbf7f",
+    "records": [
+      {
+        "body": "Amplifi content draft\\n\\nA fictional studio helps businesses plan their next steps.\\n\\nApproval required before publication.",
+        "state": "ready",
+        "title": "Fictional marketing draft",
+        "module": "amplifi"
+      },
+      {
+        "body": "Internal review complete.",
+        "state": "responded",
+        "title": "Fictional update",
+        "module": "update-hub"
+      }
+    ]
+  }
+]

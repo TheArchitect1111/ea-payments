@@ -1,0 +1,28 @@
+name: EA Stage 3 independent browser quality
+on:
+  push:
+    branches: [ea/release-integration-20261207]
+    paths: ['scripts/verify-stage3-browser.mjs','tests/fixtures/stage2-hosted-solutions.json','.github/workflows/ea-stage3-quality.yml','app/factory-preview/principal-assembly/**']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verify-stage3-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage3-quality
+          path: artifacts/stage3-quality/
+          retention-days: 7
