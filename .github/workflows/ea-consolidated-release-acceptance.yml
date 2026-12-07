@@ -1,0 +1,71 @@
+name: EA consolidated release acceptance
+on:
+  push:
+    branches: [ea/release-integration-20261207]
+    paths-ignore: ['docs/release-evidence/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ea-integration-acceptance
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    if: github.ref == 'refs/heads/ea/release-integration-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify release ancestry and exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor 39f832c19bdd2b70fc06f7a363b9b2dd8d29c277 HEAD
+          git merge-base --is-ancestor 43585775c1d7a70966de24cdc3594f22255da6df HEAD
+      - name: Factory and storage regressions
+        id: factory
+        continue-on-error: true
+        run: |
+          node scripts/verify-ea-principal-certification.mjs
+          npm run test:factory-preview-delivery
+          npm run test:factory-preview-supabase
+      - name: Bricks and access boundaries
+        id: bricks
+        continue-on-error: true
+        run: |
+          node --import tsx --test --test-concurrency=1 tests/ea-principal-native-bricks.test.mts tests/portal-route-authorization.test.mts tests/ea-client-workspace.test.mts tests/ea-preview-workspace-actor.test.mts tests/final-nine.test.mts tests/capture-family.test.mts tests/content-family.test.mts tests/final-nine-http.test.mts tests/content-http-routes.test.mts tests/capture-customer-routes.test.mts
+      - name: Existing clients
+        id: clients
+        continue-on-error: true
+        run: |
+          set +e
+          node --import tsx --test tests/tb3-paypal-oauth-operator-auth.test.mts tests/amanda-wiring.test.mts
+          a=$?
+          node scripts/test-tb3-phase1-contract.mjs
+          b=$?
+          if grep -n 'success=true&paid=' components/amanda/AmandaClassesGrid.tsx lib/amanda-catherine/class-cta-policy.ts; then exit 1; fi
+          test "$a" -eq 0 && test "$b" -eq 0
+      - name: Compile without Production credentials
+        id: compile
+        continue-on-error: true
+        run: npm run build
+      - name: Consolidated decision
+        if: always()
+        shell: bash
+        run: |
+          echo "Factory: ${{ steps.factory.outcome }}"
+          echo "Bricks and authorization: ${{ steps.bricks.outcome }}"
+          echo "Existing client regression: ${{ steps.clients.outcome }}"
+          echo "Compilation: ${{ steps.compile.outcome }}"
+          echo "No independent hosted browser/visual review or live release is certified by this job."
+          test "${{ steps.factory.outcome }}" = success
+          test "${{ steps.bricks.outcome }}" = success
+          test "${{ steps.clients.outcome }}" = success
+          test "${{ steps.compile.outcome }}" = success
