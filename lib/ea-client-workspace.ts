@@ -13,5 +13,5 @@ export async function runClientWorkspace(tenant:BrickTenant,prior:Record<string,
  if(submit)await api.saveFinal(tenant,'update-hub',request,'member');
  const rows=await api.listFinal(tenant,'update-hub','member');
  if(rows.length>1||rows.some(r=>r.key!==key||r.title!==request.title||r.body!==request.body||r.state!=='submitted'||r.visibility!=='member'))throw Error('Unexpected workspace receipt');
- return {records,receipt:rows[0]?{title:rows[0].title,state:rows[0].state}:null};
+ return {records:JSON.parse(JSON.stringify(records)) as Record<string,BrickTenant>,receipt:rows[0]?{title:rows[0].title,state:rows[0].state}:null};
 }
