@@ -1,11 +1,13 @@
 import {createFinalFamily,type FinalFamilyPorts,type FinalKind} from './bricks/final-family-engine';
+import {createCaptureFamily} from './bricks/capture-family-engine';
+import {createContentFamily} from './bricks/content-family-engine';
 import {createAssemblyPlan} from './modules/assembly';
 import type {BrickTenant} from './bricks/durable';
 
 type ScopedProject={projectId:string;organizationId:string;portalSlug:string;status:string;state:Record<string,any>};
-type NativeEvidence={version:1;assemblyDigest:string;scope:'sandbox-native-engine';releaseAuthorized:false;records:Record<string,BrickTenant>;checks:Record<string,boolean>;pending:string[]};
+type NativeEvidence={version:2;assemblyDigest:string;scope:'sandbox-native-engine';releaseAuthorized:false;records:Record<string,BrickTenant>;checks:Record<string,boolean>;pending:string[];dashboard:{draftCount:number;updateCount:number;captureCount:number;routedCount:number}};
 const allowedKinds=new Set<FinalKind>(['amplifi','update-hub']);
-const keyOk=/^final-(?:index-)?[a-f0-9]{64}$/;
+const keyOk=/^(?:final-(?:index-)?|content-(?:index-)?|capture-(?:simplifi-|track-))[a-f0-9]{64}$/;
 const copy=<T>(v:T):T=>JSON.parse(JSON.stringify(v)) as T;
 
 /** Run the existing FinalFamily engine with an isolated transaction-local data port.
@@ -19,19 +21,59 @@ export async function runPrincipalNativeBrickAcceptance(project:ScopedProject):P
  if(plan.blocked||!['dashboard','amplifi','update-hub'].every(id=>plan.admitted.includes(id as typeof plan.admitted[number])))throw Error('Certified module admission required');
  const tenant={organizationId:project.organizationId,portalSlug:project.portalSlug};
  const prior=project.state.principalNativeBricks as NativeEvidence|undefined;
- if(prior&&(prior.version!==1||prior.assemblyDigest!==a.requestDigest||prior.releaseAuthorized!==false||prior.scope!=='sandbox-native-engine'||!prior.records||Array.isArray(prior.records)))throw Error('Native acceptance state requires review');
+ if(prior&&(![1,2].includes(prior.version)||prior.assemblyDigest!==a.requestDigest||prior.releaseAuthorized!==false||prior.scope!=='sandbox-native-engine'||!prior.records||Array.isArray(prior.records)))throw Error('Native acceptance state requires review');
  const records:Record<string,BrickTenant>=prior?copy(prior.records):{};
  const scoped=(t:BrickTenant)=>{if(t.organizationId!==tenant.organizationId||t.portalSlug!==tenant.portalSlug)throw Error('Tenant mismatch');};
  const validateId=(id:string)=>{if(!keyOk.test(id))throw Error('Invalid Brick record identifier');};
  for(const [id,row] of Object.entries(records)){validateId(id);scoped(row);}
- if(Object.keys(records).length>4)throw Error('Unexpected Native Brick records');
+ if(Object.keys(records).length>9)throw Error('Unexpected Native Brick records');
  let writes=0;
  const ports:FinalFamilyPorts={
   async admit(t,k){scoped(t);if(!allowedKinds.has(k)||!plan.admitted.includes(k))throw Error('Module admission required');},
   async read<T extends BrickTenant>(t:BrickTenant,id:string){scoped(t);validateId(id);const row=records[id];if(row)scoped(row);return row?copy(row) as T:null;},
-  async write<T extends BrickTenant>(t:BrickTenant,id:string,row:T){scoped(t);validateId(id);scoped(row);if(!records[id]&&Object.keys(records).length>=4)throw Error('Record capacity reached');records[id]=copy(row);writes++;return copy(row);}
+  async write<T extends BrickTenant>(t:BrickTenant,id:string,row:T){scoped(t);validateId(id);scoped(row);if(!records[id]&&Object.keys(records).length>=9)throw Error('Record capacity reached');records[id]=copy(row);writes++;return copy(row);}
  };
  const api=createFinalFamily(ports);
+ const content=createContentFamily({
+  ...ports,async admit(t,k){scoped(t);if(k!=='dashboard'||!plan.admitted.includes(k))throw Error('Dashboard admission required');}
+ });
+ const dashboardDefault=await content.contentDefaults(tenant,'dashboard');
+ const dashboardRead=await content.readContent(tenant,'dashboard','welcome','member');
+ const dashboardRows=await content.listContent(tenant,'dashboard','member');
+ const dashboardContent=dashboardDefault.id===dashboardRead.id&&dashboardRows.length===1&&dashboardRead.state==='ready';
+ let captureCount=0,routedCount=0,simplifiCapture=true,simplifiReplay=true;
+ // Only a fixed, non-contactable fictional identity may enter this internal test.
+ // The capture engine requires an email field; never persist that field in Preview.
+ // Rehydrate the same fixed fixture only when invoking the existing engine.
+ if(plan.admitted.includes('simplifi')){
+  const fixtureContact='principal-fixture@example.invalid';
+  const capture=createCaptureFamily({
+   async admit(t,k){scoped(t);if(k!=='simplifi'||!plan.admitted.includes(k))throw Error('Simplifi admission required');},
+   async read<T extends BrickTenant>(t:BrickTenant,id:string){
+    scoped(t);validateId(id);if(!id.startsWith('capture-'))throw Error('Capture port denied');
+    const row=records[id];if(!row)return null;scoped(row);
+    return copy(id.startsWith('capture-simplifi-')?{...row,email:fixtureContact}:row) as T;
+   },
+   async write<T extends BrickTenant>(t:BrickTenant,id:string,row:T){
+    scoped(t);scoped(row);validateId(id);if(!id.startsWith('capture-'))throw Error('Capture port denied');
+    const clean={...row} as T & {email?:string};
+    if(id.startsWith('capture-simplifi-')&&clean.email!==fixtureContact)throw Error('Only fixed fictional capture allowed');
+    delete clean.email;
+    if(!records[id]&&Object.keys(records).length>=9)throw Error('Record capacity reached');
+    records[id]=copy(clean);writes++;return copy(row);
+   }
+  });
+  const input={identity:'principal-fictional-opportunity-v1',requestId:'principal-fixture-v1',email:fixtureContact,name:'Fictional Studio',payload:{title:'Review a fictional growth opportunity'}};
+  const first=await capture.submitCapture(tenant,'simplifi',input);
+  const before=writes;
+  const duplicate=await capture.submitCapture(tenant,'simplifi',input);
+  simplifiReplay=duplicate.id===first.id&&writes===before;
+  const routed=await capture.progressCapture(tenant,'simplifi',input.identity);
+  const readback=await capture.readCapture(tenant,'simplifi',input.identity);
+  const tracking=Object.entries(records).filter(([id])=>id.startsWith('capture-track-'));
+  simplifiCapture=routed.id===first.id&&readback.state==='routed'&&readback.outcome==='magnifi-review'&&readback.confirmationSent===false&&tracking.length===2;
+  captureCount=1;routedCount=Number(simplifiCapture);
+ }
  const key='principal-native-acceptance-v1';
  const input={key,title:'Fictional marketing draft',sourceText:'A fictional studio helps businesses plan their next steps.'};
  const draft=await api.generateFinal(tenant,'amplifi',input,'staff');
@@ -57,9 +99,10 @@ export async function runPrincipalNativeBrickAcceptance(project:ScopedProject):P
   amplifiGeneration:draft.id===ready.id&&draft.body.includes(input.sourceText),
   amplifiReview:readDraft.state==='ready'&&ready.state==='ready',
   updateHubWorkflow:update.id===response.id&&readUpdate.state==='responded'&&readUpdate.reply==='Internal test response only.',
-  durablePortReadback:Object.keys(records).length===4&&drafts.length===1&&updates.length===1&&drafts[0].id===readDraft.id&&updates[0].id===readUpdate.id,
-  replay:draftReplay,crossTenantDenied,staffOnlyDenied
+  durablePortReadback:Object.keys(records).length===(plan.admitted.includes('simplifi')?9:6)&&drafts.length===1&&updates.length===1&&drafts[0].id===readDraft.id&&updates[0].id===readUpdate.id,
+  replay:draftReplay,crossTenantDenied,staffOnlyDenied,dashboardContent,
+  ...(plan.admitted.includes('simplifi')?{simplifiCapture,simplifiReplay}:{})
  };
  if(!Object.values(checks).every(Boolean))throw Error('Native Brick acceptance failed');
- return {version:1,assemblyDigest:a.requestDigest,scope:'sandbox-native-engine',releaseAuthorized:false,records,checks,pending:plan.admitted.filter(id=>!['amplifi','update-hub'].includes(id))};
+ return {version:2,assemblyDigest:a.requestDigest,scope:'sandbox-native-engine',releaseAuthorized:false,records,checks,pending:plan.admitted.filter(id=>!['amplifi','update-hub','dashboard','simplifi'].includes(id)),dashboard:{draftCount:drafts.length,updateCount:updates.length,captureCount,routedCount}};
 }
