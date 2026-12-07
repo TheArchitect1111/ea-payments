@@ -30,7 +30,7 @@ function row(organizationId, projectId, state = {}) {
   };
 }
 
-function fakePool({ membership = { role: 'admin', status: 'active' }, boundary = {}, migrationPresent = true } = {}) {
+function fakePool({ membership = { role: 'admin', status: 'active' }, boundary = {}, migrationPresent = true, simulateAudit = false } = {}) {
   const calls = [];
   const projects = new Map();
   return {
@@ -89,7 +89,10 @@ function fakePool({ membership = { role: 'admin', status: 'active' }, boundary =
             projects.set(`${organizationId}:${projectId}`, updated);
             return { rows: [updated] };
           }
-          if (normalized.startsWith('select event_id, project_id')) return { rows: [] };
+          if (normalized.startsWith('select event_id, project_id')) {
+            const p=projects.get(`${values[0]}:${values[1]}`);
+            return {rows:simulateAudit&&p?Array.from({length:p.revision},(_,i)=>({organization_id:p.organization_id,project_id:p.project_id,revision:i+1,action:i===0?'created':'module-updated',created_at:p.created_at})):[]};
+          }
           return { rows: [] };
         },
         release() {},
@@ -232,4 +235,26 @@ test('Principal supervision snapshot uses admin tenant scope and does not mutate
   assert.equal(pool.calls.slice(start).some(c=>c.sql.startsWith('update ')),false);
   assert.equal(await store.readPrincipalSnapshot(id,{organizationId:'org_preview_tenant-b',actor:{email:'b@example.invalid'}}),null);
   await assert.rejects(makeStore(fakePool({membership:{role:'staff',status:'active'}})).readPrincipalSnapshot(id,contextA),/sufficient role/);
+});
+
+test('atomic Principal advancement persists a resumable internal queue without granting portal access',async()=>{
+  const pool=fakePool({simulateAudit:true}),store=makeStore(pool),id='proj-syn-principal-work';
+  const standard=['dashboard','amplifi','update-hub'];
+  const project=await store.createProject({...contextA,projectId:id,portalSlug:'tenant-a',state:{}});
+  const assembly={projectId:id,organizationId:contextA.organizationId,status:'assembled-draft-review-required',requestDigest:'a'.repeat(64),releaseAuthorized:false,functionalVerification:false,visualFidelityVerified:false,
+    designEvidence:{website:{sha256:'b'.repeat(64)},portal:{sha256:'c'.repeat(64)}},
+    website:{compositionSignature:'fixture',puckData:{content:[{type:'EAHero',props:{}}]}},portal:{bricks:standard.map(id=>({id}))},
+    plan:{bricks:standard,chassis:{profile:'canonical-portal',standardModules:standard},requirements:['Dashboard'],workOrders:[{id:'verify-designs',dependsOn:[]},{id:'website',dependsOn:['verify-designs']},{id:'portal',dependsOn:['verify-designs']},...standard.map(id=>({id:'brick-'+id,dependsOn:['portal']})),{id:'quality',dependsOn:['website','portal',...standard.map(id=>'brick-'+id)]}]},
+    mapping:{coverage:[{index:0,modules:['dashboard']}],missing:[],modules:standard}};
+  await store.savePrincipalAssembly(id,project.revision,assembly,contextA);
+  assert.equal((await store.advancePrincipalWork(id,contextA,standard,standard)).execution.completed.length,1);
+  const reopened=makeStore(pool);
+  for(let i=0;i<3;i++)await reopened.advancePrincipalWork(id,contextA,standard,standard);
+  const final=await reopened.getProject(id,contextA);
+  assert.equal(final.revision,6);assert.equal(final.state.principalExecution.status,'configuration-staged-review-required');
+  assert.equal(final.state.principalExecution.releaseAuthorized,false);
+  assert.equal((await reopened.advancePrincipalWork(id,contextA,standard,standard)).changed,false);
+  assert.equal(await reopened.advancePrincipalWork(id,{organizationId:'org_preview_tenant-b',actor:{email:'b@example.invalid'}},standard,standard),null);
+  assert.equal((await reopened.getProject(id,contextA)).revision,6);
+  assert.equal(final.state.modules?.dashboard?.lastCheckpoint,undefined);
 });
