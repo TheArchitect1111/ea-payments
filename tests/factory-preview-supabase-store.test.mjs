@@ -257,4 +257,16 @@ test('atomic Principal advancement persists a resumable internal queue without g
   assert.equal(await reopened.advancePrincipalWork(id,{organizationId:'org_preview_tenant-b',actor:{email:'b@example.invalid'}},standard,standard),null);
   assert.equal((await reopened.getProject(id,contextA)).revision,6);
   assert.equal(final.state.modules?.dashboard?.lastCheckpoint,undefined);
+  const activated=await reopened.applyPrincipalRuntime(id,contextA,standard,standard,{kind:'activate'});
+  assert.equal(activated.status,'active');
+  const saved=await reopened.applyPrincipalRuntime(id,contextA,standard,standard,{kind:'save-draft',id:'sample-draft',body:'Fictional content'});
+  assert.equal(saved.runtime.projection.draftCount,1);
+  const replay=await reopened.applyPrincipalRuntime(id,contextA,standard,standard,{kind:'save-draft',id:'sample-draft',body:'Fictional content'});
+  assert.equal(replay.changed,false);
+  const other=await reopened.applyPrincipalRuntime(id,{organizationId:'org_preview_tenant-b',actor:{email:'b@example.invalid'}},standard,standard,{kind:'activate'});
+  assert.equal(other,null);
+  const restored=await makeStore(pool).getProject(id,contextA);
+  assert.equal(restored.state.principalRuntime.drafts.length,1);
+  assert.equal(restored.state.principalRuntime.releaseAuthorized,false);
+
 });
