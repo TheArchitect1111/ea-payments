@@ -46,7 +46,7 @@ const PREFIX = 'gzip:v1:';
 
 function encodeStore(data: EACPStoreData): string {
   const json = JSON.stringify(data);
-  const payload = isolatedTest
+  const payload = isolatedTest || json.length > 90000
     ? PREFIX + gzipSync(Buffer.from(json, 'utf8')).toString('base64')
     : json;
   if (payload.length > 95000) {
@@ -132,6 +132,11 @@ export async function readEACPStore(context?: EACPStoreContext): Promise<EACPSto
 
   const airtable = await readAirtableStore();
   if (airtable) return airtable;
+  if (requiresDurablePersistence()) {
+    throw new EACPPersistenceConfigurationError(
+      'Durable EACP storage unavailable; local fallback refused.'
+    );
+  }
 
   try {
     const raw = await readFile(STORE_FILE, 'utf8');
@@ -194,7 +199,7 @@ async function readAirtableStore(): Promise<EACPStoreData | null> {
 
   try {
     const params = new URLSearchParams({
-      maxRecords: '1',
+      maxRecords: '2',
       filterByFormula: `{${AIRTABLE_KEY_FIELD}}='${STORE_RECORD_KEY}'`,
     });
     const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(AIRTABLE_TABLE)}?${params}`, {
@@ -203,8 +208,10 @@ async function readAirtableStore(): Promise<EACPStoreData | null> {
     });
     if (!res.ok) return null;
     const data = await res.json() as { records?: Array<{ fields?: Record<string, unknown> }> };
-    const payload = data.records?.[0]?.fields?.[AIRTABLE_PAYLOAD_FIELD];
-    if (typeof payload !== 'string') return structuredClone(DEFAULT_STORE);
+    if (!Array.isArray(data.records) || data.records.length > 1) return null;
+    if (data.records.length === 0) return structuredClone(DEFAULT_STORE);
+    const payload = data.records[0]?.fields?.[AIRTABLE_PAYLOAD_FIELD];
+    if (typeof payload !== 'string') return null;
     return normalizeStore(decodeStore(payload));
   } catch {
     return null;
@@ -259,15 +266,18 @@ async function readFileStore(): Promise<EACPStoreData> {
 
 async function findAirtableStoreRecord(key: string): Promise<string | null> {
   const params = new URLSearchParams({
-    maxRecords: '1',
+    maxRecords: '2',
     filterByFormula: `{${AIRTABLE_KEY_FIELD}}='${STORE_RECORD_KEY}'`,
   });
   const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(AIRTABLE_TABLE ?? '')}?${params}`, {
     headers: { Authorization: `Bearer ${key}` },
     cache: 'no-store',
   });
-  if (!res.ok) return null;
+  if (!res.ok) throw new Error('EACP record lookup failed');
   const data = await res.json() as { records?: Array<{ id: string }> };
+  if (!Array.isArray(data.records) || data.records.length > 1) {
+    throw new Error('EACP record integrity failure');
+  }
   return data.records?.[0]?.id ?? null;
 }
 
