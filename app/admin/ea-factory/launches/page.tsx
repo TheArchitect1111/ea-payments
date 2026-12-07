@@ -112,7 +112,7 @@ export default async function EACPLaunchesPage() {
             />
           </div>
         ) : null}
-        <LaunchesClient initialLaunches={launches} previewMode={previewMode} />
+        <LaunchesClient initialLaunches={launches} previewMode={previewMode} principalEnabled={previewMode && process.env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED === '1'} />
       </div>
     </main>
   );
