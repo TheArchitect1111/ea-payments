@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import ClientWorkspace from './ClientWorkspace';
 import { notFound, redirect } from 'next/navigation';
 import { readFactoryPreviewClientDelivery } from '@/lib/factory-preview-client-delivery';
 import { FactoryDeliveryArtifact } from '@/lib/factory-preview-delivery-artifact';
@@ -32,6 +33,7 @@ export default async function FactoryDeliveryPage({ params }: {
           <p className="whitespace-pre-wrap break-words">{document.body}</p>
         </article>
       ))}
+      {process.env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED==='1'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/principal-execution-20261207'&&<ClientWorkspace projectId={projectId}/>}
     </main>
   );
 }
