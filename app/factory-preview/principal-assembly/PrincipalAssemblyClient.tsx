@@ -4,14 +4,15 @@ import type {Data} from '@measured/puck';
 import PrincipalSupervision from './PrincipalSupervision';
 import PrincipalRuntime from './PrincipalRuntime';
 import PrincipalNativeBricks from './PrincipalNativeBricks';
+import PrincipalPortalPreview,{type PortalDesign,type NativePreview} from './PrincipalPortalPreview';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 import s from './principal.module.css';
 import {fictionalReference} from './fictional-references';
 
 type Assembly={
  status:string;
- website:{compositionSignature:string;puckData:Data};
- portal:{headline:string;description:string;primaryColor:string;accentColor:string;bricks:{id:string;name:string;availability:string;requiredRole:string;href:string}[]};
+ website:{compositionSignature:string;puckData:Data;presentation?:{layout:string;tone:string;density:string}|null};
+ portal:PortalDesign;
  mapping:{missing:number[];unsupportedInPreview:string[]};
  functionalVerification:boolean;visualFidelityVerified:boolean;
 };
@@ -31,15 +32,22 @@ function Studio({projectId,onChangeProject}:{projectId:string;onChangeProject:(i
  const [assembly,setAssembly]=useState<Assembly|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[executionStatus,setExecutionStatus]=useState(''),[revision,setRevision]=useState(0);
  const [stage,setStage]=useState<Stage>('build'),[tab,setTab]=useState<'website'|'portal'>('website');
  const [candidate,setCandidate]=useState(projectId);
+ const [native,setNative]=useState<NativePreview|null>(null);
+ const [viewport,setViewport]=useState<'desktop'|'mobile'>('desktop');
  const valid=/^proj-syn-[a-z0-9][a-z0-9-]{2,62}$/.test(projectId);
  const endpoint='/api/factory-preview/principal-assembly?projectId='+encodeURIComponent(projectId);
+ useEffect(()=>{
+  if(!valid)return;const controller=new AbortController();
+  fetch(endpoint,{cache:'no-store',signal:controller.signal}).then(async res=>res.ok?res.json():null).then(data=>{if(!controller.signal.aborted&&data){setNative(data.nativePreview??null);if(data.assembly)setAssembly(old=>old??data.assembly);}}).catch(()=>{});
+  return()=>controller.abort();
+ },[endpoint,valid,revision]);
  const load=async()=>{
   if(busy||!valid)return;
   setBusy(true);setNotice('');
   try{
    const res=await fetch(endpoint,{cache:'no-store'});
    const data=await res.json();if(!res.ok)throw new Error(data.error||'Draft unavailable');
-   setAssembly(data.assembly);setRevision(v=>v+1);
+   setAssembly(data.assembly);setNative(data.nativePreview??null);setRevision(v=>v+1);
    if(data.assembly){setStage('review');setNotice('Existing draft loaded.');}else{setNotice('No draft yet. Add your design references.');}
   }catch(e){setNotice(e instanceof Error?e.message:'Draft unavailable');}
   finally{setBusy(false);}
@@ -94,7 +102,7 @@ function Studio({projectId,onChangeProject}:{projectId:string;onChangeProject:(i
   <div className={s.progress} aria-label="Workspace stages">
    {([{id:'build',name:'Design intake',desc:'Define the experience'},{id:'review',name:'Review draft',desc:'Inspect the assembly'},{id:'verify',name:'Verify',desc:'Review evidence'}] as const).map((item,i)=><button key={item.id} type="button" className={s.step} aria-current={stage===item.id?'step':undefined} disabled={busy||(item.id==='review'&&!assembly)||(!valid&&item.id!=='build')} onClick={()=>setStage(item.id)}><span className={s.stepNum}>{i+1}</span><span><strong>{item.name}</strong><small>{item.desc}</small></span></button>)}
   </div>
-  <div className={s.layout}>
+  <div className={s.layout} data-stage={stage}>
    <div className={s.stack}>
     <section className={s.panel}>
      <div className={s.between}><div><p className={s.eyebrow}>Your project</p><h2>{valid?'Preview workspace':'Select your project'}</h2></div><span className={s.pill}>Internal only</span></div>
@@ -135,10 +143,11 @@ function Studio({projectId,onChangeProject}:{projectId:string;onChangeProject:(i
      {assembly.mapping.missing.length>0&&<p className={s.hold}>Unmapped requirements: {assembly.mapping.missing.map(i=>i+1).join(', ')}</p>}
      {assembly.mapping.unsupportedInPreview.length>0&&<p className={s.hold}>Integration required: {assembly.mapping.unsupportedInPreview.join(', ')}</p>}
      <div className={s.row}><button className={tab==='website'?s.primary:s.secondary} type="button" aria-pressed={tab==='website'} onClick={()=>setTab('website')}>Website</button><button className={tab==='portal'?s.primary:s.secondary} type="button" aria-pressed={tab==='portal'} onClick={()=>setTab('portal')}>Portal layout</button></div>
-     {tab==='website'?<div className={s.preview}><ExperiencePreview title="Principal draft" data={assembly.website.puckData} footerLabel="Internal draft"/></div>:<div className={s.preview}>
-      <header className={s.previewHeader}><h3>{assembly.portal.headline}</h3><p>{assembly.portal.description}</p></header>
-      <div className={s.bricks}>{assembly.portal.bricks.map(brick=><article key={brick.id} className={s.brick} style={{borderTopColor:assembly.portal.accentColor}}><h4>{brick.name}</h4><p>{brick.availability}</p><p>Required role: {brick.requiredRole}</p></article>)}</div>
-     </div>}
+     <div className={s.previewToolbar}><span>{tab==='website'?(assembly.website.presentation?'Reference-directed website':'Original website draft'):(assembly.portal.presentation?'Reference-directed portal':'Enhanced legacy portal preview')}</span><div className={s.row}><button type="button" aria-pressed={viewport==='desktop'} onClick={()=>setViewport('desktop')}>Desktop</button><button type="button" aria-pressed={viewport==='mobile'} onClick={()=>setViewport('mobile')}>Mobile</button></div></div>
+     <div className={s.previewStage} data-viewport={viewport}>
+      {tab==='website'?<div className={s.websiteFrame} data-layout={assembly.website.presentation?.layout??'centered'} data-tone={assembly.website.presentation?.tone??'light'} data-density={assembly.website.presentation?.density??'comfortable'}><ExperiencePreview title="Principal draft" data={assembly.website.puckData} footerLabel="Internal draft"/></div>:<PrincipalPortalPreview portal={assembly.portal} native={native} onVerify={()=>setStage('verify')}/>}
+     </div>
+     <p className={s.muted} style={{marginTop:12}}>{assembly.website.presentation&&assembly.portal.presentation?'Layout attributes derived from submitted references.':'This saved draft predates detailed reference extraction. Presentation is improved, but the original references must be re-analyzed in a new approved project to verify fidelity.'} Independent visual acceptance is still required.</p>
      <button className={s.primary+' '+s.full} type="button" style={{marginTop:16}} onClick={()=>setStage('verify')}>Continue to verification</button>
     </section>}
     {stage==='verify'&&<>
