@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { getAirtableApiKey } from './integration-env';
 import type { EACPApprovalRecord, EACPAuditEvent, EACPCodexHandoffRecord, EACPLaunchRecord } from './eacp-launch';
@@ -37,7 +38,29 @@ const AIRTABLE_BASE_ID = process.env.AIRTABLE_PAYMENTS_BASE_ID ?? 'appv0YoLIMY45
 const AIRTABLE_TABLE = process.env.EACP_AIRTABLE_TABLE?.trim();
 const AIRTABLE_KEY_FIELD = process.env.EACP_AIRTABLE_KEY_FIELD?.trim() || 'Key';
 const AIRTABLE_PAYLOAD_FIELD = process.env.EACP_AIRTABLE_PAYLOAD_FIELD?.trim() || 'Payload';
-const STORE_RECORD_KEY = 'eacp-store-v1';
+const isolatedTest = process.env.EACP_STORE_STAGE4_TEST === '1';
+const STORE_RECORD_KEY = isolatedTest
+  ? 'eacp-store-stage4-test-v1'
+  : 'eacp-store-v1';
+const PREFIX = 'gzip:v1:';
+
+function encodeStore(data: EACPStoreData): string {
+  const json = JSON.stringify(data);
+  const payload = isolatedTest
+    ? PREFIX + gzipSync(Buffer.from(json, 'utf8')).toString('base64')
+    : json;
+  if (payload.length > 95000) {
+    throw new Error('EACP storage capacity exceeded');
+  }
+  return payload;
+}
+
+function decodeStore(payload: string): Partial<EACPStoreData> {
+  const json = payload.startsWith(PREFIX)
+    ? gunzipSync(Buffer.from(payload.slice(PREFIX.length), 'base64')).toString('utf8')
+    : payload;
+  return JSON.parse(json);
+}
 
 export class EACPStoreConflictError extends Error {
   code = 'EACP_STORE_CONFLICT';
@@ -182,7 +205,7 @@ async function readAirtableStore(): Promise<EACPStoreData | null> {
     const data = await res.json() as { records?: Array<{ fields?: Record<string, unknown> }> };
     const payload = data.records?.[0]?.fields?.[AIRTABLE_PAYLOAD_FIELD];
     if (typeof payload !== 'string') return structuredClone(DEFAULT_STORE);
-    return normalizeStore(JSON.parse(payload) as Partial<EACPStoreData>);
+    return normalizeStore(decodeStore(payload));
   } catch {
     return null;
   }
@@ -192,12 +215,13 @@ async function writeAirtableStore(data: EACPStoreData, expectedVersion?: number)
   const key = getAirtableApiKey();
   if (!key || !AIRTABLE_TABLE) return false;
 
-  const payload = JSON.stringify(data);
   try {
+    const payload = encodeStore(data);
     const existing = await findAirtableStoreRecord(key);
     if (expectedVersion !== undefined) {
       const current = await readAirtableStore();
-      if (current && current.version !== expectedVersion) throw new EACPStoreConflictError();
+      if (!current) return false;
+      if (current.version !== expectedVersion) throw new EACPStoreConflictError();
     }
 
     const body = JSON.stringify({
