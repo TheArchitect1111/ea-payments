@@ -24,7 +24,7 @@ export async function POST(request:NextRequest){
    if(!result)return response({error:'Project unavailable'},404);
    if(!result.evidence)return response({error:result.status},409);
    console.info('[principal-native-bricks] verified',{projectId:id,status:result.status,revision:result.revision});
-   return response({status:result.status,revision:result.revision,checks:result.evidence.checks,pending:result.evidence.pending,releaseAuthorized:false});
+   return response({status:result.status,revision:result.revision,checks:result.evidence.checks,pending:result.evidence.pending,dashboard:result.evidence.dashboard,releaseAuthorized:false});
   }finally{await store.close().catch(()=>{});}
  }catch(error){console.warn('[principal-native-bricks] blocked',{projectId:id,name:error instanceof Error?error.name:'Unknown'});return response({error:'Native Brick acceptance blocked. Inspect certified module admission and scoped project state.'},409);}
 }
