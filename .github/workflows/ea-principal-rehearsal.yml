@@ -1,0 +1,28 @@
+name: EA Principal isolated certification rehearsal
+on:
+  push:
+    branches: [ea/principal-phase4-20261207]
+    paths:
+      - 'lib/ea-principal-*.mjs'
+      - 'lib/factory-principal-*.mjs'
+      - 'lib/factory-preview-*.mjs'
+      - 'tests/ea-principal-*.test.mjs'
+      - 'tests/factory-principal-*.test.mjs'
+      - 'tests/factory-preview-supabase-store.test.mjs'
+      - 'scripts/verify-ea-principal-certification.mjs'
+      - '.github/workflows/ea-principal-rehearsal.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ea-principal-isolated-rehearsal
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run isolated Principal regression suites
+        run: node scripts/verify-ea-principal-certification.mjs
