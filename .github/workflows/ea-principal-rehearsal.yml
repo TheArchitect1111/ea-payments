@@ -1,7 +1,7 @@
 name: EA Principal isolated certification rehearsal
 on:
   push:
-    branches: [ea/principal-phase4-20261207]
+    branches: [ea/principal-phase4-20261207, ea/principal-execution-20261207]
     paths:
       - 'lib/ea-principal-*.mjs'
       - 'lib/factory-principal-*.mjs'
