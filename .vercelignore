@@ -35,6 +35,8 @@ sesGrid*
 sName=*
 tests/*
 !tests/final-nine.test.mts
+!tests/capture-family.test.mts
+!tests/content-family.test.mts
 !tests/ea-principal-native-bricks.test.mts
 scripts/runtime-cert-*
 scripts/test-factory-synthetic-workflow.mjs
