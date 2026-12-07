@@ -17,7 +17,7 @@ export async function GET(request:NextRequest){
   const scope={organizationId:auth.scope.previewOrganizationId,actor:auth.scope.actor};
   const outcome=await readWithBoundedRecovery(async()=>{
     const store=await factoryPreviewStoreFromEnvironment();
-    try{return await store.readPrincipalSnapshot(projectId,scope);}
+    try{return await store.readPrincipalSnapshot(projectId,scope,true);}
     finally{await store.close().catch(()=>{});}
   });
   if(!outcome.ok)return response({error:'Scoped supervision unavailable',attempts:outcome.attempts,disposition:outcome.disposition},503);

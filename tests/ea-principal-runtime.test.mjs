@@ -71,3 +71,13 @@ test('opening a workspace automatically repairs derived drift without touching r
  const out=run(f,{kind:'activate'});assert.equal(out.status,'projection-repaired');assert.equal(out.runtime.projection.updateCount,1);
  assert.equal(out.runtime.updates[0].body,'Synthetic note');
 });
+
+test('jsonb object-key reordering is not projection drift',()=>{
+ const f=fixture();run(f,{kind:'activate'});run(f,{kind:'save-update',id:'u',body:'Example'});
+ const runtime=f.project.state.principalRuntime;
+ runtime.projection={modules:runtime.projection.modules,updateCount:1,draftCount:0};
+ const revision=f.project.revision;
+ assert.equal(run(f,{kind:'activate'}).status,'active');
+ assert.equal(run(f,{kind:'maintain'}).status,'healthy');
+ assert.equal(f.project.revision,revision);
+});

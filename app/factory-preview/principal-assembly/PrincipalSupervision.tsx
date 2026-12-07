@@ -4,7 +4,7 @@ import s from './principal.module.css';
 type Report={
  revision:number;
  quality:{verdict:string;structuralPass:boolean;checks:Record<string,boolean>;integrationPending:string[];visualFidelity:string;functionalAcceptance:string;securityAcceptance:string;releaseAuthorized:boolean;experienceQuality?:{status:string;criteria:string[]}};
- operations:{auditComplete:boolean;moduleCheckpoints:{id:string;recorded:boolean}[];backupRestore:string;scheduler:string;signals:{code:string;severity:string;owner:string;next:string}[]};
+ operations:{auditComplete:boolean;moduleCheckpoints:{id:string;recorded:boolean}[];backupRestore:string;scheduler:string;monitor?:{current:boolean;status:string;checkedAt:string|null;checksRun:number;repairs:number;nativeVerified:boolean;auditComplete:boolean}|null;signals:{code:string;severity:string;owner:string;next:string}[]};
  executive:{decision:string;assignments:{to:string;reason:string;next:string}[]};
 };
 const labels:Record<string,string>={assemblyPresent:'Draft assembled',draftScope:'Project and tenant match',releaseBoundary:'Release safeguards intact',distinctDesignDigests:'Two distinct design references',websiteStructure:'Website structure',chassisInventory:'Chassis inventory',requirementCoverage:'Requirements covered',workOrderDependencies:'Work order dependencies'};
@@ -37,7 +37,7 @@ export default function PrincipalSupervision({projectId,refreshKey}:{projectId:s
     <p className={s.hold}>{report.quality.checks.assemblyPresent?(report.quality.structuralPass?'Structural review passed. Independent acceptance remains.':'Draft requires attention.'):'Ready for design intake. No draft assembled yet.'}</p>
     <p className={s.muted}>Project revision {report.revision}</p>
     <details className={s.detail}><summary>Structural quality checks</summary><ul className={s.checks}>{Object.entries(report.quality.checks).map(([key,pass])=><li key={key}><span className={s.dot} data-pass={pass} aria-hidden="true"/><span>{pass?'Pass':'Pending'} · {labels[key]??key}</span></li>)}</ul></details>
-    <details className={s.detail}><summary>Operational evidence</summary><ul className={s.checks}>{report.operations.moduleCheckpoints.map(m=><li key={m.id}><span className={s.dot} data-pass={m.recorded} aria-hidden="true"/>{m.id}: {m.recorded?'checkpoint recorded':'not verified'}</li>)}</ul><p className={s.muted}>Backup restore and unattended scheduling: not verified.</p></details>
+    <details className={s.detail}><summary>Operational evidence</summary><ul className={s.checks}>{report.operations.moduleCheckpoints.map(m=><li key={m.id}><span className={s.dot} data-pass={m.recorded} aria-hidden="true"/>{m.id}: {m.recorded?'checkpoint recorded':'not verified'}</li>)}</ul>{report.operations.monitor?<><p className={s.muted}>Principal monitor: {report.operations.monitor.current?report.operations.monitor.status:'stale or different revision'} · {report.operations.monitor.checksRun} checks · {report.operations.monitor.repairs} derived-cache repairs.</p><p className={s.muted}>Native workflow receipt: {report.operations.monitor.nativeVerified?'verified for this revision':'not current or not verified'}.</p><p className={s.muted}>Last check: {report.operations.monitor.checkedAt??'unknown'}.</p></>:<p className={s.muted}>No scoped monitor receipt available.</p>}<p className={s.muted}>Full backup restoration and independent client acceptance remain separate gates.</p></details>
    </>}
   </section>
   <section className={s.panel}>

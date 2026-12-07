@@ -26,3 +26,13 @@ test('future checkpoint does not establish a module record',()=>{const f=fixture
 test('nonstandard brick explicitly needs integration',()=>{const f=fixture(),a=f.project.state.principalAssembly;a.plan.bricks.push('applications');const r=evaluatePrincipalSupervision(f);assert.deepEqual(r.quality.integrationPending,['applications']);assert.ok(r.operations.signals.some(s=>s.code==='integration-pending'));});
 test('transient read recovers at most once',async()=>{let n=0;const r=await readWithBoundedRecovery(async()=>{if(++n===1)throw Object.assign(new Error('retry'),{code:'40001'});return 'snapshot';});assert.deepEqual(r,{ok:true,value:'snapshot',attempts:2});});
 test('persistent transient read is exhausted; permission denial is never retried',async()=>{for(const [code,attempts,disposition] of [['ETIMEDOUT',2,'retry-exhausted'],['42501',1,'escalate']]){let n=0;const r=await readWithBoundedRecovery(async()=>{n++;throw Object.assign(new Error('failed'),{code});});assert.deepEqual(r,{ok:false,attempts,disposition});assert.equal(n,attempts);}});
+
+test('health receipts are current only for the exact project revision and freshness window',()=>{
+ const f=fixture();
+ const h={organization_id:f.scope.organizationId,project_id:f.scope.projectId,source_revision:1,status:'healthy',checked_at:new Date(f.now-60000).toISOString(),checks_run:'36',projection_repairs:'1',native_verified:true,audit_complete:true};
+ const report=evaluatePrincipalSupervision({...f,health:h});
+ assert.equal(report.operations.monitor.current,true);assert.equal(report.operations.monitor.nativeVerified,true);assert.equal(report.quality.releaseAuthorized,false);
+ assert.equal(evaluatePrincipalSupervision({...f,health:{...h,project_id:'proj-syn-other'}}).operations.monitor,null);
+ assert.equal(evaluatePrincipalSupervision({...f,health:{...h,source_revision:2}}).operations.monitor.current,false);
+ assert.equal(evaluatePrincipalSupervision({...f,health:{...h,checked_at:new Date(f.now-240000).toISOString()}}).operations.monitor.nativeVerified,false);
+});
