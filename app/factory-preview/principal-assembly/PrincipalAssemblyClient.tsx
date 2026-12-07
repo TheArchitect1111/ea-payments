@@ -18,6 +18,7 @@ export default function PrincipalAssemblyPage() {
   const [assembly,setAssembly]=useState<Assembly|null>(null);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
+  const [executionStatus,setExecutionStatus]=useState('');
   const [supervisionRevision,setSupervisionRevision]=useState(0);
   const [tab,setTab]=useState<'website'|'portal'>('website');
   useEffect(()=>{setProjectId(new URLSearchParams(window.location.search).get('projectId')??'');},[]);
@@ -44,8 +45,19 @@ export default function PrincipalAssemblyPage() {
       const res=await fetch(endpoint(),{method:'POST',body:form});
       const data=await res.json();
       if(!res.ok)throw new Error(data.error||'Assembly blocked');
-      setAssembly(data.assembly);setSupervisionRevision(v=>v+1);setNotice(data.replay?'Existing draft loaded.':'Draft assembled for review.');
+      setAssembly(data.assembly);setSupervisionRevision(v=>v+1);setNotice(data.replay?'Existing draft loaded.':'Draft assembled for review.');setExecutionStatus(data.executionStatus??'');
     }catch(e){setNotice(e instanceof Error?e.message:'Assembly blocked');}
+    finally{setBusy(false);}
+  };
+  const resume=async()=>{
+    if(busy||!projectId)return;
+    setBusy(true);setExecutionStatus('');
+    try{
+      const res=await fetch('/api/factory-preview/principal-execution?projectId='+encodeURIComponent(projectId),{method:'POST'});
+      const data=await res.json();
+      if(!res.ok)throw new Error(data.error||'Execution unavailable');
+      setExecutionStatus(data.result.status);setSupervisionRevision(v=>v+1);
+    }catch(e){setExecutionStatus(e instanceof Error?e.message:'Execution unavailable');}
     finally{setBusy(false);}
   };
   return <main className="mx-auto max-w-5xl space-y-6 p-5">
@@ -62,6 +74,12 @@ export default function PrincipalAssemblyPage() {
       <button disabled={busy} type="submit" className="w-full rounded bg-slate-900 px-4 py-3 text-white disabled:opacity-50">{busy?'Processing…':'Assemble draft'}</button>
     </form>
     {notice&&<p role="status">{notice}</p>}
+    <section className="rounded-xl border p-4 space-y-2">
+      <h2 className="font-semibold">Internal work orders</h2>
+      <p className="text-sm">Resume durable structural checks and synthetic Chassis configuration. No live entitlements or publication.</p>
+      <button type="button" disabled={busy||!projectId} onClick={resume} className="rounded border px-4 py-2">Resume work orders</button>
+      {executionStatus&&<p role="status" className="text-sm">{executionStatus}</p>}
+    </section>
     <PrincipalSupervision projectId={projectId} refreshKey={String(supervisionRevision)} />
     {assembly&&<section className="space-y-4">
       <h2 className="text-xl font-semibold">Internal assembly review</h2>
