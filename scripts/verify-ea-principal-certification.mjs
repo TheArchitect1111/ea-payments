@@ -10,7 +10,8 @@ const suites=[
  'tests/factory-preview-supabase-store.test.mjs',
  'tests/ea-principal-integrated-rehearsal.test.mjs',
  'tests/ea-principal-execution.test.mjs',
- 'tests/ea-principal-runtime.test.mjs'
+ 'tests/ea-principal-runtime.test.mjs',
+ 'tests/ea-principal-experience-gate.test.mjs'
 ];
 const startedAt=new Date().toISOString();
 const result=spawnSync(process.execPath,['--test','--test-concurrency=1',...suites],{encoding:'utf8',timeout:120000,maxBuffer:4*1024*1024});
@@ -22,7 +23,7 @@ const report={
  runtime:process.version,sourceCommit:process.env.GITHUB_SHA||null,
  scope:'isolated-regression-and-simulated-two-project-rehearsal',
  tests:{status:pass?'PASS':'FAIL',exitCode:result.status,suites},
- acceptance:{hostedImageInterpretation:'NOT_VERIFIED',hostedFunctionalAssembly:'NOT_VERIFIED',hostedTenantIsolation:'NOT_VERIFIED',independentVisualAndSecurityQA:'NOT_VERIFIED',durableWorkDispatch:'NOT_VERIFIED',scheduledMaintenance:'NOT_VERIFIED',authorizedRepairAndRestore:'NOT_VERIFIED',clientDelivery:'NOT_VERIFIED'},
+ acceptance:{hostedImageInterpretation:'NOT_VERIFIED',hostedFunctionalAssembly:'NOT_VERIFIED',hostedTenantIsolation:'NOT_VERIFIED',premiumExperience:'NOT_VERIFIED',independentVisualAndSecurityQA:'NOT_VERIFIED',durableWorkDispatch:'NOT_VERIFIED',scheduledMaintenance:'NOT_VERIFIED',authorizedRepairAndRestore:'NOT_VERIFIED',clientDelivery:'NOT_VERIFIED'},
  certification:'NOT_CERTIFIED',productionAuthorized:false
 };
 const dir=join(process.cwd(),'.next','ea-principal-certification');
