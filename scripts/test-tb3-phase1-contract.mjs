@@ -25,9 +25,14 @@ for (const item of catalog) {
 assert.match(publicSite, /merchCatalog\.map|merchProducts\.map/);
 assert.match(publicSite, /merchProducts = merchCatalog/);
 assert.match(publicSite, /data-product-id=\{product\.id\}/);
-assert.match(publicSite, /Ask about this item/);
-assert.match(publicSite, /type=merch&product=/);
-assert.match(publicSite, /Online orders will open after payment and fulfillment approval/);
+// The approved Phase 1 campaign overlay replaces the older per-product inquiry CTA.
+assert.match(publicSite, /Merchandise ordering coming soon/);
+assert.match(publicSite, /Online checkout is not open yet/);
+assert.match(publicSite, /tb3-drop-alert\.svg/);
+const card=publicSite.slice(publicSite.indexOf('function MerchProductCard'),publicSite.indexOf('function ActionLink'));
+assert.match(card,/COMING SOON/);
+assert.doesNotMatch(card,/<(?:a|Link|button)\b|href=|onClick=/);
+assert.match(booking, /params\.get\('type'\) === 'merch'/);
 assert.doesNotMatch(publicSite, /Add to Cart|Secure checkout|checkout\.stripe\.com/);
 assert.match(booking, /merchCatalog\.find\(/);
 assert.match(booking, /requestedProduct/);
