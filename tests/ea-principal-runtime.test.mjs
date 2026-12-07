@@ -64,3 +64,10 @@ test('corrupt source records stop maintenance rather than being overwritten',()=
  assert.equal(run(f,{kind:'maintain'}).status,'runtime-review-required');
  assert.equal(JSON.stringify(f.project.state.principalRuntime),before);
 });
+
+test('opening a workspace automatically repairs derived drift without touching records',()=>{
+ const f=fixture();run(f,{kind:'activate'});run(f,{kind:'save-update',id:'u',body:'Synthetic note'});
+ f.project.state.principalRuntime.projection.updateCount=0;
+ const out=run(f,{kind:'activate'});assert.equal(out.status,'projection-repaired');assert.equal(out.runtime.projection.updateCount,1);
+ assert.equal(out.runtime.updates[0].body,'Synthetic note');
+});
