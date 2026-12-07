@@ -15,6 +15,10 @@ test('native shared engine generates, reviews, responds and denies unauthorized 
  assert.deepEqual(e.dashboard,{draftCount:1,updateCount:1,captureCount:1,routedCount:1});
  assert.ok(!JSON.stringify(e).includes('example.invalid'));
  assert.ok(!JSON.stringify(e).includes('"email"'));
+ assert.equal(e.magnifi?.scope,'synthetic-analysis-review');
+ assert.equal(e.magnifi?.acts.length,7);assert.equal(e.magnifi?.roadmap.length,3);
+ assert.equal(e.magnifi?.shared,false);assert.equal(e.magnifi?.releaseAuthorized,false);
+ assert.ok(e.magnifi&&Object.hasOwn(e.records,e.magnifi.captureId));
  assert.equal(e.checks.simplifiCapture,true);assert.equal(e.checks.dashboardContent,true);
  p.state.principalNativeBricks=JSON.parse(JSON.stringify(e));
  assert.deepEqual(await runPrincipalNativeBrickAcceptance(p),e);
@@ -41,5 +45,5 @@ test('Simplifi is not provisioned when absent from approved plan',async()=>{
  const p=fixture();p.state.principalAssembly.plan.bricks.pop();
  const e=await runPrincipalNativeBrickAcceptance(p);
  assert.equal(Object.keys(e.records).length,6);assert.equal(Object.keys(e.checks).length,9);
- assert.equal(e.dashboard.captureCount,0);assert.equal(e.checks.simplifiCapture,undefined);
+ assert.equal(e.magnifi,undefined);assert.equal(e.dashboard.captureCount,0);assert.equal(e.checks.simplifiCapture,undefined);
 });

@@ -3,9 +3,10 @@ import {createCaptureFamily} from './bricks/capture-family-engine';
 import {createContentFamily} from './bricks/content-family-engine';
 import {createAssemblyPlan} from './modules/assembly';
 import type {BrickTenant} from './bricks/durable';
+import {buildPrincipalMagnifiReview} from './ea-principal-magnifi';
 
 type ScopedProject={projectId:string;organizationId:string;portalSlug:string;status:string;state:Record<string,any>};
-type NativeEvidence={version:2;assemblyDigest:string;scope:'sandbox-native-engine';releaseAuthorized:false;records:Record<string,BrickTenant>;checks:Record<string,boolean>;pending:string[];dashboard:{draftCount:number;updateCount:number;captureCount:number;routedCount:number}};
+type NativeEvidence={version:2;assemblyDigest:string;scope:'sandbox-native-engine';releaseAuthorized:false;records:Record<string,BrickTenant>;checks:Record<string,boolean>;pending:string[];magnifi?:ReturnType<typeof buildPrincipalMagnifiReview>;dashboard:{draftCount:number;updateCount:number;captureCount:number;routedCount:number}};
 const allowedKinds=new Set<FinalKind>(['amplifi','update-hub']);
 const keyOk=/^(?:final-(?:index-)?|content-(?:index-)?|capture-(?:simplifi-|track-))[a-f0-9]{64}$/;
 const copy=<T>(v:T):T=>JSON.parse(JSON.stringify(v)) as T;
@@ -42,6 +43,7 @@ export async function runPrincipalNativeBrickAcceptance(project:ScopedProject):P
  const dashboardRows=await content.listContent(tenant,'dashboard','member');
  const dashboardContent=dashboardDefault.id===dashboardRead.id&&dashboardRows.length===1&&dashboardRead.state==='ready';
  let captureCount=0,routedCount=0,simplifiCapture=true,simplifiReplay=true;
+ let magnifi:ReturnType<typeof buildPrincipalMagnifiReview>|undefined;
  // Only a fixed, non-contactable fictional identity may enter this internal test.
  // The capture engine requires an email field; never persist that field in Preview.
  // Rehydrate the same fixed fixture only when invoking the existing engine.
@@ -73,6 +75,8 @@ export async function runPrincipalNativeBrickAcceptance(project:ScopedProject):P
   const tracking=Object.entries(records).filter(([id])=>id.startsWith('capture-track-'));
   simplifiCapture=routed.id===first.id&&readback.state==='routed'&&readback.outcome==='magnifi-review'&&readback.confirmationSent===false&&tracking.length===2;
   captureCount=1;routedCount=Number(simplifiCapture);
+  if(!simplifiCapture)throw Error('Simplifi routing incomplete');
+  magnifi=buildPrincipalMagnifiReview(tenant,readback);
  }
  const key='principal-native-acceptance-v1';
  const input={key,title:'Fictional marketing draft',sourceText:'A fictional studio helps businesses plan their next steps.'};
@@ -104,5 +108,5 @@ export async function runPrincipalNativeBrickAcceptance(project:ScopedProject):P
   ...(plan.admitted.includes('simplifi')?{simplifiCapture,simplifiReplay}:{})
  };
  if(!Object.values(checks).every(Boolean))throw Error('Native Brick acceptance failed');
- return {version:2,assemblyDigest:a.requestDigest,scope:'sandbox-native-engine',releaseAuthorized:false,records,checks,pending:plan.admitted.filter(id=>!['amplifi','update-hub','dashboard','simplifi'].includes(id)),dashboard:{draftCount:drafts.length,updateCount:updates.length,captureCount,routedCount}};
+ return {version:2,assemblyDigest:a.requestDigest,scope:'sandbox-native-engine',releaseAuthorized:false,records,checks,...(magnifi?{magnifi}:{}),pending:plan.admitted.filter(id=>!['amplifi','update-hub','dashboard','simplifi'].includes(id)),dashboard:{draftCount:drafts.length,updateCount:updates.length,captureCount,routedCount}};
 }

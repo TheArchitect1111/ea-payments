@@ -3,7 +3,7 @@ import {useState,type CSSProperties} from 'react';
 import {principalPortalOrder} from '@/lib/factory-principal-presentation.mjs';
 import s from './principal.module.css';
 export type PortalDesign={headline:string;description:string;primaryColor:string;accentColor:string;bricks:{id:string;name:string;availability:string;requiredRole:string;href:string}[];presentation?:{layout:'sidebar'|'topbar';tone:'light'|'dark';density:'compact'|'comfortable'|'spacious';navigation:string[]}|null};
-export type NativePreview={dashboard:{draftCount:number;updateCount:number;captureCount:number;routedCount:number};records:{module:string;title:string;state:string;body?:string}[]};
+export type NativePreview={magnifi?:{template:string;fit:number;opportunity:number;acts:{id:string;title:string;body:string}[];roadmap:{phase:string;focus:string}[]}|null;dashboard:{draftCount:number;updateCount:number;captureCount:number;routedCount:number};records:{module:string;title:string;state:string;body?:string}[]};
 function readableColor(hex:string){if(!/^#[a-f0-9]{6}$/i.test(hex))return '#173550';const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.179?'#111827':'#ffffff';}
 const safeColor=(value:string,fallback:string)=>/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
 export default function PrincipalPortalPreview({portal,native,onVerify}:{portal:PortalDesign;native:NativePreview|null;onVerify:()=>void}){
@@ -31,6 +31,7 @@ export default function PrincipalPortalPreview({portal,native,onVerify}:{portal:
     </section>
     <section className={s.portalActivity}><h3>Explore your workspace</h3><div className={s.portalQuick}>{bricks.filter(b=>b.id!=='dashboard').map(b=><button type="button" key={b.id} onClick={()=>setSelected(b.id)}>{b.name}<span>Open module preview →</span></button>)}</div></section>
    </>:<section className={s.portalActivity}><h2>{current?.name??'Module'}</h2><p>Internal module preview. Live access and publication are disabled.</p>{items.length?items.map((r,i)=><article className={s.portalRecord} key={i}><div><strong>{r.title}</strong>{r.body&&<p>{r.body}</p>}</div><span>{r.state}</span></article>):<p>No verified records for this module.</p>}</section>}
+   {current?.id==='simplifi'&&native?.magnifi&&<section className={s.portalActivity}><p className={s.eyebrow}>Magnifi · Fictional analysis</p><h2>{native.magnifi.template}</h2><p>EA fit {native.magnifi.fit}/100 · Opportunity {native.magnifi.opportunity}/100</p><p>Rule-based synthetic review. Not a published client report.</p>{native.magnifi.acts.map(a=><details className={s.detail} key={a.id}><summary>{a.title}</summary><p style={{whiteSpace:'pre-wrap'}}>{a.body}</p></details>)}<h3>Next 90 days</h3>{native.magnifi.roadmap.map(r=><p key={r.phase}><strong>{r.phase}</strong> · {r.focus}</p>)}</section>}
    <button type="button" className={s.portalAction} onClick={onVerify}>Review workflow verification</button>
   </div>
  </div>;
