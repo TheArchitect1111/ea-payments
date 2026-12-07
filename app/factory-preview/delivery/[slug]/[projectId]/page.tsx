@@ -1,3 +1,7 @@
+import {createHash} from 'node:crypto';
+import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
+import type {Data} from '@measured/puck';
+import {buildPrincipalWebsiteDraft} from '@/lib/factory-principal-presentation.mjs';
 import { cookies } from 'next/headers';
 import ClientWorkspace from './ClientWorkspace';
 import { notFound, redirect } from 'next/navigation';
@@ -21,11 +25,26 @@ export default async function FactoryDeliveryPage({ params,searchParams }: {
   }
   if (principal.portalSlug !== slug) notFound();
   const delivery = await readFactoryPreviewClientDelivery(projectId, principal);
-  if (!delivery) notFound();
-  const artifact = FactoryDeliveryArtifact.parse(JSON.parse(delivery.artifact));
+  if (!delivery || delivery.status!=='published' || createHash('sha256').update(delivery.artifact).digest('hex')!==delivery.sha256) notFound();
+  const parsed=FactoryDeliveryArtifact.safeParse(JSON.parse(delivery.artifact));
+  if(!parsed.success||parsed.data.projectId!==projectId||parsed.data.report.tenant!==principal.previewOrganizationId)notFound();
+  const artifact=parsed.data;
+  const solution=artifact.solution;
+  const workspaceEnabled=process.env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED==='1'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/principal-execution-20261207';
+  const website=solution?buildPrincipalWebsiteDraft({},solution.website.brand,{headline:solution.website.headline,description:solution.website.description,primaryColor:solution.website.primaryColor,accentColor:solution.website.accentColor,presentation:solution.website.presentation}) as Data:null;
+  if(website)for(const block of website.content){if(block.type==='EAHero'||block.type==='EASiteNav'){block.props.ctaHref='#client-workspace';}}
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
+    <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+      {solution&&website&&<><section aria-label="Approved website design" className="mb-8 overflow-hidden rounded-xl border">
+       <ExperiencePreview title={solution.website.brand} data={website} footerLabel="Approved fictional website review"/>
+      </section>
+      <section id="client-workspace" className="mb-8 rounded-xl border p-5 sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-widest">Protected fictional client delivery</p>
+        <h2 className="mt-3 text-3xl font-semibold">{solution.portal.headline}</h2><p className="mt-2">{solution.portal.description}</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">{solution.portal.modules.map(m=><article key={m.id} className="rounded-lg border p-4"><h3 className="font-semibold">{m.name}</h3><p className="mt-2 text-sm">{m.id==='dashboard'?'Your approved solution and review documents.':m.id==='update-hub'&&workspaceEnabled?<a href="#client-updates" className="underline">Open review request</a>:'Live module access is not enabled in this fictional delivery.'}</p></article>)}</div>
+      </section></>}
+      {!solution&&<p className="mb-4 text-sm">This earlier delivery contains review documents only.</p>}
       <h1 className="mb-6 text-3xl font-semibold">{artifact.title}</h1>
       <p className="mb-8 text-sm">{artifact.report.sourceCount} delivered {artifact.report.sourceCount === 1 ? 'document' : 'documents'}</p>
       {artifact.documents.map((document) => (
@@ -34,7 +53,7 @@ export default async function FactoryDeliveryPage({ params,searchParams }: {
           <p className="whitespace-pre-wrap break-words">{document.body}</p>
         </article>
       ))}
-      {process.env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED==='1'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/principal-execution-20261207'&&<ClientWorkspace slug={slug} projectId={projectId} failed={(await searchParams).workspace==='unavailable'}/>}
+      {workspaceEnabled&&<div id="client-updates"><ClientWorkspace slug={slug} projectId={projectId} failed={(await searchParams).workspace==='unavailable'}/></div>}
     </main>
   );
 }
