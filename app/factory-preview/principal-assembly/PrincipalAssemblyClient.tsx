@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Data } from '@measured/puck';
+import PrincipalSupervision from './PrincipalSupervision';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 
 type Assembly = {
@@ -17,6 +18,7 @@ export default function PrincipalAssemblyPage() {
   const [assembly,setAssembly]=useState<Assembly|null>(null);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
+  const [supervisionRevision,setSupervisionRevision]=useState(0);
   const [tab,setTab]=useState<'website'|'portal'>('website');
   useEffect(()=>{setProjectId(new URLSearchParams(window.location.search).get('projectId')??'');},[]);
   const endpoint=()=>'/api/factory-preview/principal-assembly?projectId='+encodeURIComponent(projectId);
@@ -27,7 +29,7 @@ export default function PrincipalAssemblyPage() {
       const res=await fetch(endpoint(),{cache:'no-store'});
       const data=await res.json();
       if(!res.ok)throw new Error(data.error||'Draft unavailable');
-      setAssembly(data.assembly);
+      setAssembly(data.assembly);setSupervisionRevision(v=>v+1);
     }catch(e){setNotice(e instanceof Error?e.message:'Draft unavailable');}
     finally{setBusy(false);}
   };
@@ -42,7 +44,7 @@ export default function PrincipalAssemblyPage() {
       const res=await fetch(endpoint(),{method:'POST',body:form});
       const data=await res.json();
       if(!res.ok)throw new Error(data.error||'Assembly blocked');
-      setAssembly(data.assembly);setNotice(data.replay?'Existing draft loaded.':'Draft assembled for review.');
+      setAssembly(data.assembly);setSupervisionRevision(v=>v+1);setNotice(data.replay?'Existing draft loaded.':'Draft assembled for review.');
     }catch(e){setNotice(e instanceof Error?e.message:'Assembly blocked');}
     finally{setBusy(false);}
   };
@@ -60,6 +62,7 @@ export default function PrincipalAssemblyPage() {
       <button disabled={busy} type="submit" className="w-full rounded bg-slate-900 px-4 py-3 text-white disabled:opacity-50">{busy?'Processing…':'Assemble draft'}</button>
     </form>
     {notice&&<p role="status">{notice}</p>}
+    <PrincipalSupervision projectId={projectId} refreshKey={String(supervisionRevision)} />
     {assembly&&<section className="space-y-4">
       <h2 className="text-xl font-semibold">Internal assembly review</h2>
       <p>Visual fidelity and functional verification are outstanding. This is not a certified or published solution.</p>
