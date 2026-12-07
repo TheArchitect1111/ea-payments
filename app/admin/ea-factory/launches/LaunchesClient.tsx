@@ -19,9 +19,11 @@ type PreviewProjectState = {
 export default function LaunchesClient({
   initialLaunches,
   previewMode = false,
+  principalEnabled = false,
 }: {
   initialLaunches: EACPLaunchRecord[];
   previewMode?: boolean;
+  principalEnabled?: boolean;
 }) {
   const [launches, setLaunches] = useState(initialLaunches);
   const [command, setCommand] = useState(previewMode ? DEFAULT_PREVIEW_COMMAND : DEFAULT_COMMAND);
@@ -269,6 +271,7 @@ export default function LaunchesClient({
                                 <p className="font-mono text-[11px] text-neutral-500">
                                   {previewProjects[launch.id].projectId}
                                 </p>
+                                {principalEnabled ? <Link href={'/factory-preview/principal-assembly?projectId='+encodeURIComponent(previewProjects[launch.id].projectId)} className="block rounded bg-[#1B2B4D] px-3 py-2 text-center text-xs font-bold text-white">Open Principal Studio</Link> : null}
                                 <button
                                   type="button"
                                   onClick={() => publishPreviewWebsite(launch)}
