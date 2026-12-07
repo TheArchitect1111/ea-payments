@@ -1,6 +1,6 @@
 import {spawnSync} from 'node:child_process';
 if(process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/principal-execution-20261207'){
- const result=spawnSync(process.execPath,['--import','tsx','--test','--test-concurrency=1','tests/final-nine.test.mts','tests/capture-family.test.mts','tests/content-family.test.mts','tests/ea-principal-native-bricks.test.mts'],{stdio:'inherit',timeout:90000});
+ const result=spawnSync(process.execPath,['--import','tsx','--test','--test-concurrency=1','tests/final-nine.test.mts','tests/capture-family.test.mts','tests/content-family.test.mts','tests/ea-principal-native-bricks.test.mts','tests/portal-route-authorization.test.mts','tests/ea-client-workspace.test.mts'],{stdio:'inherit',timeout:90000});
  if(result.status!==0||result.error){console.error('Native Brick regression failed');process.exit(1);}
  console.log('Native Brick shared-engine regression passed');
 }

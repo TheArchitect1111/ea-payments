@@ -8,8 +8,9 @@ import { isFactoryPreviewStorageEnabled, resolveFactoryWorkflowProjectId } from 
 
 export const dynamic = 'force-dynamic';
 
-export default async function FactoryDeliveryPage({ params }: {
+export default async function FactoryDeliveryPage({ params,searchParams }: {
   params: Promise<{ slug: string; projectId: string }>;
+  searchParams:Promise<{workspace?:string}>;
 }) {
   const { slug, projectId } = await params;
   if (!isFactoryPreviewStorageEnabled() || !resolveFactoryWorkflowProjectId(projectId)) notFound();
@@ -33,7 +34,7 @@ export default async function FactoryDeliveryPage({ params }: {
           <p className="whitespace-pre-wrap break-words">{document.body}</p>
         </article>
       ))}
-      {process.env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED==='1'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/principal-execution-20261207'&&<ClientWorkspace projectId={projectId}/>}
+      {process.env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED==='1'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/principal-execution-20261207'&&<ClientWorkspace slug={slug} projectId={projectId} failed={(await searchParams).workspace==='unavailable'}/>}
     </main>
   );
 }
