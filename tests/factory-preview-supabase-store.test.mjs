@@ -268,9 +268,9 @@ test('atomic Principal advancement persists a resumable internal queue without g
   const restored=await makeStore(pool).getProject(id,contextA);
   assert.equal(restored.state.principalRuntime.drafts.length,1);
   assert.equal(restored.state.principalRuntime.releaseAuthorized,false);
-  const native=async p=>({version:1,assemblyDigest:p.state.principalAssembly.requestDigest,scope:'sandbox-native-engine',releaseAuthorized:false,
-    records:Object.fromEntries(['a','b','c','d'].map(k=>[k,{organizationId:p.organizationId,portalSlug:p.portalSlug}])),
-    checks:Object.fromEntries(['a','b','c','d','e','f','g','h'].map(k=>[k,true])),pending:['dashboard']});
+  const native=async p=>({version:2,assemblyDigest:p.state.principalAssembly.requestDigest,scope:'sandbox-native-engine',releaseAuthorized:false,
+    records:Object.fromEntries(['a','b','c','d','e','f'].map(k=>[k,{organizationId:p.organizationId,portalSlug:p.portalSlug}])),
+    checks:Object.fromEntries(['certifiedAdmission','amplifiGeneration','amplifiReview','updateHubWorkflow','durablePortReadback','replay','crossTenantDenied','staffOnlyDenied','dashboardContent'].map(k=>[k,true])),pending:[],dashboard:{draftCount:1,updateCount:1,captureCount:0,routedCount:0}});
   const acceptance=await reopened.applyPrincipalNativeBricks(id,contextA,standard,standard,native);
   assert.equal(acceptance.status,'verified');
   assert.equal((await makeStore(pool).getProject(id,contextA)).state.principalNativeBricks.scope,'sandbox-native-engine');
