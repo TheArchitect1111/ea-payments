@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Data } from '@measured/puck';
 import PrincipalSupervision from './PrincipalSupervision';
+import PrincipalRuntime from './PrincipalRuntime';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 
 type Assembly = {
@@ -81,6 +82,7 @@ export default function PrincipalAssemblyPage() {
       {executionStatus&&<p role="status" className="text-sm">{executionStatus}</p>}
     </section>
     <PrincipalSupervision projectId={projectId} refreshKey={String(supervisionRevision)} />
+    <PrincipalRuntime key={projectId} projectId={projectId} />
     {assembly&&<section className="space-y-4">
       <h2 className="text-xl font-semibold">Internal assembly review</h2>
       <p>Visual fidelity and functional verification are outstanding. This is not a certified or published solution.</p>
