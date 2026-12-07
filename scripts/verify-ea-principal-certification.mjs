@@ -12,7 +12,8 @@ const suites=[
  'tests/ea-principal-execution.test.mjs',
  'tests/ea-principal-runtime.test.mjs',
  'tests/ea-principal-experience-gate.test.mjs',
- 'tests/factory-principal-gateway.test.mjs'
+ 'tests/factory-principal-gateway.test.mjs',
+ 'tests/factory-principal-presentation.test.mjs'
 ];
 const startedAt=new Date().toISOString();
 const result=spawnSync(process.execPath,['--test','--test-concurrency=1',...suites],{encoding:'utf8',timeout:120000,maxBuffer:4*1024*1024});
