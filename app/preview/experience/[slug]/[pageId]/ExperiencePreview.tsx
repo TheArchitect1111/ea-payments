@@ -1,6 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import principalStyles from '@/app/factory-preview/principal-assembly/principal.module.css';
 import { Render } from '@measured/puck';
 import { puckConfig } from '@/lib/experience-builder/puck-config';
 import type { Data } from '@measured/puck';
@@ -38,7 +39,8 @@ export default function ExperiencePreview({
     ...(brand.accent ? { ['--ea-gold' as string]: brand.accent } : {}),
   };
 
-  return (
+  const recipe=(data.root as {props?:Record<string,unknown>})?.props?.principalPresentation as {layout?:string;tone?:string;density?:string}|undefined;
+  const surface=(
     <main style={style} className={themeClassName(brand.themeId)} id="top">
       <Render config={puckConfig} data={data} />
       <footer style={{ padding: '1rem', textAlign: 'center', fontSize: '0.8rem', color: '#667085' }}>
@@ -46,4 +48,5 @@ export default function ExperiencePreview({
       </footer>
     </main>
   );
+  return recipe&&['split','centered','immersive'].includes(recipe.layout||'')&&['light','dark'].includes(recipe.tone||'')&&['compact','comfortable','spacious'].includes(recipe.density||'')?<div style={{containerType:'inline-size'}}><div className={principalStyles.websiteFrame} data-layout={recipe.layout} data-tone={recipe.tone} data-density={recipe.density}>{surface}</div></div>:surface;
 }

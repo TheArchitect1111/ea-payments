@@ -41,6 +41,8 @@ jobs:
         if: always() && !cancelled()
         run: |
           node --import tsx --test --test-concurrency=1 tests/ea-principal-native-bricks.test.mts tests/portal-route-authorization.test.mts tests/ea-client-workspace.test.mts tests/ea-preview-workspace-actor.test.mts tests/final-nine.test.mts tests/capture-family.test.mts tests/content-family.test.mts tests/final-nine-http.test.mts tests/content-http-routes.test.mts tests/capture-customer-routes.test.mts
+      - name: Production Principal admission and immutable review
+        run: node --import tsx --test tests/ea-principal-live-policy.test.mts
       - name: Existing clients
         id: clients
         if: always() && !cancelled()

@@ -7,6 +7,9 @@
  * Does not expand Experience Director scoring — reuses evaluateExperienceForDirector + assert gate.
  */
 import type { Data } from '@measured/puck';
+import {buildLivePrincipalWebsite,liveDigest,livePrincipalEnabled,type LiveScope} from '@/lib/ea-principal-live-policy';
+import {FactorySolutionSnapshot,type FactorySolution} from '@/lib/factory-preview-delivery-artifact';
+import {loadStudioRecordFromAirtable} from '@/lib/creative-studio/persistence';
 import { airtableConfigured } from '@/lib/data/airtable-client';
 import {
   getExperiencePage,
@@ -76,6 +79,7 @@ export type WebsitePortalProvisionInput = {
     purpose?: string;
     whatSuccessLooksLike?: string;
   };
+  principalRelease?:{scope:LiveScope;solution:FactorySolution;websiteDigest:string;pageId:string};
   previewProjectId?: string;
   previewContext?: PreviewPublisherContext;
 };
@@ -308,6 +312,46 @@ function attachDirectorMeta(
  * Sole implementation that may publish a directed Website + Portal homepage.
  * Rejects when Experience Director is not Approved (overall ≥80 required by deriveApprovalStatus).
  */
+/** Prepare exactly the reference-derived render that the independent tenant reviewer sees. */
+export function preparePrincipalWebsitePublication(input:WebsitePortalProvisionInput){
+ const release=input.principalRelease;
+ if(!release)throw Error('Principal release required');
+ const solution=FactorySolutionSnapshot.parse(release.solution),slug=input.portalSlug.trim().toLowerCase();
+ if(release.scope.portalSlug!==slug||release.scope.organizationId!==input.organizationId||solution.website.brand!==input.businessName)throw Error('Principal website scope mismatch');
+ const puckData=buildLivePrincipalWebsite(solution,slug);
+ const websiteDigest=liveDigest(puckData);
+ if(websiteDigest!==release.websiteDigest)throw Error('Reviewed website changed');
+ const pack=packFromProvisionInput(input,solution.website.brand);
+ const composed=composeDirectedWebsite({organization:{organizationName:solution.website.brand,industry:input.industry,whoTheyAre:input.aboutBody,mission:input.mission,brandHeadline:solution.website.headline,brandSubhead:solution.website.description,member:input.member},portalLoginHref:'/portal/login?next='+encodeURIComponent('/portal/'+slug),sitePath:sitePathForSlug(slug),primaryColor:solution.website.primaryColor,accentColor:solution.website.accentColor});
+ // Score the actual section sequence, not a separate generic render.
+ const site={...composed.websiteSite,pages:[{sections:puckData.content.filter(b=>b.type==='EAHero'||b.type==='EATextSection').map(b=>({role:b.type==='EAHero'?'hero':String(b.props.label||'story')}))}]};
+ const directorReview=evaluateExperienceForDirector({projectId:release.scope.projectId,blueprintRef:websiteDigest,site,pack});
+ const directorGate=assertExperienceDirectorPublishGate(directorReview);
+ return {puckData,websiteDigest,directorReview,directorGate,site};
+}
+
+async function publishReviewedPrincipalWebsite(input:WebsitePortalProvisionInput):Promise<WebsitePublishGateResult>{
+ const release=input.principalRelease!;
+ if(!livePrincipalEnabled())return {ok:false,error:'Live Principal publication disabled'};
+ const ready=preparePrincipalWebsitePublication(input);
+ if(!ready.directorGate.ok)return {ok:false,error:ready.directorGate.error,directorGate:ready.directorGate,directorReview:ready.directorReview};
+ const slug=release.scope.portalSlug,org=await findOrganizationByPortalSlug(slug);
+ if(!org||org.status!=='Active'||org.id!==release.scope.organizationId||org.clientRecordId!==release.scope.clientRecordId)return {ok:false,error:'Live organization mismatch'};
+ // Read the durable approval again at the actual publication boundary.
+ const {checkedLiveRecord,liveRecordId,livePageId}=await import('@/lib/ea-principal-live-policy');
+ const raw=await loadStudioRecordFromAirtable('media',liveRecordId(release.scope));
+ const approved=checkedLiveRecord(raw,release.scope);
+ if(approved.status!=='publishing'||approved.payload.websiteDigest!==ready.websiteDigest||livePageId(approved.payload)!==release.pageId||liveDigest(approved.payload.solution)!==liveDigest(release.solution))return {ok:false,error:'Durable release approval mismatch'};
+ const existing=await findPublishedSitePage(slug);
+ if(existing&&existing.id!==release.pageId)return {ok:false,error:'Existing website preserved'};
+ const page:ExperiencePage={id:release.pageId,organizationId:org.id,portalSlug:slug,title:'Home',status:'published',puckData:ready.puckData,updatedAt:new Date().toISOString(),publishedAt:existing?.publishedAt||new Date().toISOString(),previewPath:previewPathForPage(slug,release.pageId)};
+ if(existing&&liveDigest(existing.puckData)!==ready.websiteDigest)return {ok:false,error:'Published content changed; review required'};
+ if(!existing)await saveExperiencePage(page);
+ const durable=await loadStudioRecordFromAirtable<ExperiencePage>('experience',release.pageId);
+ if(!durable||durable.organizationId!==org.id||durable.portalSlug!==slug||durable.status!=='published'||liveDigest(durable.puckData)!==ready.websiteDigest)return {ok:false,error:'Published page readback mismatch'};
+ return {ok:true,pageId:release.pageId,siteUrl:siteUrlForSlug(slug),previewPath:page.previewPath,directorGate:ready.directorGate,directorReview:ready.directorReview,compositionSignature:ready.websiteDigest};
+}
+
 export async function publishWebsiteThroughDirectorGate(
   input: WebsitePortalProvisionInput,
 ): Promise<WebsitePublishGateResult> {
@@ -317,6 +361,7 @@ export async function publishWebsiteThroughDirectorGate(
   }
 
   try {
+    if(input.principalRelease)return await publishReviewedPrincipalWebsite(input);
     const previewMode = isFactoryPreviewStorageEnabled();
     let organizationId = '';
     if (previewMode) {
