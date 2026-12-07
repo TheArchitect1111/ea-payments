@@ -33,7 +33,10 @@ async function readPreviewAdminMembership(organizationId: string, email: string)
 }
 
 function certificationTenant(organizationId: string, env: NodeJS.ProcessEnv) {
-  if (!isFactoryPreviewStorageEnabled(env) || !['ea/factory-preview-cert-20261202', 'ea/final-release-preview-20261205'].includes(env.VERCEL_GIT_COMMIT_REF ?? '')) return undefined;
+  const branch = env.VERCEL_GIT_COMMIT_REF ?? '';
+  const certificationBranch = ['ea/factory-preview-cert-20261202', 'ea/final-release-preview-20261205'].includes(branch);
+  const principalBranch = branch === 'ea/principal-execution-20261207' && env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED === '1';
+  if (!isFactoryPreviewStorageEnabled(env) || (!certificationBranch && !principalBranch)) return undefined;
   return Object.values(FACTORY_PREVIEW_CERTIFICATION_TENANTS).find((tenant) => tenant.organizationId === organizationId);
 }
 
