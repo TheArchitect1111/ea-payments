@@ -286,3 +286,22 @@ test('certification branch uses Sandbox authority only for fixed mapped fixture 
   if (!production.ok) assert.equal(production.status, 404);
   assert.equal(sandboxReads, 2);
 });
+
+test('Principal certification tenant lookup requires exact Preview branch and assembly flag', async () => {
+  const id='recEaFactoryPreviewAlpha', sandboxId='org_preview_ea-factory-alpha';
+  const user={email,name:'Preview Admin',role:'admin',orgId:internalId};
+  const env={...previewEnv,VERCEL_GIT_COMMIT_REF:'ea/principal-execution-20261207',EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED:'1',EA_FACTORY_PREVIEW_TENANT_MAP_JSON:JSON.stringify({[id]:sandboxId})};
+  let sandboxReads=0;
+  const dependencies={env,selectedOrganizationId:id,getOrganization:async()=>null,findMembership:async()=>null,
+    readPreviewAdminMembership:async(organizationId:string,actorEmail:string)=>{sandboxReads++;assert.equal(organizationId,sandboxId);assert.equal(actorEmail,email);return {role:'admin',status:'active'};}};
+  const allowed=await resolveFactoryPreviewMasterAdmin(user,dependencies);
+  assert.equal(allowed.ok,true);
+  assert.equal(sandboxReads,1);
+  for(const patch of [{EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED:'0'},{VERCEL_GIT_COMMIT_REF:'unrelated'},{VERCEL_ENV:'production'}]){
+    const denied=await resolveFactoryPreviewMasterAdmin(user,{...dependencies,env:{...env,...patch}});
+    assert.equal(denied.ok,false);
+  }
+  assert.equal(sandboxReads,1);
+  const denied=await resolveFactoryPreviewMasterAdmin(user,{...dependencies,readPreviewAdminMembership:async()=>({role:'viewer',status:'active'})});
+  assert.equal(denied.ok,false);
+});
