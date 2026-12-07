@@ -10,7 +10,7 @@ import { MODULE_IDS, CHASSIS_STANDARD_MODULE_IDS, getModuleDefinition, moduleHre
 import { critiqueScreenshotWithConfiguredProvider, resolveVisionCriticProvider } from '@/lib/experience-creation/vision-critic-provider';
 import { composeDirectedWebsite, puckContainsFeatureCards } from '@/lib/layout-composer';
 import { drainPrincipalExecution } from '@/lib/ea-principal-execution.mjs';
-import {readPrincipalPresentation,buildPrincipalWebsiteDraft} from '@/lib/factory-principal-presentation.mjs';
+import {readPrincipalPresentation,buildPrincipalWebsiteDraft,principalNativeReview} from '@/lib/factory-principal-presentation.mjs';
 import { compileFactoryPlan } from '@/lib/factory-principal-plan.mjs';
 import { readPrincipalImage, interpretPrincipalVision, mergePrincipalMappings } from '@/lib/factory-principal-vision.mjs';
 
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     try {
       const p = await store.getProject(id,scope);
       if (!p || !scoped(p,id,scope.organizationId)) return response({error:'Project unavailable'},404);
-      return response({assembly:p.state?.principalAssembly??null,revision:p.revision,visionReady:process.env.EA_FACTORY_PRINCIPAL_VISION_ENABLED==='1'&&(resolveVisionCriticProvider().ready||Boolean(resolvePrincipalGateway(getAIGatewayConfig(),request.headers.get('x-vercel-oidc-token'))))});
+      return response({assembly:p.state?.principalAssembly??null,nativePreview:principalNativeReview(p),revision:p.revision,visionReady:process.env.EA_FACTORY_PRINCIPAL_VISION_ENABLED==='1'&&(resolveVisionCriticProvider().ready||Boolean(resolvePrincipalGateway(getAIGatewayConfig(),request.headers.get('x-vercel-oidc-token'))))});
     } finally { await store.close(); }
   } catch { return response({error:'Scoped read unavailable'},503); }
 }
