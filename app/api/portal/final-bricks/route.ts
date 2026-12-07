@@ -6,15 +6,22 @@ import { portalFinalDefault } from '@/lib/bricks/final-portal';
 import { listPublishedTrainingForTenant } from '@/lib/training-transformation-store';
 import { findPublishedSitePage } from '@/lib/provision-website-portal';
 import { brickHash } from '@/lib/bricks/durable';
+import { resolvePortalRequestAuthorization } from '@/lib/modules/resolve-portal-request-authorization';
+import { getModuleDefinition } from '@/lib/modules/registry';
+import { roleAtLeast } from '@/lib/rbac';
 async function context(req:NextRequest,kind:string){
  const a=await guardPortalApi(req,{realm:'portal'});if(!a.ok)return {error:portalApiUnauthorized(a)} as const;
  const k=FinalKind.safeParse(kind);if(!k.success)return {error:Response.json({error:'Invalid module'},{status:400})} as const;
  const slug=portalTenant(a.session).portalSlug;
  if(!slug)return {error:Response.json({error:'Tenant required'},{status:403})} as const;
+ const module=getModuleDefinition(k.data);
+ if(!module)return {error:Response.json({error:'Module unavailable'},{status:404})} as const;
+ const authorized=await resolvePortalRequestAuthorization({routeSlug:slug,session:a.session,requiredRole:module.requiredRole});
+ if(!authorized.ok)return {error:Response.json({error:'Portal access denied'},{status:403})} as const;
  const initial=slug.startsWith('amanda-catherine')?null:await portalFinalDefault(slug,k.data);
- if(!initial)return {error:Response.json({error:'Module unavailable'},{status:404})} as const;
+ if(!initial||initial.organizationId!==a.session.orgId)return {error:Response.json({error:'Module unavailable'},{status:404})} as const;
  return {tenant:{organizationId:initial.organizationId,portalSlug:slug},kind:k.data,
- email:String(a.session.email||'').trim().toLowerCase(),role:['staff','admin','owner'].includes(a.session.role ?? '')?'staff' as const:'member' as const} as const;
+ email:String(a.session.email||'').trim().toLowerCase(),role:roleAtLeast(authorized.role,'staff')?'staff' as const:'member' as const} as const;
 }
 export async function GET(req:NextRequest){
  const c=await context(req,req.nextUrl.searchParams.get('kind')||'');

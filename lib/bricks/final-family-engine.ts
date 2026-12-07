@@ -26,8 +26,9 @@ const privileged=new Set<FinalKind>(['pulse','amplifi','landing','settings','ctp
 async function saveFinal(t:BrickTenant,k:FinalKind,input:unknown,role:Role){
  await admitted(t,k);const v=Schema.parse(input);if(role!=='staff'&&(privileged.has(k)||!['update-hub','messaging','ask','training'].includes(k)))
  throw Error('Staff permission required');
+ if(role!=='staff'&&v.visibility!=='member')throw Error('Staff permission required');
  const id=idOf(t,k,v.key),prior=await readBrickRecord<FinalRecord>(t,id);
- if(prior){if(brickHash([prior.title,prior.body,prior.visibility,prior.channel,prior.source])!==
+ if(prior){if(role!=='staff'&&prior.visibility==='staff')throw Error('Item access denied');if(brickHash([prior.title,prior.body,prior.visibility,prior.channel,prior.source])!==
  brickHash([v.title,v.body,v.visibility,v.channel,v.source]))throw Error('Business identity conflict');return prior;}
  // Enforce server-owned initial workflow state, never trust a submitted "completed" or "published".
  const initial:Record<FinalKind,FinalRecord['state']>={

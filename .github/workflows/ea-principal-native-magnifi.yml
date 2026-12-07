@@ -11,4 +11,4 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: npm ci --no-audit --no-fund
-      - run: node --import tsx --test tests/ea-principal-native-bricks.test.mts
+      - run: node --import tsx --test tests/ea-principal-native-bricks.test.mts tests/portal-route-authorization.test.mts tests/final-nine.test.mts
