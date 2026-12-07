@@ -5,6 +5,7 @@ import PrincipalSupervision from './PrincipalSupervision';
 import PrincipalRuntime from './PrincipalRuntime';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 import s from './principal.module.css';
+import {fictionalReference} from './fictional-references';
 
 type Assembly={
  status:string;
@@ -21,6 +22,7 @@ function DesignUpload({name,title,description}:{name:string;title:string;descrip
  return <label className={s.upload}>
   {preview?<img src={preview} alt={title+' reference'} className={s.uploadImage}/>:<span className={s.uploadEmpty}>Add design reference</span>}
   <strong>{title}</strong><small>{description}</small>
+  {file&&<small role="status">{(file.size/1000000).toFixed(2)} MB · {file.size>1500000?'Too large: maximum 1.5 MB':file.size===0?'Empty file':!['image/png','image/jpeg'].includes(file.type)?'Unsupported file type':'Ready'}</small>}
   <input required type="file" name={name} accept="image/png,image/jpeg" onChange={e=>setFile(e.target.files?.[0]??null)}/>
  </label>;
 }
@@ -41,21 +43,45 @@ function Studio({projectId,onChangeProject}:{projectId:string;onChangeProject:(i
   }catch(e){setNotice(e instanceof Error?e.message:'Draft unavailable');}
   finally{setBusy(false);}
  };
+ const sendAssembly=async(form:FormData)=>{
+  setNotice('Designs received. The Factory is analyzing both references…');
+  const res=await fetch(endpoint,{method:'POST',body:form,signal:AbortSignal.timeout(195000)});
+  const data=await res.json().catch(()=>null);
+  if(!res.ok||!data?.assembly)throw new Error(data?.error||'Assembly request failed (HTTP '+res.status+').');
+  setAssembly(data.assembly);setRevision(v=>v+1);setStage('review');
+  setNotice(data.replay?'Existing draft loaded.':'Draft assembled for independent review.');setExecutionStatus(data.executionStatus??'');
+ };
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(busy||!valid)return;
   const form=new FormData(e.currentTarget);
-  const files=[form.get('website'),form.get('portal')];
-  if(files.some(file=>!(file instanceof File)||file.size===0||file.size>1500000||!['image/png','image/jpeg'].includes(file.type))){setNotice('Choose two PNG or JPEG references, each no larger than 1.5 MB.');return;}
+  for(const [name,label] of [['website','Website design'],['portal','Portal design']]){
+   const file=form.get(name);
+   if(!(file instanceof File)||file.size===0){setNotice(label+': choose a PNG or JPEG.');return;}
+   if(!['image/png','image/jpeg'].includes(file.type)){setNotice(label+': unsupported file type. Choose PNG or JPEG.');return;}
+   if(file.size>1500000){setNotice(label+': '+(file.size/1000000).toFixed(2)+' MB exceeds the 1.5 MB limit.');return;}
+  }
+  if(!String(form.get('businessName')||'').trim()){setNotice('Enter a fictional business name.');return;}
   const reqs=String(form.get('businessRequirements')||'').split('\n').map(v=>v.trim()).filter(Boolean);
-  if(!reqs.length||reqs.length>20){setNotice('Enter 1–20 requirements, one per line.');return;}
+  if(!reqs.length||reqs.length>20||reqs.some(v=>v.length>300)){setNotice('Enter 1–20 requirements, up to 300 characters each.');return;}
+  if(form.get('syntheticOnly')!=='yes'){setNotice('Confirm that the designs are fictional and authorize vision analysis.');return;}
   form.set('businessRequirements',JSON.stringify(reqs));
-  setBusy(true);setNotice('');
+  setBusy(true);setNotice('Preparing assembly…');
+  try{await sendAssembly(form);}
+  catch(e){setNotice(e instanceof Error?e.message:'Assembly blocked');}
+  finally{setBusy(false);}
+ };
+ const runFictionalSample=async()=>{
+  if(busy||!valid)return;
+  setBusy(true);setNotice('Preparing two fictional test designs…');
   try{
-   const res=await fetch(endpoint,{method:'POST',body:form});
-   const data=await res.json();if(!res.ok)throw new Error(data.error||'Assembly blocked');
-   setAssembly(data.assembly);setRevision(v=>v+1);setStage('review');
-   setNotice(data.replay?'Existing draft loaded.':'Draft assembled for independent review.');setExecutionStatus(data.executionStatus??'');
-  }catch(e){setNotice(e instanceof Error?e.message:'Assembly blocked');}
+   const [website,portal]=await Promise.all([fictionalReference('website'),fictionalReference('portal')]);
+   const form=new FormData();
+   form.set('website',website);form.set('portal',portal);
+   form.set('businessName','Alpha Certification Studio');
+   form.set('businessRequirements',JSON.stringify(['Provide a centralized dashboard.','Create and review internal marketing drafts.','Display project updates and progress.']));
+   form.set('syntheticOnly','yes');
+   await sendAssembly(form);
+  }catch(e){setNotice(e instanceof Error?e.message:'Fictional sample failed');}
   finally{setBusy(false);}
  };
  const resume=async()=>{
@@ -80,11 +106,11 @@ function Studio({projectId,onChangeProject}:{projectId:string;onChangeProject:(i
      </details>
      <div className={s.row} style={{marginTop:14}}><button className={s.secondary} type="button" disabled={busy||!valid} onClick={load}>Load existing draft</button></div>
     </section>
-    {notice&&<div className={s.status} role="status">{notice}</div>}
+    {stage!=='build'&&notice&&<div className={s.status} role="status">{notice}</div>}
     <section className={s.panel} hidden={stage!=='build'}>
      <p className={s.eyebrow}>01 · Design intake</p><h2>What are we building?</h2>
      <p className={s.muted}>Give the Factory two visual references and the outcomes your fictional business needs.</p>
-     <form onSubmit={submit}>
+     <form onSubmit={submit} noValidate>
       <label className={s.field}>Fictional business name<input required name="businessName" maxLength={120} placeholder="e.g. Alpha Certification Studio" disabled={busy}/></label>
       <div className={s.uploads}>
        <DesignUpload name="website" title="Website design" description="Public-facing experience"/>
@@ -94,7 +120,14 @@ function Studio({projectId,onChangeProject}:{projectId:string;onChangeProject:(i
       <label className={s.field}>Business requirements<textarea required name="businessRequirements" rows={5} placeholder={'One requirement per line\nExample: Review internal draft messages'} disabled={busy}/></label>
       <label className={s.consent}><input required type="checkbox" name="syntheticOnly" value="yes" disabled={busy}/><span>These are fictional test designs. I authorize sending them to the configured vision provider for analysis.</span></label>
       <button className={s.primary+' '+s.full} disabled={busy||!valid} type="submit">{busy?'Processing…':'Assemble draft'}</button>
+      {notice&&<p className={s.status} role="status" aria-live="polite" style={{marginTop:12}}>{notice}</p>}
      </form>
+     <div className={s.detail}>
+      <h3>Quick certification test</h3>
+      <p className={s.muted}>Use two built-in fictional designs instead of uploading files. Clicking below authorizes sending only those generated sample images to the configured vision provider. No selected client images are sent.</p>
+      <button type="button" className={s.secondary+' '+s.full} disabled={busy||!valid} onClick={()=>void runFictionalSample()}>{busy?'Processing…':'Run fictional assembly test'}</button>
+      {notice&&<p className={s.status} role="status" style={{marginTop:12}}>{notice}</p>}
+     </div>
     </section>
     {stage==='review'&&assembly&&<section className={s.panel}>
      <p className={s.eyebrow}>02 · Review</p><h2>Explore your draft</h2><p className={s.muted}>Inspect the draft before functional, visual and security acceptance.</p>
