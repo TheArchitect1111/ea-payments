@@ -53,6 +53,13 @@ try{
     assert.equal(await page.locator('[id="'+id+'"]').count(),1,'broken anchor '+id);
    }
    assert.ok(await surface.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'website horizontal clipping');
+   // A clipped grid may have no scroll overflow while its text overlaps.
+   const navItems=surface.locator('.eb-site-nav-inner').locator('.eb-site-nav-brand,.eb-site-nav-links,.eb-site-nav-cta');
+   const navBoxes=await navItems.evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).display!=='none').map(n=>{const b=n.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height}}));
+   for(let i=0;i<navBoxes.length;i++)for(let j=i+1;j<navBoxes.length;j++){
+    const a=navBoxes[i],b=navBoxes[j];
+    assert.ok(Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)<=1||Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)<=1,'navigation boxes overlap');
+   }
    const hero=surface.locator('.eb-hero');
    const contrast=await hero.locator('h1').evaluate(el=>{
     const rgb=s=>s.match(/[\d.]+/g)?.slice(0,3).map(Number);
