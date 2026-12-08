@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "ai-development-queue",
+  "scope": "preview-repository",
+  "objective": "Generate code from the two approved natural-language operational requirements and independently verify its source hashes and behavior.",
+  "tasks": [
+    {
+      "id": "generate-code",
+      "worker": "ai-development",
+      "dependsOn": [],
+      "maxAttempts": 1
+    },
+    {
+      "id": "verify-code",
+      "worker": "ai-development-qa",
+      "dependsOn": [
+        "generate-code"
+      ],
+      "maxAttempts": 1
+    },
+    {
+      "id": "final-review",
+      "worker": "independent-qa",
+      "dependsOn": [
+        "generate-code",
+        "verify-code"
+      ],
+      "maxAttempts": 1
+    }
+  ]
+}
