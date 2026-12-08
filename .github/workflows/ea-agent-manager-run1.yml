@@ -5,8 +5,8 @@ on:
     paths:
       - '.github/workflows/ea-agent-manager-run1.yml'
       - 'ops/agent-manager/assignments/**'
-      - 'lib/agent-manager-execution.mjs'
-      - 'tests/agent-manager-execution.test.mjs'
+      - 'lib/agent-manager-*.mjs'
+      - 'tests/agent-manager-*.test.mjs'
   workflow_dispatch:
     inputs:
       assignment:
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - run: node --test tests/agent-manager-execution.test.mjs
+      - run: node --test tests/agent-manager-execution.test.mjs tests/agent-manager-development.test.mjs
       - name: Select exactly one submitted assignment
         id: select
         env:
@@ -93,6 +93,8 @@ jobs:
         if: always()
         with:
           name: agent-manager-result
-          path: evidence/checkpoint.json
+          path: |
+            evidence/checkpoint.json
+            lib/agent-manager-generated/**/*.mjs
           retention-days: 30
           if-no-files-found: error
