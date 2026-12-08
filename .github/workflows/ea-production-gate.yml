@@ -54,6 +54,20 @@ jobs:
           cache: npm
       - name: Install deps
         run: npm ci
+      - name: Require independent operational certification for all 23 modules
+        run: |
+          node - <<'NODE'
+          const gate = require('./config/bricks-launch-readiness.json');
+          // A source-controlled inventory record cannot certify hosted operations.
+          // Run 2 must supply and verify independently generated release evidence.
+          if (gate.productionEligible !== true || gate.status !== 'OPERATIONALLY_CERTIFIED') {
+            console.error('BLOCKED: 23-module operational certification is outstanding.');
+            process.exit(1);
+          }
+          // Do not allow a manually edited status field to substitute for an independent verifier.
+          console.error('BLOCKED: exact-release operational evidence verifier must be installed and executed before promotion.');
+          process.exit(1);
+          NODE
       - name: Run LEGO 14-brick and print full log
         shell: bash
         run: |

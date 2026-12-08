@@ -22,6 +22,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node --import tsx scripts/check-bricks-launch-inventory.mts
       - run: node --import tsx --test tests/ea-agent-qr-launch.test.mts
+      - run: node scripts/test-amplifi-commercial-isolation.mjs
+      - run: node scripts/test-amplifi-schedule-gates.mjs
+      - run: node scripts/test-amplifi-durable-draft.mjs
+      - run: npm run test:amplifi-commerce-launch
       - run: npm test
       - run: npm run build
         env:

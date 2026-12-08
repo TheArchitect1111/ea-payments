@@ -80,4 +80,10 @@ assert.equal((await guard.guardAmplifiCapability(session,'publishing')).allowed,
 assert.equal((await guard.guardAmplifiCapability({...session,slug:'other'},'publishing')).allowed,false);
 f.subscription.status='canceled';assert.equal((await webhook.POST(event('customer.subscription.deleted'))).status,200);assert.equal(f.org.subscriptionStatus,'canceled');assert.equal((await guard.guardAmplifiCapability(session,'publishing')).allowed,false);
 console.log('TENANT AND CANCELLED SUBSCRIPTION DENIAL: PASS');
+reset(); process.env.VERCEL_GIT_COMMIT_REF='ea/bricks-launch-run1-20261208';
+assert.equal((await checkout.POST(request())).status,503);
+assert.equal((await webhook.POST(event())).status,503);
+assert.equal(f.writes,0); assert.equal(f.checkout,undefined);
+process.env.VERCEL_GIT_COMMIT_REF=branch;
+console.log('CONSOLIDATED PREVIEW PAYMENT DENIAL: PASS');
 console.log('ISOLATED COMMERCE CONTRACT: PASS');
