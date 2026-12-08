@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "id": "qr-studio-delivery",
+  "scope": "preview-repository",
+  "objective": "Recover all reviewed QR Studio product files, independently verify immutable source bytes, and prepare the integrated Preview delivery.",
+  "tasks": [
+    {
+      "id": "recover-qr-studio",
+      "worker": "source-port",
+      "dependsOn": [],
+      "maxAttempts": 1,
+      "port": {
+        "sourceCommit": "99775426ed81ab1b88c3c508d283d0bdaa344fba",
+        "files": [
+          {
+            "path": "app/admin/qr-generator/QrGenerator.tsx",
+            "blobSha": "f069ebd461b27a499731cb0d5add68f9fd183526",
+            "before": null
+          },
+          {
+            "path": "app/admin/qr-generator/page.tsx",
+            "blobSha": "b445aa48db2dd626ff47181ada67345505704194",
+            "before": null
+          },
+          {
+            "path": "app/api/admin/qr-campaigns/route.ts",
+            "blobSha": "082875eafbd303c2b7e61da3f4ec59f4d4ede26f",
+            "before": null
+          },
+          {
+            "path": "app/qr-go/[id]/route.ts",
+            "blobSha": "451ded9e6f1ef5603035f4eeb7d493e2918e85d1",
+            "before": null
+          },
+          {
+            "path": "lib/bricks/ea-branded-qr.ts",
+            "blobSha": "aa40028eeb9b1797fb72317b376679d6e6bd8e15",
+            "before": null
+          },
+          {
+            "path": "scripts/test-ea-branded-qr-hosted.mjs",
+            "blobSha": "d8dc505f24446f9aee4d3b8bff144b813ad0e470",
+            "before": null
+          },
+          {
+            "path": "src/bricks/ea-branded-qr/preview-db.mjs",
+            "blobSha": "d3920bebfa16ab3f145745f9b772fc8ec10363e1",
+            "before": null
+          },
+          {
+            "path": "src/bricks/ea-branded-qr/preview-schema.sql",
+            "blobSha": "019086aaf2cdb0ef973778c641a350d29cbe1033",
+            "before": null
+          },
+          {
+            "path": "src/bricks/ea-branded-qr/repository.mjs",
+            "blobSha": "f258d56ced4aec65397aa0fe68dc353f90b72465",
+            "before": null
+          },
+          {
+            "path": "tests/ea-branded-qr.test.mts",
+            "blobSha": "1c5df8d2d6d5958a754e040f55519b2d7a0fd495",
+            "before": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "verify-source",
+      "worker": "source-port-qa",
+      "dependsOn": [
+        "recover-qr-studio"
+      ],
+      "maxAttempts": 1,
+      "port": {
+        "sourceCommit": "99775426ed81ab1b88c3c508d283d0bdaa344fba",
+        "files": [
+          {
+            "path": "app/admin/qr-generator/QrGenerator.tsx",
+            "blobSha": "f069ebd461b27a499731cb0d5add68f9fd183526",
+            "before": null
+          },
+          {
+            "path": "app/admin/qr-generator/page.tsx",
+            "blobSha": "b445aa48db2dd626ff47181ada67345505704194",
+            "before": null
+          },
+          {
+            "path": "app/api/admin/qr-campaigns/route.ts",
+            "blobSha": "082875eafbd303c2b7e61da3f4ec59f4d4ede26f",
+            "before": null
+          },
+          {
+            "path": "app/qr-go/[id]/route.ts",
+            "blobSha": "451ded9e6f1ef5603035f4eeb7d493e2918e85d1",
+            "before": null
+          },
+          {
+            "path": "lib/bricks/ea-branded-qr.ts",
+            "blobSha": "aa40028eeb9b1797fb72317b376679d6e6bd8e15",
+            "before": null
+          },
+          {
+            "path": "scripts/test-ea-branded-qr-hosted.mjs",
+            "blobSha": "d8dc505f24446f9aee4d3b8bff144b813ad0e470",
+            "before": null
+          },
+          {
+            "path": "src/bricks/ea-branded-qr/preview-db.mjs",
+            "blobSha": "d3920bebfa16ab3f145745f9b772fc8ec10363e1",
+            "before": null
+          },
+          {
+            "path": "src/bricks/ea-branded-qr/preview-schema.sql",
+            "blobSha": "019086aaf2cdb0ef973778c641a350d29cbe1033",
+            "before": null
+          },
+          {
+            "path": "src/bricks/ea-branded-qr/repository.mjs",
+            "blobSha": "f258d56ced4aec65397aa0fe68dc353f90b72465",
+            "before": null
+          },
+          {
+            "path": "tests/ea-branded-qr.test.mts",
+            "blobSha": "1c5df8d2d6d5958a754e040f55519b2d7a0fd495",
+            "before": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "review",
+      "worker": "independent-qa",
+      "dependsOn": [
+        "recover-qr-studio",
+        "verify-source"
+      ],
+      "maxAttempts": 1
+    }
+  ]
+}
