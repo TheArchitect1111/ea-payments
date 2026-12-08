@@ -8,6 +8,11 @@ on:
       - 'lib/agent-manager-execution.mjs'
       - 'tests/agent-manager-execution.test.mjs'
   workflow_dispatch:
+    inputs:
+      assignment:
+        description: Registered assignment filename (without .json)
+        required: true
+        default: baseline-check
 permissions:
   contents: read
 concurrency:
@@ -18,19 +23,45 @@ jobs:
     if: github.ref == 'refs/heads/ea/agent-manager-run1-20261208'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      assignment: ${{ steps.select.outputs.assignment }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - run: node --test tests/agent-manager-execution.test.mjs
-      - name: Dispatch one real worker and checkpoint
+      - name: Select exactly one submitted assignment
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ inputs.assignment }}
+          BEFORE: ${{ github.event.before }}
+        shell: bash
         run: |
-          node lib/agent-manager-execution.mjs ops/agent-manager/assignments/baseline-check.json evidence/checkpoint.json 1
-          node -e "const s=require('./evidence/checkpoint.json');if(s.status!=='queued'||s.tasks.framework.status!=='passed'||s.tasks.framework.attempts!==1)process.exit(1)"
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            [[ "$REQUESTED" =~ ^[a-z][a-z0-9-]{1,63}$ ]]
+            assignment="ops/agent-manager/assignments/$REQUESTED.json"
+          else
+            mapfile -t changed < <(git diff --name-only --diff-filter=AM "${BEFORE:-HEAD^}" HEAD -- ops/agent-manager/assignments/)
+            if (( ${#changed[@]} > 1 )); then echo "Submit one assignment per commit"; exit 1; fi
+            assignment="${changed[0]:-ops/agent-manager/assignments/baseline-check.json}"
+          fi
+          [[ "$assignment" =~ ^ops/agent-manager/assignments/[a-z][a-z0-9-]{1,63}\.json$ ]]
+          [[ -f "$assignment" && ! -L "$assignment" ]]
+          echo "assignment=$assignment" >> "$GITHUB_OUTPUT"
+      - name: Dispatch one real worker and checkpoint
+        env:
+          ASSIGNMENT: ${{ steps.select.outputs.assignment }}
+        run: |
+          node lib/agent-manager-execution.mjs "$ASSIGNMENT" evidence/checkpoint.json 1
+          node -e "const s=require('./evidence/checkpoint.json');if(Object.values(s.tasks).reduce((n,t)=>n+t.attempts,0)!==1||s.releaseAuthorized!==false)process.exit(1)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: agent-manager-checkpoint
           path: evidence/checkpoint.json
@@ -39,7 +70,7 @@ jobs:
   resume:
     needs: dispatch
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -51,10 +82,13 @@ jobs:
         with:
           name: agent-manager-checkpoint
           path: evidence
-      - name: Resume in a fresh hosted runner, execute regression and independent QA
+      - name: Resume in a fresh hosted runner, execute registered workers and independent QA
+        env:
+          ASSIGNMENT: ${{ needs.dispatch.outputs.assignment }}
         run: |
-          node lib/agent-manager-execution.mjs ops/agent-manager/assignments/baseline-check.json evidence/checkpoint.json 12
-          node -e "const s=require('./evidence/checkpoint.json');if(s.status!=='verified'||s.tasks.framework.attempts!==1||!Object.values(s.tasks).every(t=>t.status==='passed')||s.releaseAuthorized!==false)process.exit(1);console.log('HOSTED BOUNDED ASSIGNMENT: VERIFIED; NO PRODUCTION AUTHORITY')"
+          cp evidence/checkpoint.json evidence/before.json
+          node lib/agent-manager-execution.mjs "$ASSIGNMENT" evidence/checkpoint.json 24
+          node -e "const a=require('./evidence/before.json'),s=require('./evidence/checkpoint.json');if(s.status!=='verified'||!Object.values(s.tasks).every(t=>t.status==='passed')||s.releaseAuthorized!==false||Object.keys(a.tasks).some(k=>a.tasks[k].status==='passed'&&JSON.stringify(a.tasks[k])!==JSON.stringify(s.tasks[k])))process.exit(1);console.log('HOSTED BOUNDED ASSIGNMENT: VERIFIED; NO PRODUCTION AUTHORITY')"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
