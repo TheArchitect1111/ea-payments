@@ -5,7 +5,7 @@ import {writeFileSync,unlinkSync} from 'node:fs';
 const db={rows:new Map<string,any>(),writes:new Map<string,number>(),enabled:true};
 (globalThis as any).__finalNine=db;
 const mocks:Record<string,string>={
- '@/lib/modules/tenant-install':"export async function loadTenantInstall(org){return {organizationId:org,portalSlug:'final-tenant',state:'installed',admitted:['pulse','amplifi','update-hub','messaging','training','landing','ask','settings','ctp']};}",
+ '@/lib/modules/tenant-install':"export async function loadTenantInstall(org){return {organizationId:org,portalSlug:org==='recR2BETA'?'final-tenant-beta':'final-tenant',state:'installed',admitted:['pulse','amplifi','update-hub','messaging','training','landing','ask','settings','ctp']};}",
  './durable':`import {createHash} from 'node:crypto';
  export const brickHash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
  export async function readBrickRecord(t,id){const r=globalThis.__finalNine.rows.get(id);if(r&&(r.organizationId!==t.organizationId||r.portalSlug!==t.portalSlug))throw Error('Tenant mismatch');return r?structuredClone(r):null;}
@@ -45,5 +45,27 @@ for(const kind of Object.keys(states)){
   if(kind==='amplifi'||kind==='landing')await assert.rejects(api.transitionFinal(tenant,kind,item.key,{state:'published'},'member'),/denied|permission/);
   db.enabled=false;
   await assert.rejects(api.saveFinal(tenant,kind,{...item,key:'offline'},'staff'),/Durable/);
+ });
+}
+
+for(const kind of Object.keys(states)){
+ test('Run 2: '+kind+' independent two-tenant workflow lifecycle',async()=>{
+  db.rows.clear();db.writes.clear();db.enabled=true;
+  const beta={organizationId:'recR2BETA',portalSlug:'final-tenant-beta'};
+  const ids=[];
+  for(const t of [tenant,beta]){
+   await api.finalDefaults(t,kind);
+   const item={key:'shared-workflow',title:t.portalSlug,body:'Synthetic workflow',visibility:'staff',state:'draft'};
+   const row=await api.saveFinal(t,kind,item,'staff');
+   assert.equal((await api.saveFinal(t,kind,item,'staff')).id,row.id);
+   const final=await api.transitionFinal(t,kind,item.key,states[kind],'staff');
+   assert.deepEqual(await api.transitionFinal(t,kind,item.key,states[kind],'staff'),final);
+   assert.equal(final.state,states[kind].state);assert.equal(final.organizationId,t.organizationId);
+   await assert.rejects(api.readFinal(t,kind,item.key,'member'),/denied/);
+   ids.push(row.id);
+  }
+  assert.notEqual(ids[0],ids[1]);
+  assert.ok(!(await api.listFinal(tenant,kind,'staff')).some((r:any)=>r.id===ids[1]));
+  assert.ok(!(await api.listFinal(beta,kind,'staff')).some((r:any)=>r.id===ids[0]));
  });
 }

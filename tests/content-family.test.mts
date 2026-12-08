@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 const db={rows:new Map<string,any>(),writes:new Map<string,number>(),failId:''};
 (globalThis as any).__contentTest=db;
 const mocks:Record<string,string>={
- '@/lib/modules/tenant-install':"export async function loadTenantInstall(org){return {organizationId:org,portalSlug:'tenant-content',state:'installed',admitted:['documents','resources','dashboard','reports']};}",
+ '@/lib/modules/tenant-install':"export async function loadTenantInstall(org){return {organizationId:org,portalSlug:org==='recR2BETA'?'tenant-content-beta':'tenant-content',state:'installed',admitted:['documents','resources','dashboard','reports']};}",
  '@/lib/bricks/durable': `import {createHash} from 'node:crypto';
  export const brickHash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
  export async function readBrickRecord(t,id){const row=globalThis.__contentTest.rows.get(id);if(row&&(row.organizationId!==t.organizationId||row.portalSlug!==t.portalSlug))throw Error('Brick tenant mismatch');return row?structuredClone(row):null;}
@@ -53,5 +53,31 @@ for(const kind of ['documents','resources','dashboard','reports'] as const){
   db.failId='content-'+createHash('sha256').update(JSON.stringify([tenant.organizationId,kind,'offline'])).digest('hex');
   const failedWrite=await api.saveContent(tenant,kind,{...input,key:'offline'},'staff').then(()=>null,(error:Error)=>error);
   assert.match(failedWrite?.message ?? '',/durable/);
+ });
+}
+
+for(const kind of ['documents','resources','dashboard','reports'] as const){
+ test('Run 2: '+kind+' independent two-tenant content lifecycle',async()=>{
+  db.rows.clear();db.writes.clear();db.failId='';
+  const beta={organizationId:'recR2BETA',portalSlug:'tenant-content-beta'};
+  const ids=[];
+  for(const t of [tenant,beta]){
+   await api.contentDefaults(t,kind);
+   const input={key:'shared-artifact',title:t.portalSlug,visibility:'staff',...(['documents','resources'].includes(kind)?{source:'/portal/'+t.portalSlug+'/documents/shared-artifact'}:{})};
+   const row=await api.saveContent(t,kind,input,'staff');
+   assert.equal((await api.saveContent(t,kind,input,'staff')).id,row.id);
+   assert.equal((await api.readContent(t,kind,input.key,'staff')).organizationId,t.organizationId);
+   await assert.rejects(api.readContent(t,kind,input.key,'member'),/denied/);
+   if(kind==='reports'){
+    await api.contentDefaults(t,'documents');
+    const report=await api.generateReport(t,input.key,'documents','staff');
+    assert.equal(report.artifact,'/portal/'+t.portalSlug+'/reports/'+input.key);
+    assert.equal(report.state,'complete');
+   }
+   ids.push(row.id);
+  }
+  assert.notEqual(ids[0],ids[1]);
+  assert.ok(!(await api.listContent(tenant,kind,'staff')).some((r:any)=>r.id===ids[1]));
+  assert.ok(!(await api.listContent(beta,kind,'staff')).some((r:any)=>r.id===ids[0]));
  });
 }

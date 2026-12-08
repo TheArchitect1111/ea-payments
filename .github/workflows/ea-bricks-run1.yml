@@ -26,7 +26,19 @@ jobs:
       - run: node scripts/test-amplifi-schedule-gates.mjs
       - run: node scripts/test-amplifi-durable-draft.mjs
       - run: npm run test:amplifi-commerce-launch
-      - run: npm test
+      - name: Run full regressions and retain exact-commit evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/bricks-run2
+          printf '%s\n' "$GITHUB_SHA" > artifacts/bricks-run2/source-commit.txt
+          npm test 2>&1 | tee artifacts/bricks-run2/regressions.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bricks-run2-isolated-regressions
+          path: artifacts/bricks-run2/
+          if-no-files-found: warn
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
