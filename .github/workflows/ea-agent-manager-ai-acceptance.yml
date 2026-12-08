@@ -27,9 +27,12 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import {compileExpression} from './lib/agent-manager-ai-development.mjs';
+          import {compileExpression,compileJavaScriptExpression} from './lib/agent-manager-ai-development.mjs';
           assert.equal(compileExpression('max(0,sub(a,b))'),'Math.max(0,(a-b))');
           for(const input of ['process.exit(0)','a;process.exit(0)','require(1)','a.constructor','eval(a)','max(a,b);','sub(a)','1000','add(a,b,c)'])assert.throws(()=>compileExpression(input));
+          assert.equal(compileJavaScriptExpression('function remainingTasks(total, completed) { return Math.max(0,total-completed); }'),'Math.max(0,(a-b))');
+          assert.equal(compileJavaScriptExpression('`(a-b)`'),'((a-b))');
+          for(const input of ['process.exit(0)','a;process.exit(0)','function x(a,b){process.exit(0);return a;}','a.constructor','Math.random()','Math.max(a,b);require(1)'])assert.throws(()=>compileJavaScriptExpression(input));
           console.log('EXPRESSION ADMISSION: PASS');
           JS
       - name: Download and verify pinned CPU inference runtime and model
@@ -41,12 +44,13 @@ jobs:
           curl --fail --location --retry 2 --max-time 100 -o "$d/runtime.tar.gz" https://github.com/ggml-org/llama.cpp/releases/download/b12552/llama-b12552-bin-ubuntu-x64.tar.gz
           echo "25e141f125c1408c723f6796f821d1dd960ef90b87d8c7ebb81378b517ae5d4d  $d/runtime.tar.gz" | sha256sum -c -
           tar -xzf "$d/runtime.tar.gz" -C "$d"
-          curl --fail --location --retry 2 --max-time 180 -o "$d/model.gguf" https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
-          echo "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  $d/model.gguf" | sha256sum -c -
+          curl --fail --location --retry 2 --max-time 180 -o "$d/model.gguf" https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf
+          echo "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c  $d/model.gguf" | sha256sum -c -
           server="$(find "$d" -type f -name llama-server -print -quit)"
           test -n "$server"
           echo "EA_CODER_SERVER=$server" >> "$GITHUB_ENV"
           echo "EA_CODER_MODEL=$d/model.gguf" >> "$GITHUB_ENV"
+          echo "EA_CODER_MODEL_LABEL=Qwen2.5-Coder-7B-Instruct Q4_K_M" >> "$GITHUB_ENV"
       - name: AI worker generates and tests source for two natural-language objectives
         shell: bash
         run: |
