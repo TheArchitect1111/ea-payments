@@ -1,0 +1,38 @@
+name: EA Agent Manager and QR narrow launch certification
+on:
+  push:
+    branches: [ea/agent-qr-launch-candidate-20261208]
+permissions:
+  contents: read
+concurrency:
+  group: ea-agent-qr-launch-candidate
+  cancel-in-progress: true
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --import tsx --test tests/ea-agent-qr-launch.test.mts
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zbar-tools librsvg2-bin
+          npx --no-install playwright install chromium --with-deps
+      - run: node scripts/verify-agent-qr-launch.mjs
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ea-agent-qr-launch-certification
+          path: evidence/agent-qr-launch/
+          if-no-files-found: warn
+          retention-days: 30
