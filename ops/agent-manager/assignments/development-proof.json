@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "development-proof",
+  "scope": "preview-repository",
+  "objective": "Build the Agent Manager checkpoint status summary module and verify the generated source after a hosted runner restart.",
+  "tasks": [
+    {
+      "id": "build-summary",
+      "worker": "development",
+      "dependsOn": [],
+      "maxAttempts": 2,
+      "development": {
+        "changes": [
+          {
+            "path": "lib/agent-manager-generated/assignment-summary.mjs",
+            "before": null,
+            "content": "// Assignment progress summary: never infer verification from status alone.\nexport function summarizeAssignment(state) {\n const tasks=Object.values(state.tasks||{});\n const total=tasks.length;\n const passed=tasks.filter(t=>t.status==='passed').length;\n const failed=tasks.filter(t=>t.status==='failed').length;\n return {id:state.assignmentId,total,passed,failed,pending:total-passed-failed,verified:state.status==='verified'&&total>0&&passed===total&&state.releaseAuthorized===false,releaseAuthorized:false};\n}\n"
+          }
+        ]
+      }
+    },
+    {
+      "id": "verify-summary",
+      "worker": "development-qa",
+      "dependsOn": [
+        "build-summary"
+      ],
+      "maxAttempts": 1
+    },
+    {
+      "id": "review",
+      "worker": "independent-qa",
+      "dependsOn": [
+        "build-summary",
+        "verify-summary"
+      ],
+      "maxAttempts": 1
+    }
+  ]
+}
