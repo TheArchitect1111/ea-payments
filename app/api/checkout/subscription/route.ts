@@ -21,20 +21,26 @@ function isolatedCertification(): boolean {
     && process.env.AIRTABLE_PLATFORM_BASE_ID?.trim() === CERT_BASE;
 }
 
-async function certificationStoreReady(): Promise<boolean> {
-  if (!isolatedCertification() || !process.env.AIRTABLE_API_KEY) return false;
-  try {
-    const results = await Promise.all(['Client Records','Organizations','Memberships','Entitlements','Creative Studio'].map(async table => {
+async function certificationStoreStatus() {
+  if (!isolatedCertification()) return { ready:false, reason:'wrong-environment' };
+  const token = process.env.AIRTABLE_API_KEY?.trim();
+  if (!token) return { ready:false, reason:'credential-missing' };
+  const results = await Promise.all(['Client Records','Organizations','Memberships','Entitlements','Creative Studio'].map(async table => {
+    try {
       const url = new URL('https://api.airtable.com/v0/' + CERT_BASE + '/' + encodeURIComponent(table));
       url.searchParams.set('maxRecords','1');
       url.searchParams.set('filterByFormula','FALSE()');
-      const response = await fetch(url, { headers: { Authorization: 'Bearer ' + process.env.AIRTABLE_API_KEY }, cache: 'no-store' });
-      return response.ok;
-    }));
-    return results.every(Boolean);
-  } catch {
-    return false;
-  }
+      const response = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+      return {table,status:response.status};
+    } catch {
+      return {table,status:0};
+    }
+  }));
+  return { ready:results.every(row=>row.status===200), tables:results };
+}
+
+async function certificationStoreReady(): Promise<boolean> {
+  return (await certificationStoreStatus()).ready;
 }
 
 export async function GET(req: NextRequest) {
@@ -57,7 +63,8 @@ export async function GET(req: NextRequest) {
         // Never return provider errors, credentials, account identifiers, or balances.
       }
     }
-    return NextResponse.json({ testKey, testApi, generalMode, webhookConfigured, isolatedStore: isolatedCertification(), storeAccess: await certificationStoreReady() }, {
+    const storage = await certificationStoreStatus();
+    return NextResponse.json({ testKey, testApi, generalMode, webhookConfigured, isolatedStore: isolatedCertification(), storeAccess: storage.ready, storage }, {
       headers: { 'Cache-Control': 'no-store' },
     });
   }
