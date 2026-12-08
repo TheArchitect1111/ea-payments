@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CAMPAIGN_GOALS } from '@/lib/creative-studio/goals';
 import type {
+  CreativeCampaign,
   CampaignGoalId,
   CampaignStrategy,
   SocialPlatform,

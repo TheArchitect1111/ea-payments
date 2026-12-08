@@ -33,7 +33,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   return response;
 }) as typeof fetch;
 
-const worker = await import('../lib/integrations/video/moneyprinterturbo.ts');
+const worker = await import(new URL('../lib/integrations/video/moneyprinterturbo.ts', import.meta.url).href);
 const started = await worker.startAmplifiVideoDraft({ subject: 'EA pilot', script: 'Test content only.' });
 assert.equal(started.taskId, '12345678-abcd-4321-abcd-123456789012');
 const submitted = JSON.parse(String(requests[0].init?.body));

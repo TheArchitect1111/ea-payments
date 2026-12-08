@@ -23,8 +23,8 @@ for (const phrase of [
   'Here’s what needs your attention.',
   'Review posts',
   'View calendar',
-  'Performance appears after publishing.',
-  'never placeholder numbers',
+  'Open performance intelligence',
+  'No placeholder metrics',
 ]) {
   assert.ok(home.includes(phrase), `Missing owner-home contract: ${phrase}`);
 }
