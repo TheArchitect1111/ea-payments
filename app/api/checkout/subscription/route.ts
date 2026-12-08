@@ -10,6 +10,33 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+const CERT_BRANCH = 'ea/amplifi-certification-20261208';
+const CERT_BASE = 'appS4r4NJnH5rntzg';
+const CERT_ORIGIN = 'https://ea-payments-git-ea-ampl-15f831-the-architects-projects-cc813778.vercel.app';
+
+function isolatedCertification(): boolean {
+  return process.env.VERCEL_ENV === 'preview'
+    && process.env.VERCEL_GIT_COMMIT_REF === CERT_BRANCH
+    && process.env.AIRTABLE_PAYMENTS_BASE_ID?.trim() === CERT_BASE
+    && process.env.AIRTABLE_PLATFORM_BASE_ID?.trim() === CERT_BASE;
+}
+
+async function certificationStoreReady(): Promise<boolean> {
+  if (!isolatedCertification() || !process.env.AIRTABLE_API_KEY) return false;
+  try {
+    const results = await Promise.all(['Client Records','Organizations','Memberships','Entitlements','Creative Studio'].map(async table => {
+      const url = new URL('https://api.airtable.com/v0/' + CERT_BASE + '/' + encodeURIComponent(table));
+      url.searchParams.set('maxRecords','1');
+      url.searchParams.set('filterByFormula','FALSE()');
+      const response = await fetch(url, { headers: { Authorization: 'Bearer ' + process.env.AIRTABLE_API_KEY }, cache: 'no-store' });
+      return response.ok;
+    }));
+    return results.every(Boolean);
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('diagnostic') === 'stripe-test') {
     if (process.env.VERCEL_ENV !== 'preview') {
@@ -20,7 +47,7 @@ export async function GET(req: NextRequest) {
     const generalKey = process.env.STRIPE_SECRET_KEY?.trim();
     const generalMode = generalKey && /^(sk|rk)_test_/.test(generalKey) ? 'test'
       : generalKey && /^(sk|rk)_live_/.test(generalKey) ? 'live' : 'unverified';
-    const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
+    const webhookConfigured = Boolean(process.env.AMPLIFI_TEST_STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_'));
     let testApi = false;
     if (key && testKey) {
       try {
@@ -30,7 +57,7 @@ export async function GET(req: NextRequest) {
         // Never return provider errors, credentials, account identifiers, or balances.
       }
     }
-    return NextResponse.json({ testKey, testApi, generalMode, webhookConfigured }, {
+    return NextResponse.json({ testKey, testApi, generalMode, webhookConfigured, isolatedStore: isolatedCertification(), storeAccess: await certificationStoreReady() }, {
       headers: { 'Cache-Control': 'no-store' },
     });
   }
@@ -73,7 +100,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!process.env.STRIPE_SECRET_KEY) {
+    const preview = process.env.VERCEL_ENV === 'preview';
+    if (!preview && !process.env.STRIPE_SECRET_KEY) {
       return NextResponse.json(
         { error: 'Payment processing is not yet configured. Please contact us directly.' },
         { status: 503 },
@@ -88,13 +116,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (process.env.VERCEL_ENV === 'preview' && offer.id.startsWith('amplifi_')) {
-      // Preview must not use a general Stripe key or provision customers through
-      // a potentially shared production webhook or persistence backend.
-      return NextResponse.json({ error: 'Amplifi Preview checkout is blocked until isolated test fulfillment is configured.' }, { status: 503 });
+    const testKey = process.env.STRIPE_TEST_SECRET_KEY?.trim() || '';
+    const certification = preview && offer.id.startsWith('amplifi_');
+    if (preview) {
+      if (!certification || !isolatedCertification() || !/^(sk|rk)_test_/.test(testKey)
+          || !process.env.AMPLIFI_TEST_STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_')
+          || !/^ea-amplifi-cert-[a-z0-9-]+@example\.com$/i.test(email.trim())
+          || !(await certificationStoreReady())) {
+        return NextResponse.json({ error: 'Preview checkout requires isolated storage, test webhook, and a reserved certification identity.' }, { status: 503 });
+      }
     }
 
-    const stripePriceId = process.env[offer.stripePriceEnvKey];
+    const stripePriceId = certification ? undefined : process.env[offer.stripePriceEnvKey];
     if (!stripePriceId && !offer.allowInlineStripePrice) {
       return NextResponse.json(
         {
@@ -105,8 +138,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000';
-    const stripe = getStripe();
+    const baseUrl = certification ? CERT_ORIGIN : (process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000');
+    const stripe = certification ? new Stripe(testKey) : getStripe();
+    if (certification && (await stripe.balance.retrieve()).livemode !== false) {
+      return NextResponse.json({ error: 'Stripe test mode could not be verified.' }, { status: 503 });
+    }
     const interval = offer.interval ?? 'month';
 
     const commerceMeta = buildCommerceCheckoutMetadata(offer, {
@@ -115,12 +151,13 @@ export async function POST(req: NextRequest) {
       phone: phone?.trim() ?? '',
       referralSource: referralSource?.trim() ?? '',
       clientEmail: email.trim().toLowerCase(),
+      ...(certification ? { eaCertification: 'amplifi-20261208' } : {}),
     });
 
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       mode: 'subscription',
       payment_method_types: ['card'],
-      allow_promotion_codes: true,
+      allow_promotion_codes: !certification,
       line_items: [
         stripePriceId
           ? { price: stripePriceId, quantity: 1 }
@@ -149,6 +186,7 @@ export async function POST(req: NextRequest) {
           clientEmail: email.trim().toLowerCase(),
           clientName: name.trim(),
           organization: organization?.trim() ?? '',
+          ...(certification ? { eaCertification: 'amplifi-20261208' } : {}),
         },
       },
       metadata: commerceMeta,
@@ -168,7 +206,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ url: session.url });
   } catch (err) {
     console.error('Subscription checkout error:', err);
-    const msg = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ error: `Checkout failed: ${msg}` }, { status: 500 });
+    return NextResponse.json({ error: 'Checkout could not be created.' }, { status: 500 });
   }
 }
