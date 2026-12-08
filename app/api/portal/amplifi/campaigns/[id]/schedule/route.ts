@@ -1,18 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardPortalApi, portalApiUnauthorized, portalTenant } from '@/lib/api/portal-route';
 import { findPortfolioScheduleConflicts } from '@/lib/amplifi-campaign-command';
-import { getCampaign, saveCampaignDurably } from '@/lib/creative-studio/campaign-store';
+import { saveCampaignDurably } from '@/lib/creative-studio/campaign-store';
+import { loadStudioRecordFromAirtable } from '@/lib/creative-studio/persistence';
+import { guardAmplifiCapability } from '@/lib/amplifi-plan-guard';
+import { can, normalizeRole } from '@/lib/rbac';
+import type { CreativeCampaign } from '@/lib/creative-studio/types';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await guardPortalApi(req, { realm: 'simplifi' });
   if (!auth.ok) return portalApiUnauthorized(auth);
+  if (!can(normalizeRole(auth.session.role), 'portal:write')) {
+    return NextResponse.json({ ok: false, error: 'Your role cannot schedule posts.' }, { status: 403 });
+  }
+  const access = await guardAmplifiCapability(auth.session, 'publishing');
+  if (!access.allowed) return NextResponse.json({ ok: false, error: 'Your plan does not include publishing.' }, { status: 403 });
   const tenant = portalTenant(auth.session);
   const { id } = await params;
-  const campaign = await getCampaign(id);
+  const campaign = await loadStudioRecordFromAirtable<CreativeCampaign>('campaign', id);
   if (!campaign || campaign.source !== 'amplifi-portal' || campaign.portalSlug !== tenant.portalSlug || campaign.organizationId !== tenant.organizationId) {
     return NextResponse.json({ ok: false, error: 'Campaign not found.' }, { status: 404 });
+  }
+  if (campaign.paused || campaign.assets.some(asset => !['draft', 'review', 'ready', 'approved'].includes(asset.status) || asset.publishReceipt)) {
+    return NextResponse.json({ ok: false, error: 'Campaign is paused, already scheduled, or has publishing history.' }, { status: 409 });
   }
   const body = (await req.json().catch(() => ({}))) as {
     schedule?: Record<string, string>;
@@ -21,8 +33,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   };
   const schedule = body.schedule && typeof body.schedule === 'object' ? body.schedule : {};
   const logicalIndexes = [...new Set(campaign.assets.map((asset) => asset.portfolioPostIndex).filter((value): value is number => typeof value === 'number'))].sort((a, b) => a - b);
-  const approved = new Set((body.approvedPostIndexes ?? []).filter(Number.isInteger));
-  if (!logicalIndexes.length || logicalIndexes.some((index) => !approved.has(index) || !schedule[index])) {
+  const approved = new Set(Array.isArray(body.approvedPostIndexes) ? body.approvedPostIndexes.filter(Number.isInteger) : []);
+  if (logicalIndexes.length !== 5 || approved.size !== logicalIndexes.length || logicalIndexes.some((index) => !approved.has(index) || typeof schedule[index] !== 'string' || !schedule[index])) {
     return NextResponse.json({ ok: false, error: 'Approve and schedule every campaign post first.' }, { status: 400 });
   }
   const now = Date.now();
@@ -65,6 +77,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const saved = await saveCampaignDurably({ ...campaign, assets, completionPercent: 100 });
   if (!saved.durable) {
     return NextResponse.json({ ok: false, error: 'The schedule could not be saved durably.', detail: saved.error }, { status: 503 });
+  }
+  const persisted = await loadStudioRecordFromAirtable<CreativeCampaign>('campaign', campaign.id);
+  if (!persisted || JSON.stringify(persisted) !== JSON.stringify(saved.campaign)) {
+    return NextResponse.json({ ok: false, error: 'Schedule read-back could not be verified.' }, { status: 503 });
   }
   return NextResponse.json({ ok: true, campaignId: campaign.id, scheduledAssets: assets.length });
 }
