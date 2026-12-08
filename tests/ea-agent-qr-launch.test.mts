@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {productAvailable} from '../lib/ea-agent-qr-launch-scope.ts';
+test('host and feature gate',()=>{for(const feature of ['static-qr','agent-manager'] as const){assert.equal(productAvailable(feature,'anything',{VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'ea/bricks-launch-run1-20261208'}),true);assert.equal(productAvailable(feature,'anything',{VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'main'}),false);assert.equal(productAvailable(feature,'efficiencyarchitects.online',{VERCEL_ENV:'production'}),false);const env={VERCEL_ENV:'production',EA_QR_STUDIO_STATIC_ENABLED:'1',EA_AGENT_MANAGER_ENABLED:'1'};assert.equal(productAvailable(feature,'efficiencyarchitects.online',env),true);assert.equal(productAvailable(feature,'tb3.online',env),false);assert.equal(productAvailable(feature,'evil.efficiencyarchitects.online',env),false);}});
+test('launcher contains only navigation, no legacy identity or execution capability',()=>{const s=readFileSync('app/agent-manager/page.tsx','utf8');assert.match(s,/https:\/\/github\.com\/TheArchitect1111\/ea-central-operations/);assert.doesNotMatch(s,/getAdminPageUser|explicitOwner|ADMIN_SESSION_SECRET|\bfetch\(|\bcookies\(|process\.env|\bPOST\b/);assert.match(s,/productAvailable\('agent-manager'/);});
