@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:lan": "next dev --hostname 0.0.0.0",
-    "build": "node scripts/verify-principal-native-build.mjs && node scripts/test-ea-connect-hosted-preview.mjs && next build",
+    "build": "node scripts/verify-principal-native-build.mjs && node scripts/test-ea-connect-hosted-preview.mjs && npm run test:ea-branded-qr && node scripts/test-ea-branded-qr-hosted.mjs && next build",
     "check:server-function-trace": "node scripts/check-server-function-trace-size.mjs",
     "build:check-trace": "next build && node scripts/check-server-function-trace-size.mjs && node scripts/check-uxg-research-not-in-trace.mjs",
     "check:uxg-research-trace": "node scripts/check-uxg-research-not-in-trace.mjs",
@@ -141,7 +141,8 @@
     "test:brick-chassis-guard": "node scripts/guard-brick-chassis.mjs",
     "test:client-factory": "node --import tsx --test tests/client-factory.test.mts",
     "test:amanda-wiring": "node --import tsx --test tests/amanda-wiring.test.mts",
-    "test:comms-brick": "node --import tsx --test src/chassis/ea-comms-brick/__tests__/comms.brick.test.ts"
+    "test:comms-brick": "node --import tsx --test src/chassis/ea-comms-brick/__tests__/comms.brick.test.ts",
+    "test:ea-branded-qr": "node --import tsx --test tests/ea-branded-qr.test.mts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.9",
