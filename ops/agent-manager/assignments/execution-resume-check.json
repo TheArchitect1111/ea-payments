@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "execution-resume-check",
+  "objective": "Verify that a different registered assignment executes its own dependency order, survives a fresh runner, and produces independent QA evidence.",
+  "scope": "preview-repository",
+  "tasks": [
+    {
+      "id": "execution-first",
+      "worker": "principal-regression",
+      "dependsOn": [],
+      "maxAttempts": 2
+    },
+    {
+      "id": "framework-second",
+      "worker": "framework-audit",
+      "dependsOn": [
+        "execution-first"
+      ],
+      "maxAttempts": 2
+    },
+    {
+      "id": "review-last",
+      "worker": "independent-qa",
+      "dependsOn": [
+        "execution-first",
+        "framework-second"
+      ],
+      "maxAttempts": 1
+    }
+  ]
+}
