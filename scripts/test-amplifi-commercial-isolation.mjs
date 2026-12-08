@@ -81,6 +81,16 @@ assert.equal((await guard.guardAmplifiCapability({...session,slug:'other'},'publ
 f.subscription.status='canceled';assert.equal((await webhook.POST(event('customer.subscription.deleted'))).status,200);assert.equal(f.org.subscriptionStatus,'canceled');assert.equal((await guard.guardAmplifiCapability(session,'publishing')).allowed,false);
 console.log('TENANT AND CANCELLED SUBSCRIPTION DENIAL: PASS');
 reset(); process.env.VERCEL_GIT_COMMIT_REF='ea/bricks-launch-run1-20261208';
+const probe=()=>checkout.GET({nextUrl:new URL('https://example.invalid/api/checkout/subscription?diagnostic=stripe-test')});
+let diagnostics=await (await probe()).json();
+assert.equal(diagnostics.isolatedStore,true);
+assert.equal(diagnostics.storeAccess,true);
+assert.equal(diagnostics.certificationCheckoutScope,false);
+process.env.AIRTABLE_PLATFORM_BASE_ID='wrong';
+diagnostics=await (await probe()).json();
+assert.equal(diagnostics.storeAccess,false);
+assert.equal(diagnostics.isolatedStore,false);
+process.env.AIRTABLE_PLATFORM_BASE_ID=base;
 assert.equal((await checkout.POST(request())).status,503);
 assert.equal((await webhook.POST(event())).status,503);
 assert.equal(f.writes,0); assert.equal(f.checkout,undefined);

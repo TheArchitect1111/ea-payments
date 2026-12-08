@@ -14,15 +14,23 @@ const CERT_BRANCH = 'ea/amplifi-certification-20261208';
 const CERT_BASE = 'appS4r4NJnH5rntzg';
 const CERT_ORIGIN = 'https://ea-payments-git-ea-ampl-15f831-the-architects-projects-cc813778.vercel.app';
 
-function isolatedCertification(): boolean {
+const CONSOLIDATED_CERT_BRANCH = 'ea/bricks-launch-run1-20261208';
+
+// A read-only provider probe is permitted on either isolated certification branch.
+// The checkout and webhook writers remain restricted to the original destination.
+function isolatedStorageScope(): boolean {
   return process.env.VERCEL_ENV === 'preview'
-    && process.env.VERCEL_GIT_COMMIT_REF === CERT_BRANCH
+    && [CERT_BRANCH, CONSOLIDATED_CERT_BRANCH].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')
     && process.env.AIRTABLE_PAYMENTS_BASE_ID?.trim() === CERT_BASE
     && process.env.AIRTABLE_PLATFORM_BASE_ID?.trim() === CERT_BASE;
 }
 
+function isolatedCertification(): boolean {
+  return isolatedStorageScope() && process.env.VERCEL_GIT_COMMIT_REF === CERT_BRANCH;
+}
+
 async function certificationStoreStatus() {
-  if (!isolatedCertification()) return { ready:false, reason:'wrong-environment' };
+  if (!isolatedStorageScope()) return { ready:false, reason:'wrong-environment' };
   const token = process.env.AIRTABLE_API_KEY?.trim();
   if (!token) return { ready:false, reason:'credential-missing' };
   const results = await Promise.all(['Client Records','Organizations','Memberships','Entitlements','Creative Studio'].map(async table => {
@@ -64,7 +72,7 @@ export async function GET(req: NextRequest) {
       }
     }
     const storage = await certificationStoreStatus();
-    return NextResponse.json({ testKey, testApi, generalMode, webhookConfigured, isolatedStore: isolatedCertification(), storeAccess: storage.ready, storage }, {
+    return NextResponse.json({ testKey, testApi, generalMode, webhookConfigured, isolatedStore: isolatedStorageScope(), certificationCheckoutScope: isolatedCertification(), storeAccess: storage.ready, storage }, {
       headers: { 'Cache-Control': 'no-store' },
     });
   }
