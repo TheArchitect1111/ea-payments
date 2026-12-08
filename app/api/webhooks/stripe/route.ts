@@ -32,7 +32,11 @@ import {
 } from '@/lib/subscription-sync';
 import { DEFAULT_PORTAL_CONFIG, fulfillPaidClient } from '@/lib/fulfill-paid-client';
 import { createPortalAccess } from '@/lib/portal-access';
-import { ensureOrganizationForPortal } from '@/lib/organizations';
+import { ensureOrganizationForPortal, getOrganizationById, findOrganizationByStripeCustomerId } from '@/lib/organizations';
+import { ensureOwnerMembership } from '@/lib/memberships';
+import { listEntitlementsForOrg } from '@/lib/entitlements';
+import { platformQuery, escapeAirtableString } from '@/lib/platform-store';
+import { getClientByRecordId } from '@/lib/airtable';
 import { ensurePackageEntitlements } from '@/lib/modules/portal-modules';
 import { provisionConnectAfterCheckout } from '@/lib/connect-provision-hook';
 import { publicPortalLoginUrl } from '@/lib/ctp-portal-host';
@@ -152,6 +156,15 @@ export async function POST(req: NextRequest) {
   const body = await req.text();
   const sig = req.headers.get('stripe-signature') ?? '';
 
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'ea/amplifi-certification-20261208') {
+    return handleCertificationWebhook(body, sig);
+  }
+
+  // Consolidated candidate has no independently verified isolated Stripe destination yet.
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'ea/bricks-launch-run1-20261208') {
+    return new Response('Consolidated preview payment webhook is disabled pending isolation certification.', { status: 503 });
+  }
+
   if (!process.env.STRIPE_WEBHOOK_SECRET) {
     console.error('STRIPE_WEBHOOK_SECRET not set.');
     return new Response('Webhook not configured.', { status: 500 });
@@ -195,6 +208,63 @@ export async function POST(req: NextRequest) {
   }
 
   return Response.json({ received: true });
+}
+
+async function handleCertificationWebhook(body: string, signature: string): Promise<Response> {
+  const sandboxBase = 'appS4r4NJnH5rntzg';
+  const key = process.env.STRIPE_TEST_SECRET_KEY?.trim() || '';
+  const secret = process.env.AMPLIFI_TEST_STRIPE_WEBHOOK_SECRET?.trim() || '';
+  if (process.env.AIRTABLE_PAYMENTS_BASE_ID?.trim() !== sandboxBase
+      || process.env.AIRTABLE_PLATFORM_BASE_ID?.trim() !== sandboxBase
+      || !/^(sk|rk)_test_/.test(key) || !secret.startsWith('whsec_')) {
+    return new Response('Certification environment not configured.', {status:503});
+  }
+  const stripe = new Stripe(key);
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(body, signature, secret);
+  } catch {
+    return new Response('Invalid webhook signature.', {status:400});
+  }
+  if (event.livemode !== false) return new Response('Live events prohibited.', {status:403});
+  try {
+    if (event.type === 'checkout.session.completed') {
+      const session = await stripe.checkout.sessions.retrieve((event.data.object as Stripe.Checkout.Session).id);
+      const meta = session.metadata ?? {};
+      if (session.livemode !== false || meta.eaCertification !== 'amplifi-20261208'
+          || !/^ea-amplifi-cert-[a-z0-9-]+@example\.com$/i.test(meta.clientEmail || '')
+          || !meta.planId?.startsWith('amplifi_') || session.mode !== 'subscription') {
+        return new Response('Non-certification event ignored.', {status:200});
+      }
+      if (session.status !== 'complete' || !['paid','no_payment_required'].includes(session.payment_status)
+          || typeof session.subscription !== 'string') return new Response('Checkout not complete.', {status:409});
+      const subscription = await stripe.subscriptions.retrieve(session.subscription);
+      if (subscription.livemode !== false || subscription.metadata.eaCertification !== 'amplifi-20261208'
+          || subscription.metadata.planId !== meta.planId
+          || subscription.customer !== session.customer || !['active','trialing'].includes(subscription.status)) {
+        return new Response('Subscription verification failed.', {status:409});
+      }
+      await handleSubscriptionCheckoutCompleted(session, subscription.status);
+    } else if (['customer.subscription.created','customer.subscription.updated','customer.subscription.deleted'].includes(event.type)) {
+      const subscription = await stripe.subscriptions.retrieve((event.data.object as Stripe.Subscription).id);
+      if (subscription.livemode !== false || subscription.metadata.eaCertification !== 'amplifi-20261208') {
+        return new Response('Non-certification event ignored.', {status:200});
+      }
+      const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id;
+      const org = await findOrganizationByStripeCustomerId(customerId);
+      const plan = getSubscriptionPlan(subscription.metadata.planId);
+      if (org && plan && org.stripeSubscriptionId === subscription.id) {
+        await persistSubscriptionBilling(org.id, {stripeCustomerId:customerId,stripeSubscriptionId:subscription.id,planId:plan.id,status:subscription.status});
+        await applySubscriptionEntitlements(org.id,plan.id,subscription.status);
+        const persisted = await getOrganizationById(org.id);
+        if (persisted?.subscriptionStatus !== subscription.status || persisted.subscriptionPlanId !== plan.id) throw new Error('Subscription state not durable');
+      }
+    }
+    return Response.json({received:true});
+  } catch {
+    // Return retryable failure without credentials, customer data or provider details.
+    return new Response('Certification fulfillment failed.', {status:503});
+  }
 }
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
@@ -533,6 +603,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
 
 async function handleSubscriptionCheckoutCompleted(
   session: Stripe.Checkout.Session,
+  certificationStatus?: string,
 ): Promise<void> {
   const meta = session.metadata ?? {};
   const planId = (meta.commerceOfferId || meta.planId || '') as SubscriptionPlanId;
@@ -571,6 +642,12 @@ async function handleSubscriptionCheckoutCompleted(
     ? new Date(session.created * 1000).toISOString()
     : new Date().toISOString();
 
+  const prior = certificationStatus
+    ? await platformQuery('Client Records', `LOWER({Email})='${escapeAirtableString(email)}'`, 2)
+    : [];
+  if (certificationStatus && (prior.length > 1 || prior.some(row => row.fields['Stripe Transaction ID'] !== stripeSubscriptionId))) {
+    throw new Error('Certification identity already associated with a different subscription.');
+  }
   const airtableResult = await createOrUpdateClientRecord({
     clientName,
     organization: meta.organization || undefined,
@@ -581,13 +658,14 @@ async function handleSubscriptionCheckoutCompleted(
     amountPaid,
     paymentDate,
     stripeTransactionId: stripeSubscriptionId || session.id,
-    portalAccessStatus: 'Pending',
+    portalAccessStatus: prior[0]?.fields['Portal Access Status'] === 'Active' ? 'Active' : 'Pending',
     onboardingStatus: 'Not Started',
     paymentReceivedAt,
     lifecycle: lifecycleForPaidClient(plan.airtablePackageName),
   });
 
   if (!airtableResult.ok) {
+    if (certificationStatus) throw new Error('Certification client write failed.');
     console.error(
       'Subscription checkout: Airtable write failed',
       session.id,
@@ -652,10 +730,10 @@ async function handleSubscriptionCheckoutCompleted(
           stripeCustomerId,
           stripeSubscriptionId,
           planId,
-          status: 'trialing',
+          status: certificationStatus || 'trialing',
         });
-        await applySubscriptionEntitlements(orgId, planId, 'trialing');
-      } else if (!orgId.startsWith('org_')) {
+        await applySubscriptionEntitlements(orgId, planId, certificationStatus || 'trialing');
+      } else if (!orgId.startsWith('org_') && !certificationStatus) {
         await ensurePackageEntitlements({
           orgId,
           packagePurchased: plan.airtablePackageName,
@@ -673,6 +751,27 @@ async function handleSubscriptionCheckoutCompleted(
     } catch (err) {
       console.error('Subscription checkout: org/entitlement sync failed', session.id, err);
     }
+  }
+
+  if (certificationStatus) {
+    if (!portalSlug || !airtableResult.recordId || !organizationId || organizationId.startsWith('org_')) {
+      throw new Error('Certification portal or organization not durable.');
+    }
+    const member = await ensureOwnerMembership({userEmail:email,organizationId,allowOwnerBootstrap:true});
+    const [client, org, entitlements] = await Promise.all([
+      getClientByRecordId(airtableResult.recordId),
+      getOrganizationById(organizationId),
+      listEntitlementsForOrg(organizationId),
+    ]);
+    if (member.role !== 'owner' || !member.membership || client?.portalSlug !== portalSlug
+        || client.portalAccessStatus !== 'Active' || client.commerceOfferId !== planId
+        || org?.portalSlug !== portalSlug || org.stripeSubscriptionId !== stripeSubscriptionId
+        || org.subscriptionStatus !== certificationStatus || org.subscriptionPlanId !== planId
+        || plan.moduleIds.some(moduleId => !entitlements.some(row => row.moduleId === moduleId && ['active','trial'].includes(row.status)))) {
+      throw new Error('Certification provisioning read-back failed.');
+    }
+    // Certification must not invoke partner attribution, Make, email or external live workflows.
+    return;
   }
 
   const referralSource = (meta.referralSource ?? '').trim();
