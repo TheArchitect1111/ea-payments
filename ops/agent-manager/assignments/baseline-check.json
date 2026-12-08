@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "baseline-check",
+  "objective": "Execute and independently verify the integrated EA agent framework and Principal execution baseline; deliver evidence without changing Production.",
+  "scope": "preview-repository",
+  "tasks": [
+    {
+      "id": "framework",
+      "worker": "framework-audit",
+      "dependsOn": [],
+      "maxAttempts": 2
+    },
+    {
+      "id": "execution",
+      "worker": "principal-regression",
+      "dependsOn": [],
+      "maxAttempts": 2
+    },
+    {
+      "id": "review",
+      "worker": "independent-qa",
+      "dependsOn": [
+        "framework",
+        "execution"
+      ],
+      "maxAttempts": 1
+    }
+  ]
+}
