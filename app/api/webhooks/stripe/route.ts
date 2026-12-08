@@ -419,27 +419,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
     }
   }
 
-  if (certificationStatus) {
-    if (!portalSlug || !airtableResult.recordId || !organizationId || organizationId.startsWith('org_')) {
-      throw new Error('Certification portal or organization not durable.');
-    }
-    const member = await ensureOwnerMembership({userEmail:email,organizationId,allowOwnerBootstrap:true});
-    const [client, org, entitlements] = await Promise.all([
-      getClientByRecordId(airtableResult.recordId),
-      getOrganizationById(organizationId),
-      listEntitlementsForOrg(organizationId),
-    ]);
-    if (member.role !== 'owner' || !member.membership || client?.portalSlug !== portalSlug
-        || client.portalAccessStatus !== 'Active' || client.commerceOfferId !== planId
-        || org?.portalSlug !== portalSlug || org.stripeSubscriptionId !== stripeSubscriptionId
-        || org.subscriptionStatus !== certificationStatus || org.subscriptionPlanId !== planId
-        || plan.moduleIds.some(moduleId => !entitlements.some(row => row.moduleId === moduleId && ['active','trial'].includes(row.status)))) {
-      throw new Error('Certification provisioning read-back failed.');
-    }
-    // Certification must not invoke partner attribution, Make, email or external live workflows.
-    return;
-  }
-
   const referralSource = (meta.referralSource ?? '').trim();
   if (referralSource && airtableResult.recordId) {
     try {
@@ -767,6 +746,27 @@ async function handleSubscriptionCheckoutCompleted(
     } catch (err) {
       console.error('Subscription checkout: org/entitlement sync failed', session.id, err);
     }
+  }
+
+  if (certificationStatus) {
+    if (!portalSlug || !airtableResult.recordId || !organizationId || organizationId.startsWith('org_')) {
+      throw new Error('Certification portal or organization not durable.');
+    }
+    const member = await ensureOwnerMembership({userEmail:email,organizationId,allowOwnerBootstrap:true});
+    const [client, org, entitlements] = await Promise.all([
+      getClientByRecordId(airtableResult.recordId),
+      getOrganizationById(organizationId),
+      listEntitlementsForOrg(organizationId),
+    ]);
+    if (member.role !== 'owner' || !member.membership || client?.portalSlug !== portalSlug
+        || client.portalAccessStatus !== 'Active' || client.commerceOfferId !== planId
+        || org?.portalSlug !== portalSlug || org.stripeSubscriptionId !== stripeSubscriptionId
+        || org.subscriptionStatus !== certificationStatus || org.subscriptionPlanId !== planId
+        || plan.moduleIds.some(moduleId => !entitlements.some(row => row.moduleId === moduleId && ['active','trial'].includes(row.status)))) {
+      throw new Error('Certification provisioning read-back failed.');
+    }
+    // Certification must not invoke partner attribution, Make, email or external live workflows.
+    return;
   }
 
   const referralSource = (meta.referralSource ?? '').trim();
