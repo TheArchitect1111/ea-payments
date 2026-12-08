@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "source-integration-proof",
+  "scope": "preview-repository",
+  "objective": "Recover the reviewed QR library into an isolated workspace and independently verify the pinned source bytes across hosted runner replacement. Do not activate the QR feature or promote Production.",
+  "tasks": [
+    {
+      "id": "port-library",
+      "worker": "source-port",
+      "dependsOn": [],
+      "maxAttempts": 1,
+      "port": {
+        "sourceCommit": "99775426ed81ab1b88c3c508d283d0bdaa344fba",
+        "files": [
+          {
+            "path": "lib/bricks/ea-branded-qr.ts",
+            "blobSha": "aa40028eeb9b1797fb72317b376679d6e6bd8e15",
+            "before": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "verify-library",
+      "worker": "source-port-qa",
+      "dependsOn": [
+        "port-library"
+      ],
+      "maxAttempts": 1,
+      "port": {
+        "sourceCommit": "99775426ed81ab1b88c3c508d283d0bdaa344fba",
+        "files": [
+          {
+            "path": "lib/bricks/ea-branded-qr.ts",
+            "blobSha": "aa40028eeb9b1797fb72317b376679d6e6bd8e15",
+            "before": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "review",
+      "worker": "independent-qa",
+      "dependsOn": [
+        "port-library",
+        "verify-library"
+      ],
+      "maxAttempts": 1
+    }
+  ]
+}
