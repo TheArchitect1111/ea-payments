@@ -1,0 +1,71 @@
+name: EA Agent Manager AI development acceptance
+on:
+  push:
+    branches: [ea/agent-manager-run1-20261208]
+    paths:
+      - '.github/workflows/ea-agent-manager-ai-acceptance.yml'
+      - 'lib/agent-manager-ai-development.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ea-agent-manager-ai-acceptance
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    if: github.ref == 'refs/heads/ea/agent-manager-run1-20261208'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify strict compiler denies unauthorized instructions
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {compileExpression} from './lib/agent-manager-ai-development.mjs';
+          assert.equal(compileExpression('max(0,sub(a,b))'),'Math.max(0,(a-b))');
+          for(const input of ['process.exit(0)','a;process.exit(0)','require(1)','a.constructor','eval(a)','max(a,b);','sub(a)','1000','add(a,b,c)'])assert.throws(()=>compileExpression(input));
+          console.log('EXPRESSION ADMISSION: PASS');
+          JS
+      - name: Download and verify pinned CPU inference runtime and model
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/ea-coder"
+          mkdir -p "$d"
+          curl --fail --location --retry 2 --max-time 100 -o "$d/runtime.tar.gz" https://github.com/ggml-org/llama.cpp/releases/download/b12552/llama-b12552-bin-ubuntu-x64.tar.gz
+          echo "25e141f125c1408c723f6796f821d1dd960ef90b87d8c7ebb81378b517ae5d4d  $d/runtime.tar.gz" | sha256sum -c -
+          tar -xzf "$d/runtime.tar.gz" -C "$d"
+          curl --fail --location --retry 2 --max-time 180 -o "$d/model.gguf" https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+          echo "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  $d/model.gguf" | sha256sum -c -
+          server="$(find "$d" -type f -name llama-server -print -quit)"
+          test -n "$server"
+          echo "EA_CODER_SERVER=$server" >> "$GITHUB_ENV"
+          echo "EA_CODER_MODEL=$d/model.gguf" >> "$GITHUB_ENV"
+      - name: AI worker generates and tests source for two natural-language objectives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          LD_LIBRARY_PATH="$(dirname "$EA_CODER_SERVER")" "$EA_CODER_SERVER" -m "$EA_CODER_MODEL" --host 127.0.0.1 --port 18081 -t 2 -c 2048 -ngl 0 > "$RUNNER_TEMP/ea-coder.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18081/health >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then tail -n 40 "$RUNNER_TEMP/ea-coder.log"; exit 1; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18081/health
+          node lib/agent-manager-ai-development.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ea-ai-development-evidence
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: warn
