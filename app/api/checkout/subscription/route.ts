@@ -10,7 +10,30 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (req.nextUrl.searchParams.get('diagnostic') === 'stripe-test') {
+    if (process.env.VERCEL_ENV !== 'preview') {
+      return NextResponse.json({ error: 'Not found.' }, { status: 404 });
+    }
+    const key = process.env.STRIPE_TEST_SECRET_KEY?.trim();
+    const testKey = Boolean(key && /^(sk|rk)_test_/.test(key));
+    const generalKey = process.env.STRIPE_SECRET_KEY?.trim();
+    const generalMode = generalKey && /^(sk|rk)_test_/.test(generalKey) ? 'test'
+      : generalKey && /^(sk|rk)_live_/.test(generalKey) ? 'live' : 'unverified';
+    const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
+    let testApi = false;
+    if (key && testKey) {
+      try {
+        const balance = await new Stripe(key).balance.retrieve();
+        testApi = balance.livemode === false;
+      } catch {
+        // Never return provider errors, credentials, account identifiers, or balances.
+      }
+    }
+    return NextResponse.json({ testKey, testApi, generalMode, webhookConfigured }, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
   const plans = getPurchasableSubscriptionPlans().map((plan) => ({
     id: plan.id,
     displayName: plan.displayName,
@@ -63,6 +86,12 @@ export async function POST(req: NextRequest) {
         { error: 'Invalid or unavailable subscription plan.' },
         { status: 400 },
       );
+    }
+
+    if (process.env.VERCEL_ENV === 'preview' && offer.id.startsWith('amplifi_')) {
+      // Preview must not use a general Stripe key or provision customers through
+      // a potentially shared production webhook or persistence backend.
+      return NextResponse.json({ error: 'Amplifi Preview checkout is blocked until isolated test fulfillment is configured.' }, { status: 503 });
     }
 
     const stripePriceId = process.env[offer.stripePriceEnvKey];
