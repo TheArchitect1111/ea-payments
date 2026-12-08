@@ -56,17 +56,19 @@ try{
  await page.getByRole('button',{name:'Generate QR',exact:true}).click();
  await page.getByRole('link',{name:'Download PNG'}).waitFor();
  await page.locator('main').filter({has:heading}).screenshot({path:dir+'/mobile.png'});
- const manager='/admin/ea-factory/agent-manager';
- await page.goto(origin+manager);assert.equal(new URL(page.url()).pathname,'/admin/login');
- for(const role of ['viewer','admin']){
-  await ctx.addCookies([cookie(role)]);await page.goto(origin+manager);assert.equal(await page.getByRole('heading',{name:'Agent Manager',exact:true}).count(),0);
- }
- await ctx.addCookies([cookie('owner')]);await page.goto(origin+manager);await page.getByRole('heading',{name:'Agent Manager',exact:true}).waitFor();
+ const manager='/agent-manager';
+ await ctx.clearCookies();
+ const result=await page.goto(origin+manager);assert.equal(result.status(),200);
+ await page.getByRole('heading',{name:'Agent Manager',exact:true}).waitFor();
  const submits=page.getByRole('link',{name:'Submit objective',exact:true});assert.equal(await submits.count(),3);
- const titles=[];for(const link of await submits.all()){const target=new URL(await link.getAttribute('href'));assert.equal(target.origin,'https://github.com');assert.equal(target.pathname,'/TheArchitect1111/ea-central-operations/issues/new');titles.push(target.searchParams.get('title'));}
+ const titles=[];for(const link of await submits.all()){const target=new URL(await link.getAttribute('href'));assert.equal(target.origin,'https://github.com');assert.equal(target.pathname,'/TheArchitect1111/ea-central-operations/issues/new');assert.equal(target.username,'');assert.equal(target.password,'');assert.deepEqual([...target.searchParams.keys()].sort(),['body','title']);titles.push(target.searchParams.get('title'));}
  assert.deepEqual(titles,['[EA Assignment] Verify system','[EA Assignment] Build status module','[EA Assignment] Generate verified AI code']);
+ assert.equal(await page.locator('form').count(),0);
+ assert.equal(await page.locator('input[type=password]').count(),0);
+ assert.equal(campaignRequests,0);
  await page.screenshot({path:dir+'/manager.png'});
- writeFileSync(dir+'/acceptance.json',JSON.stringify({status:'PASS',outcomes,viewport:390,anonymousStaticOnly:true,ownerFixtureAccess:true,adminAndViewerDenied:true,liveOwnerLogin:false,productionAuthorized:false},null,2));
- console.log('NARROW LAUNCH CANDIDATE MOBILE ACCEPTANCE: PASS (6 scans, owner-only launcher, 3 private queue links)');
+ await page.goto(origin+'/admin/ea-factory/agent-manager');assert.equal(new URL(page.url()).pathname,'/admin/login');
+ writeFileSync(dir+'/acceptance.json',JSON.stringify({status:'PASS',outcomes,viewport:390,anonymousStaticOnly:true,publicLauncherOnly:true,privateQueueAuthorizationRequired:true,liveHumanSession:false,productionAuthorized:false},null,2));
+ console.log('NARROW LAUNCH CANDIDATE MOBILE ACCEPTANCE: PASS (6 scans; stateless launcher; 3 private queue links; no legacy auth dependency)');
 
 }catch(e){console.error(logs.slice(-8000));throw e;}finally{await browser?.close();server.kill('SIGTERM');}
