@@ -1,0 +1,26 @@
+name: Amplifi isolated commercial certification
+on:
+  push:
+    branches:
+      - ea/amplifi-certification-20261208
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    if: github.ref == 'refs/heads/ea/amplifi-certification-20261208'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/test-amplifi-commercial-isolation.mjs
+      - run: node scripts/test-amplifi-schedule-gates.mjs
+      - run: node scripts/test-amplifi-durable-draft.mjs
+      - run: npm run test:amplifi-commerce-launch
