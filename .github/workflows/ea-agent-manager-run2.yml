@@ -1,0 +1,132 @@
+name: EA Agent Manager Run 2 QR Studio delivery
+on:
+  push:
+    branches: [ea/agent-manager-run2-20261208]
+    paths:
+      - '.github/workflows/ea-agent-manager-run2.yml'
+      - 'ops/agent-manager/assignments/qr-studio-delivery.json'
+      - 'scripts/integrate-agent-manager-qr-studio.mjs'
+      - 'scripts/verify-agent-manager-qr-studio.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ea-agent-manager-run2
+  cancel-in-progress: false
+jobs:
+  execute:
+    if: github.ref == 'refs/heads/ea/agent-manager-run2-20261208'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Dispatch full QR Studio assignment to Agent Manager
+        run: |
+          node lib/agent-manager-execution.mjs ops/agent-manager/assignments/qr-studio-delivery.json evidence/qr-checkpoint.json 24
+          node -e "const s=require('./evidence/qr-checkpoint.json');if(s.status!=='verified'||s.releaseAuthorized!==false||s.tasks['recover-qr-studio'].evidence[0].outputs.length!==10)process.exit(1);console.log('AGENT MANAGER QR RECOVERY: VERIFIED')"
+      - name: Integrate recovered product into the release
+        run: node scripts/integrate-agent-manager-qr-studio.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Verify QR engine and preserved Agent Manager
+        run: |
+          npm run test:ea-branded-qr
+          node --test tests/agent-manager-execution.test.mjs tests/agent-manager-development.test.mjs
+          node scripts/test-ea-connect-hosted-preview.mjs
+      - name: Install independent QR scanner and browser
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zbar-tools librsvg2-bin
+          npx --no-install playwright install chromium --with-deps
+      - name: Independently scan real mobile-generated downloads
+        run: node scripts/verify-agent-manager-qr-studio.mjs
+      - name: Build release candidate without production credentials
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Package verified source delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p delivery
+          paths=(
+            app/admin/qr-generator/QrGenerator.tsx
+            app/admin/qr-generator/page.tsx
+            app/api/admin/qr-campaigns/route.ts
+            'app/qr-go/[id]/route.ts'
+            lib/bricks/ea-branded-qr.ts
+            scripts/test-ea-branded-qr-hosted.mjs
+            src/bricks/ea-branded-qr/preview-db.mjs
+            src/bricks/ea-branded-qr/preview-schema.sql
+            src/bricks/ea-branded-qr/repository.mjs
+            tests/ea-branded-qr.test.mts
+            app/qr-studio/page.tsx
+            app/admin/ea-factory/agent-manager/page.tsx
+            package.json
+          )
+          for f in "${paths[@]}"; do test -f "$f" && test ! -L "$f"; cp --parents "$f" delivery/; done
+          (cd delivery && sha256sum "${paths[@]}" > SHA256SUMS)
+          cp evidence/qr-studio/acceptance.json delivery/acceptance.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qr-studio-execution-evidence
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qr-studio-verified-delivery
+          path: delivery/
+          retention-days: 30
+          if-no-files-found: error
+  publish-preview-source:
+    needs: execute
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: qr-studio-verified-delivery
+          path: delivery
+      - name: Commit only approved verified files to isolated Preview branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/ea/agent-manager-run2-20261208
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          paths=(
+            app/admin/qr-generator/QrGenerator.tsx
+            app/admin/qr-generator/page.tsx
+            app/api/admin/qr-campaigns/route.ts
+            'app/qr-go/[id]/route.ts'
+            lib/bricks/ea-branded-qr.ts
+            scripts/test-ea-branded-qr-hosted.mjs
+            src/bricks/ea-branded-qr/preview-db.mjs
+            src/bricks/ea-branded-qr/preview-schema.sql
+            src/bricks/ea-branded-qr/repository.mjs
+            tests/ea-branded-qr.test.mts
+            app/qr-studio/page.tsx
+            app/admin/ea-factory/agent-manager/page.tsx
+            package.json
+          )
+          for f in "${paths[@]}"; do test -f "delivery/$f" && test ! -L "delivery/$f"; done
+          (cd delivery && sha256sum "${paths[@]}" | diff - SHA256SUMS)
+          for f in "${paths[@]}"; do mkdir -p "$(dirname "$f")"; cp "delivery/$f" "$f"; git add -- "$f"; done
+          git diff --cached --check
+          git config user.name 'EA Agent Manager'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Run 2: verified QR Studio integrated delivery'
+          git push origin HEAD:refs/heads/ea/agent-manager-run2-20261208
+          echo "QR STUDIO PREVIEW SOURCE COMMIT: $(git rev-parse HEAD)"
