@@ -10,7 +10,7 @@ type Element =
   | {kind:'image';x:number;y:number;width:number;height:number;jpeg:string};
 export type StudioPdfDocument = {title:string;pages:{width:number;height:number;elements:Element[]}[]};
 export class StudioPdfError extends Error {}
-const MAX_OUTPUT = 4_900_000;
+const MAX_OUTPUT = 4_400_000;
 function requireThat(condition:unknown,message:string): asserts condition {
   if(!condition) throw new StudioPdfError(message);
 }
