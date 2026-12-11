@@ -1,0 +1,27 @@
+name: Studio native PDF acceptance
+on:
+  push:
+    branches: ['ea/studio-native-pdf-20261211']
+  pull_request:
+    paths:
+      - 'lib/studio/native-pdf.ts'
+      - 'lib/studio/renderers.ts'
+      - 'app/api/creative-studio/design-studio/pdf/**'
+      - 'app/studio/create/documents/**'
+      - 'scripts/test-studio-native-pdf.ts'
+      - '.github/workflows/studio-native-pdf.yml'
+permissions:
+  contents: read
+jobs:
+  native-pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx scripts/test-studio-native-pdf.ts
+      - run: npx tsc --noEmit --pretty false
