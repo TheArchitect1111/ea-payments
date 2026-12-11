@@ -67,7 +67,7 @@ export default function DocumentsPage(){
       <div className="flex gap-3 flex-wrap"><button type="button" disabled={pages.length>=40||busy} onClick={()=>setPages(p=>[...p,{heading:'New page',body:''}])} className="border rounded px-4 py-3">Add page</button>
       <button type="button" disabled={busy} onClick={()=>{try{void download(compose(title,pages));}catch(err){setStatus(err instanceof Error?err.message:'Invalid document.');}}} className="bg-[#012169] text-white rounded px-4 py-3">Download PDF</button></div>
       <details className="border rounded p-4"><summary>Advanced Studio document specification (JSON)</summary><p className="text-sm my-3">Import explicit page dimensions and text, rectangle and JPEG elements. The server validates page bounds and file size.</p>
-        <input aria-label="Import document specification" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>5200000)throw new Error('Document specification is too large.');await download(JSON.parse(await file.text()));}catch(err){setStatus(err instanceof Error?err.message:'Invalid document specification.');}finally{e.target.value='';}}}/>
+        <input aria-label="Import document specification" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>4400000)throw new Error('Document specification is too large.');await download(JSON.parse(await file.text()));}catch(err){setStatus(err instanceof Error?err.message:'Invalid document specification.');}finally{e.target.value='';}}}/>
       </details>
       <p role="status" aria-live="polite">{busy?'Exporting…':status}</p>
     </div>
