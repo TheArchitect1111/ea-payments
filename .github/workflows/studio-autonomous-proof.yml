@@ -1,0 +1,26 @@
+name: Studio autonomous proof contract
+on:
+  push:
+    branches: ['ea/studio-autonomous-creative-20261211']
+  pull_request:
+    paths:
+      - 'lib/studio/autonomous-proof.ts'
+      - 'lib/studio/live-autonomous-proof.ts'
+      - 'app/api/studio/autonomous-proof/**'
+      - 'scripts/test-studio-autonomous-proof.ts'
+      - '.github/workflows/studio-autonomous-proof.yml'
+permissions:
+  contents: read
+jobs:
+  fixture-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx scripts/test-studio-native-pdf.ts
+      - run: node --import tsx scripts/test-studio-autonomous-proof.ts
