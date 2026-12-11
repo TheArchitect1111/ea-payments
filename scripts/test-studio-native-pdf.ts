@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { PDFParse } from 'pdf-parse';
 import { renderStudioPdf, StudioPdfError } from '../lib/studio/native-pdf';
 import { routeRenderers } from '../lib/studio/renderers';
+async function main(){
 const spec={title:'Studio native PDF acceptance',pages:Array.from({length:12},(_,i)=>({width:612,height:792,elements:[
   {kind:'rect',x:0,y:0,width:612,height:12,color:[0,0.13,0.41]},
   {kind:'text',x:48,y:48,size:24,font:'serif',text:'Page '+(i+1)},
@@ -31,3 +32,6 @@ rejects({title:'Unsupported',pages:[{width:612,height:792,elements:[{kind:'text'
 assert.ok(routeRenderers({projectType:'presentation',direction:'corporate-modern',needsPdf:true}).includes('ea-native-pdf'));
 assert.ok(!routeRenderers({projectType:'website',direction:'corporate-modern'}).includes('ea-native-pdf'));
 console.log('NATIVE STUDIO PDF: 12-page parser roundtrip, searchable text, bounds, input rejection and renderer routing PASS');
+
+}
+void main().catch(error=>{console.error(error);process.exitCode=1;});
