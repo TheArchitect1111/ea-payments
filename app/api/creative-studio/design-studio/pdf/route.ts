@@ -4,7 +4,7 @@ import { renderStudioPdf, StudioPdfError } from '@/lib/studio/native-pdf';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const MAX_REQUEST = 5_200_000;
+const MAX_REQUEST = 4_400_000;
 
 async function readBounded(req: NextRequest): Promise<unknown> {
   if (Number(req.headers.get('content-length') ?? '0') > MAX_REQUEST) throw new StudioPdfError('Request exceeds the document size limit.');
