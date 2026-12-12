@@ -1,0 +1,25 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {initialEvent,transition,applyEventCommand} from '../lib/events/native-lifecycle.mjs';
+import {golfExceptions,processGolfExceptionDigest} from '../lib/events/golf-exceptions.mjs';
+test('idle ticks stay read-only and operational exception digest is leased, retry-safe and private',async()=>{
+ const scope={tenantId:'t',eventId:'g'},cfg={...scope,merchantAccount:'acct_fixture',capacity:2,maxPerOrder:2,unitAmount:8500,currency:'usd',closesAt:9000000,startsAt:10000000,holdMs:3600000,reminders:[]};
+ let state=initialEvent(cfg),now=100000;
+ const cmd=(type,commandId,rest={})=>({...scope,type,commandId,...rest});
+ for(let i=0;i<2000;i++)assert.equal(transition(state,cmd('tick','tick-'+i),now+i),state);
+ assert.equal(state.version,0);
+ const store={read:async()=>structuredClone(state),compareAndSwap:async(s,v,n)=>{if(v!==state.version)return false;state=n;return true}};
+ const clock=()=>now;
+ await applyEventCommand(store,scope,cmd('register','reg',{orderId:'o1',buyerEmail:'private@example.test',attendees:[{name:'Private golfer'}]}),clock);
+ await applyEventCommand(store,scope,cmd('checkout_linked','linked',{orderId:'o1',sessionId:'cs_test_fixture'}),clock);
+ await applyEventCommand(store,scope,cmd('checkout_checked','failed',{orderId:'o1',sessionId:'cs_test_fixture',failed:true}),clock);
+ const slots=[{hole:1,label:'A'}],publishAt=9000000;
+ assert.equal(golfExceptions(state,scope,slots,now,publishAt).counts.paymentReadback,1);
+ const mail=[];
+ const args={store,scope,clock,slots,publishAt,recipient:'ea@example.test',portalUrl:'https://fixture.invalid/portal/events',send:async m=>{mail.push(m);assert(!m.text.includes('Private golfer'));assert(!m.text.includes('private@example.test'));if(mail.length===1)throw Error('uncertain');return {id:'digest-fixture'}}};
+ const r=await Promise.all([processGolfExceptionDigest(args),processGolfExceptionDigest(args)]);
+ assert.equal(mail.length,1);assert(r.some(x=>x.status==='pending'));
+ now+=120001;assert.equal((await processGolfExceptionDigest(args)).status,'accepted');assert.deepEqual(mail[0],mail[1]);
+ assert.equal((await processGolfExceptionDigest(args)).status,'accepted');assert.equal(mail.length,2);
+ await applyEventCommand(store,scope,cmd('checkout_checked','ok',{orderId:'o1',sessionId:'cs_test_fixture'}),clock);
+ assert.equal((await processGolfExceptionDigest(args)).status,'clear');
+});

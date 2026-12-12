@@ -1,5 +1,5 @@
 import type {NativeScope} from './native-preview.mjs';
-export type GolfRelease={tenantId:string;eventId:string;scope:NativeScope;merchantAccount:string;dbProjectRef:string;portalSlug:string;origin:string;startsAt:number;closesAt:number;packetPublishAt:number;refundUntil:number;capacity:number;slots:{hole:number;label:string}[];terms:string;termsRevision:string;organizerEmail:string;latePaymentRefundApproved:true;antiAbuseVerified:true};
+export type GolfRelease={tenantId:string;eventId:string;scope:NativeScope;merchantAccount:string;dbProjectRef:string;portalSlug:string;origin:string;startsAt:number;closesAt:number;packetPublishAt:number;refundUntil:number;capacity:number;slots:{hole:number;label:string}[];terms:string;termsRevision:string;organizerEmail:string;operationsEmail:string;latePaymentRefundApproved:true;antiAbuseVerified:true};
 export function approvedGolfRelease(env?:Record<string,string|undefined>):GolfRelease|null;
 export function scopedGolfStore(c:GolfRelease,env?:Record<string,string|undefined>,fetcher?:typeof fetch):{read(scope:NativeScope):Promise<unknown>;compareAndSwap(scope:NativeScope,version:number,next:unknown):Promise<boolean>};
 export function verifiedGolfState(store:unknown,c:GolfRelease):Promise<unknown>;

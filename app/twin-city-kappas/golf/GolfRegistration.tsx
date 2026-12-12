@@ -1,5 +1,6 @@
 'use client';
 import {useState,useEffect,useRef} from 'react';
+import styles from './golf.module.css';
 type Order={orderId:string;status:string;amount:number;participantCount:number;currency:string;holdUntil:number|null};
 export default function GolfRegistration({terms,termsRevision,registrationOpen}:{terms:string;termsRevision:string;registrationOpen:boolean}){
  const [count,setCount]=useState(1),[names,setNames]=useState(['','']),[email,setEmail]=useState(''),[accept,setAccept]=useState(false),[order,setOrder]=useState<Order|null>(null),[token,setToken]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
@@ -17,11 +18,11 @@ export default function GolfRegistration({terms,termsRevision,registrationOpen}:
    else{const result=await request({action:kind,token});setOrder(result);}
   }catch(e){setMessage(e instanceof Error?e.message:'Registration unavailable.');}finally{setBusy(false);}
  }
- return <div style={{maxWidth:720,padding:24,border:'1px solid #e0bd77'}}>
- {order?<><h3>Registration status: {order.status.replaceAll('_',' ')}</h3><p>{order.participantCount} golfer(s) · ${(order.amount/100).toFixed(2)}</p><p>Order reference: {order.orderId}</p>{order.status==='held'?<button disabled={busy} onClick={()=>action('checkout')}>Continue to secure payment</button>:null}{['held','waitlisted','paid'].includes(order.status)?<button disabled={busy} onClick={()=>{if(window.confirm('Cancel this registration under the published policy?'))action('cancel')}}>Cancel registration</button>:null}<button disabled={busy} onClick={()=>action('status')}>Refresh status</button></>:!registrationOpen?<p>Registration is closed. Existing registration links remain available.</p>:<form onSubmit={e=>{e.preventDefault();action('register')}} style={{display:'grid',gap:14}}>
+ return <div className={styles.entryForm}>
+ {order?<><h3>Registration status: {order.status.replaceAll('_',' ')}</h3><p>{order.participantCount} golfer(s) · ${(order.amount/100).toFixed(2)}</p><p className={styles.orderReference}>Order reference: {order.orderId}</p>{order.status==='held'?<button disabled={busy} onClick={()=>action('checkout')}>Continue to secure payment</button>:null}{['held','waitlisted','paid'].includes(order.status)?<button disabled={busy} onClick={()=>{if(window.confirm('Cancel this registration under the published policy?'))action('cancel')}}>Cancel registration</button>:null}<button disabled={busy} onClick={()=>action('status')}>Refresh status</button></>:!registrationOpen?<p>Registration is closed. Existing registration links remain available.</p>:<form onSubmit={e=>{e.preventDefault();action('register')}} style={{display:'grid',gap:14}}>
  <label>Entry type <select value={count} onChange={e=>{setCount(Number(e.target.value));reqId.current=''}} disabled={busy}><option value={1}>Individual ($85)</option><option value={2}>Two-player team ($170)</option></select></label>
  <label>Email address <input type="email" required maxLength={254} value={email} onChange={e=>{setEmail(e.target.value);reqId.current=''}} disabled={busy}/></label>
  {names.slice(0,count).map((name,i)=><label key={i}>Golfer {i+1} full name <input required maxLength={100} value={name} onChange={e=>{setNames(n=>n.map((v,j)=>j===i?e.target.value:v));reqId.current=''}} disabled={busy}/></label>)}
  <details><summary>Registration and refund terms</summary><p style={{whiteSpace:'pre-wrap'}}>{terms}</p></details><label><input type="checkbox" required checked={accept} onChange={e=>setAccept(e.target.checked)} disabled={busy}/> I accept the published registration and refund terms.</label><button disabled={busy||!accept} type="submit">Reserve my place</button></form>}
- <p role="status">{busy?'Processing…':message}</p></div>;
+ <p role="status" aria-live="polite">{busy?'Processing…':message}</p></div>;
 }
