@@ -1,3 +1,5 @@
+import {loadApprovedWelcomeKit} from '@/lib/client-delivery/approved-welcome-kit-store';
+import {readWelcomeKitReceipt} from '@/lib/client-delivery/welcome-kit-acknowledgment-store';
 import FinalBrickPanel from '@/app/portal/components/FinalBrickPanel';
 import Link from 'next/link';
 import { requirePortalModule } from '@/lib/modules/portal-modules';
@@ -32,6 +34,10 @@ export default async function LearningPage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const { client, session } = await requirePortalModule(slug, 'training');
   const publishedTraining = await listPublishedTrainingForTenant(slug);
+  const tenant = session.orgId ? {organizationId:session.orgId,portalSlug:slug} : null;
+  const welcomeKit = tenant && session.role ? await loadApprovedWelcomeKit(tenant,session.role) : null;
+  const welcomeReceipt = tenant && session.role && session.email && welcomeKit
+    ? await readWelcomeKitReceipt({tenant,role:session.role,email:session.email},welcomeKit).catch(()=>null) : null;
   const isAmanda = slug.toLowerCase().startsWith('amanda-catherine');
   const audience = isAmanda
     ? await resolveAmandaAudience({ portalSlug: slug, email: session.email || client.email, role: session.role })
@@ -51,10 +57,12 @@ export default async function LearningPage({ params }: { params: Promise<{ slug:
       title="Training & learning"
       lede="Guides, modules, and resources to support adoption — starting with the essentials below."
     >
-      <section className="ep-module-card">
+      {welcomeKit?<section className="ep-module-card">
         <Link className="ep-module-card-title" href={`/portal/${slug}/learning/welcome-kit`}>Help &amp; Learning Center</Link>
-        <p className="ep-module-card-note">Your approved welcome kit and step-by-step user guide.</p>
-      </section>
+        <p className="ep-module-card-note">{welcomeReceipt?.available
+          ? welcomeReceipt.acknowledged ? 'Your receipt is confirmed. Revisit your guide anytime.' : 'Your approved guide is ready. Open it and confirm receipt.'
+          : 'Your approved guide and step-by-step instructions.'}</p>
+      </section>:null}
       {isAmanda && audience ? <AmandaLearningCenter audience={audience} assignedCourseIds={assignedCourseIds} isAdmin={canAdministerAmandaLearning} /> : null}
       {publishedTraining.length ? (
         <section className="mb-8">
