@@ -1,0 +1,54 @@
+import 'server-only';
+import {resolveLivePrincipalContext} from '@/lib/ea-principal-live';
+import {checkedLiveRecord,liveRecordId,liveDigest,type LiveRecord} from '@/lib/ea-principal-live-policy';
+import {loadStudioRecordStrict,saveStudioRecordStrict} from '@/lib/creative-studio/persistence';
+import {withFactoryProjectClaim} from '@/lib/factory-project-claim';
+import {getControlPlaneReleaseState} from '@/lib/control-plane-bridge';
+import {findMembership} from '@/lib/memberships';
+import {prepareKitReview,approveKitReview,validateKitPublication,reviewRecordId} from './welcome-kit-publication.mjs';
+import {welcomeKitRecordId,welcomeKitHash} from './approved-welcome-kit.mjs';
+
+export type KitRequest={organizationId:string;projectId:string;role:string;artifactId:string;contentHash:string;action:'prepare'|'approve';reviewed?:boolean};
+type KitRecord=Record<string,any>;
+export const welcomeKitPublicationEnabled=()=>process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='production'&&process.env.EA_WELCOME_KIT_PUBLICATION_ENABLED==='1'&&process.env.EA_FACTORY_PREVIEW_STORAGE!=='1';
+
+export async function executeWelcomeKitPublication(input:KitRequest,email:string){
+  if(!welcomeKitPublicationEnabled())throw Error('Welcome kit publication disabled');
+  const scope={organizationId:input.organizationId,projectId:input.projectId};
+  const claim=await withFactoryProjectClaim('principal-live-tenant-'+liveDigest(scope.organizationId),async()=>withFactoryProjectClaim('principal-live-project-'+liveDigest(scope.projectId),async()=>{
+    const c=await resolveLivePrincipalContext(scope,email);
+    const tenant={organizationId:c.scope.organizationId,portalSlug:c.scope.portalSlug};
+    const raw=await loadStudioRecordStrict<LiveRecord>('media',liveRecordId(c.scope),tenant.organizationId);
+    if(!raw)throw Error('Published release required');
+    const release=checkedLiveRecord(raw,c.scope);
+    const control=await getControlPlaneReleaseState(c.project.client);
+    if(!control.ok||!control.ready)throw Error('Control Plane release gates not ready');
+    if(!release.payload.admitted.includes('training'))throw Error('Training Hub entitlement required');
+    const id=reviewRecordId(tenant,input.role,c.project.id,input.contentHash);
+    const pointer=welcomeKitRecordId(tenant,input.role);
+    const prior=await loadStudioRecordStrict<KitRecord>('experience',id,tenant.organizationId);
+    const exact=prepareKitReview({project:c.project,release,tenant,role:input.role,artifactId:input.artifactId,contentHash:input.contentHash,preparedBy:prior?.preparedBy??c.actor});
+    if(prior&&welcomeKitHash(exact)!==welcomeKitHash({...prior,state:'prepared',approval:undefined}))throw Error('Prepared review changed');
+    const save=async(key:string,payload:KitRecord,expected:KitRecord|null)=>saveStudioRecordStrict({recordType:'experience',id:key,organizationId:tenant.organizationId,title:'Welcome kit delivery review',payload,expected});
+    if(input.action==='prepare'){
+      if(!prior)await save(id,exact,null);
+      return {state:prior?.state??'prepared',reviewId:id,contentHash:exact.kit.contentHash,releaseId:release.digest,role:input.role,guide:exact.kit};
+    }
+    if(!prior)throw Error('Prepared review required');
+    if(prior.state==='published'&&(prior.approval?.reviewerId!==welcomeKitHash(c.actor)||input.reviewed!==true))throw Error('Original reviewer required for replay');
+    const candidate=prior.state==='published'?prior:approveKitReview(prior,{reviewer:c.actor,reviewed:input.reviewed,contentHash:input.contentHash,approvedAt:new Date().toISOString()});
+    const reviewer=await findMembership(c.actor,tenant.organizationId);
+    if(!reviewer||reviewer.organizationId!==tenant.organizationId||reviewer.status!=='active'||reviewer.userEmail.toLowerCase()!==c.actor||!['admin','owner'].includes(reviewer.role))throw Error('Reviewer authority revoked');
+    const current=await loadStudioRecordStrict<KitRecord>('experience',pointer,tenant.organizationId);
+    validateKitPublication(candidate,current,tenant,input.role);
+    // Immutable reviewed copy first, then current pointer under the same tenant/project claim.
+    if(prior.state!=='published')await save(id,candidate,prior);
+    if(welcomeKitHash(current)!==welcomeKitHash(candidate)){
+      if(current&&Date.parse(current.approval?.approvedAt)>=Date.parse(candidate.approval.approvedAt))throw Error('Newer approved guide preserved');
+      await save(pointer,candidate,current);
+    }
+    return {state:'published',reviewId:id,contentHash:input.contentHash,releaseId:release.digest,role:input.role,notificationSent:false};
+  }));
+  if(!claim.acquired||!claim.result.acquired)throw Error('Tenant or project operation running');
+  return claim.result.result;
+}
