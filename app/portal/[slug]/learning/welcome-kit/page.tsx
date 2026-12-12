@@ -7,6 +7,8 @@ import {loadApprovedWelcomeKit} from '@/lib/client-delivery/approved-welcome-kit
 import {readWelcomeKitReceipt} from '@/lib/client-delivery/welcome-kit-acknowledgment-store';
 import WelcomeKitReceipt from './WelcomeKitReceipt';
 import ApprovedGuideHelp from './ApprovedGuideHelp';
+import WelcomeKitSupport from './WelcomeKitSupport';
+import {welcomeKitOperationsEnabled} from '@/lib/client-delivery/welcome-kit-operations-store';
 
 export const dynamic='force-dynamic';
 export default async function WelcomeKitPage({params}:{params:Promise<{slug:string}>}) {
@@ -27,6 +29,7 @@ export default async function WelcomeKitPage({params}:{params:Promise<{slug:stri
       <h2 className="ep-section-title">Quick start</h2>
       <ol className="ep-module-list">{kit.quickStart.map((task,i)=><li key={i}><Link href={task.route}>{task.title}</Link></li>)}</ol>
       <ApprovedGuideHelp key={receipt?.version??kit.release+kit.approvedAt} guide={kit.guide} support={kit.support} release={kit.release} supportHref={access.enabledCapabilities.some(c=>c.moduleId==='ask')?`/portal/${slug}/ask`:undefined}/>
+      {receipt?.available&&welcomeKitOperationsEnabled()&&access.enabledModuleIds.has('update-hub')?<WelcomeKitSupport key={receipt.version} slug={slug} version={receipt.version} tasks={kit.guide.map(t=>t.title)}/>:null}
       <section className="ep-module-card"><h2 className="ep-section-title">Support</h2><p>{kit.support}</p>
       {kit.limitations.length?<><h3>Known limitations</h3><ul>{kit.limitations.map((item,i)=><li key={i}>{item}</li>)}</ul></>:null}</section>
     </>}
