@@ -1,0 +1,65 @@
+name: EA Events Run 6 protocol certification
+on:
+  push:
+    branches: ['ea/events-native-run2-20261212']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  protocol:
+    if: github.ref == 'refs/heads/ea/events-native-run2-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: events_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: events_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply isolated schema and gateway roles
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/native-events-schema.sql
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE fixture_gateway NOINHERIT LOGIN PASSWORD 'fixture-gateway-only'; CREATE ROLE fixture_anon NOLOGIN; GRANT fixture_anon,ea_events_runtime TO fixture_gateway;"
+      - name: Run real PostgREST gateway
+        run: |
+          docker run --rm -d --name ea-events-rest-fixture --network host -e PGRST_DB_URI='postgres://fixture_gateway:fixture-gateway-only@127.0.0.1:5432/events_fixture' -e PGRST_DB_SCHEMAS=ea_events -e PGRST_DB_ANON_ROLE=fixture_anon -e PGRST_SERVER_PORT=3100 -e PGRST_JWT_SECRET=isolated-fixture-signing-key-not-for-real-use-20261212 postgrest/postgrest:v13.0.4
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:3100/; then exit 0; fi
+            sleep 1
+          done
+          docker logs ea-events-rest-fixture
+          exit 1
+      - name: Real HTTP database boundary tests
+        run: node --test tests/native-event-postgrest.test.mjs
+      - name: Install exact repository-locked Stripe SDK only
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/stripe'].version")
+          npm install --prefix /tmp/ea-events-sdk --ignore-scripts --no-audit --no-fund --no-save "stripe@$version"
+      - name: Real Stripe SDK HTTP and signature tests
+        env:
+          EA_FIXTURE_STRIPE_PATH: /tmp/ea-events-sdk/node_modules/stripe
+        run: node --test tests/native-event-stripe-http.test.mjs
+      - name: Cleanup gateway
+        if: always()
+        run: docker rm -f ea-events-rest-fixture || true
