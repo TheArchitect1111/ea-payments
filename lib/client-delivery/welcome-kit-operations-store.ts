@@ -1,4 +1,5 @@
 import 'server-only';
+import {WELCOME_SUPPORT_REQUEST_TYPE} from './welcome-support-queue.mjs';
 import {loadStudioRecordStrict,saveStudioRecordStrict} from '@/lib/creative-studio/persistence';
 import {withFactoryProjectClaim} from '@/lib/factory-project-claim';
 import {sendAuthEmail} from '@/lib/ea-auth-email';
@@ -52,7 +53,7 @@ export async function submitWelcomeKitSupport(s:Scope,input:{version:string;cate
  return reserved(id,async()=>{
   const current=await verifiedRecipient(s);
   if(welcomeKitHash(current.guide)!==contentHash||current.org.clientRecordId!==org.clientRecordId)return {accepted:false};
-  const result=await createContentRequest({clientRecordId:org.clientRecordId!,organizationName:org.name,requestType:'General Website Update',title:'Welcome Kit support: '+input.category,description:'Client requested assistance with '+task+'.',additionalNotes:'EA support lane: '+routing.lane+'; owner exception review: '+routing.ownerException+'; release: '+guide.release+'; guide version: '+contentHash+'; operation: '+id.id,priority:routing.priority,status:'Pending Review'});
+  const result=await createContentRequest({clientRecordId:org.clientRecordId!,organizationName:org.name,requestType:WELCOME_SUPPORT_REQUEST_TYPE,title:'Welcome Kit support: '+input.category,description:'Client requested assistance with '+task+'.',additionalNotes:'EA support lane: '+routing.lane+'; owner exception review: '+routing.ownerException+'; release: '+guide.release+'; guide version: '+contentHash+'; operation: '+id.id,priority:routing.priority,status:'Pending Review'});
   return {accepted:result.ok===true&&Boolean(result.recordId),reference:result.requestId??result.recordId};
  });
 }
