@@ -1,0 +1,23 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {initialEvent,applyEventCommand} from '../lib/events/native-lifecycle.mjs';
+import {createTestStripeClient,startTestCheckout} from '../lib/events/native-stripe-test.mjs';
+import {reconcileGolfPayments,processGolfRefund,cronAuthorized,runGolfAutomation} from '../lib/events/golf-automation.mjs';
+test('missed webhook reconciliation, automatic refund, idempotency and scheduler',async()=>{
+ const scope={tenantId:'t',eventId:'g'},c={scope,merchantAccount:'acct_test',capacity:2,maxPerOrder:2,unitAmount:8500,currency:'usd',closesAt:9000000,startsAt:10000000,holdMs:3600000,reminders:[],slots:[{hole:1,label:'A'}],packetPublishAt:9000000,organizerEmail:'organizer@example.test',origin:'https://fixture.invalid',portalSlug:'golf',latePaymentRefundApproved:true};
+ let now=100000,state=initialEvent({...c,...scope}),intent={id:'pi_fixture',livemode:false,status:'succeeded',amount_received:17000,currency:'usd'},session,refundCalls=0;
+ const store={read:async()=>structuredClone(state),compareAndSwap:async(s,v,n)=>{if(v!==state.version)return false;state=n;return true}};
+ const clock=()=>now,cmd=(type,commandId,rest={})=>({...scope,type,commandId,...rest});
+ await applyEventCommand(store,scope,cmd('register','r1',{orderId:'o1',buyerEmail:'buyer@example.test',attendees:[{name:'A'},{name:'B'}]}),clock);
+ const fake={checkout:{sessions:{create:async p=>{intent.metadata=p.payment_intent_data.metadata;session={id:'cs_test_fixture',url:'https://checkout.stripe.com/test',livemode:false,metadata:p.metadata,payment_status:'paid',payment_intent:intent.id};return session},retrieve:async()=>session}},paymentIntents:{retrieve:async()=>intent},refunds:{create:async(p,o)=>{refundCalls++;assert(o.idempotencyKey);return {id:'re_fixture',status:'succeeded',payment_intent:intent.id,amount:17000,currency:'usd'}},retrieve:async()=>({id:'re_fixture',status:'succeeded',payment_intent:intent.id,amount:17000,currency:'usd'})}};
+ const stripe=createTestStripeClient(function(){return fake},'sk_test_fixture');
+ await startTestCheckout({stripe,store,scope,orderId:'o1',now,clock,successUrl:'https://fixture.invalid/success',cancelUrl:'https://fixture.invalid/cancel'});
+ assert.equal(state.orders[0].checkoutSessionId,session.id);
+ now++;assert.deepEqual(await reconcileGolfPayments({store,scope,stripe,clock}),['payment_recovered']);assert.equal(state.orders[0].status,'paid');
+ assert.deepEqual(await reconcileGolfPayments({store,scope,stripe,clock}),[]);
+ now++;await applyEventCommand(store,scope,cmd('cancel','c1',{orderId:'o1',refundAuthorized:true}),clock);
+ assert.equal(await processGolfRefund({store,scope,stripe,clock,latePaymentRefundApproved:true}),'accepted');assert.equal(state.orders[0].status,'refunded');
+ assert.equal(await processGolfRefund({store,scope,stripe,clock,latePaymentRefundApproved:true}),'idle');assert.equal(refundCalls,1);
+ assert(cronAuthorized('Bearer '+'x'.repeat(40),'x'.repeat(40)));assert(!cronAuthorized('Bearer wrong','x'.repeat(40)));
+ const mail=[];const r=await runGolfAutomation({c,store,stripe,clock,send:async m=>{mail.push(m);return {id:'mail-'+mail.length}},resolveLink:async()=> 'https://fixture.invalid/event',mailLimit:12});
+ assert.equal(r.summary.refunds,0);assert(mail.some(m=>m.subject==='Refund confirmed'));
+});

@@ -14,6 +14,7 @@ import PretixEventStaffPanel from './PretixEventStaffPanel';
 import BookingUrlPanel from './BookingUrlPanel';
 import BookingEmbed from './BookingEmbed';
 import NativeEventStaffPanel from './NativeEventStaffPanel';
+import GolfOperationsPanel from './GolfOperationsPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -156,6 +157,7 @@ export default async function EventsPage({
 
       {tab === 'events' ? (
         <>
+          {canManage ? <GolfOperationsPanel slug={slug} organizationId={session.orgId}/> : null}
           {canManage ? <NativeEventStaffPanel slug={slug} organizationId={session.orgId} role={normalizeRole(session.role)} /> : null}
           {canManage ? <PretixEventStaffPanel initialEvents={staffEvents} /> : null}
           <EventItemList items={ticketed} />
