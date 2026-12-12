@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {generateReleaseWelcomeKits} from '@/lib/client-delivery/release-welcome-kit.mjs';
 import {z} from 'zod';
 import {getOrganizationById,findOrganizationByPortalSlug} from '@/lib/organizations';
 import {findMembership} from '@/lib/memberships';
@@ -75,6 +76,23 @@ async function result(c:Context,r:LiveRecord|null){
  return {record:r,website:prepared.puckData,director:prepared.directorReview};
 }
 export async function getLivePrincipal(c:Context){return result(c,await read(c))}
+/** Called only while the existing tenant and project claims are held. */
+async function releaseWelcomeKitResult(c:Context,r:LiveRecord){
+ const base=await result(c,r);
+ if(process.env.EA_WELCOME_KIT_PUBLICATION_ENABLED!=='1')return {...base,welcomeKit:{state:'disabled'}};
+ try{
+  const id='factory-project-'+c.scope.projectId;
+  const project=await loadStudioRecordStrict<FactoryProject>('media',id,'ea-factory');
+  if(!project||!project.context)throw Error('Durable project required');
+  const generated=generateReleaseWelcomeKits(project,r);
+  if(generated.artifacts.length!==(project.context.artifacts?.length??0)){
+   const at=new Date().toISOString();
+   const next={...project,updatedAt:at,context:{...project.context,artifacts:generated.artifacts,updatedAt:at}};
+   await saveStudioRecordStrict({recordType:'media',id,organizationId:'ea-factory',title:'Factory Project',payload:next,expected:project});
+  }
+  return {...base,welcomeKit:{state:generated.state,reason:generated.reason,draftCount:generated.drafts.length}};
+ }catch{return {...base,welcomeKit:{state:'blocked',reason:'Welcome kit evidence or durable storage requires review'}};}
+}
 export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'|'release',body:FormData|{digest:string;reviewed?:boolean},oidc?:string){
  // One durable project lease covers all state transitions, including resumed installation.
  const tenantClaim=await withFactoryProjectClaim('principal-live-tenant-'+liveDigest(c.scope.organizationId),async()=>withFactoryProjectClaim('principal-live-project-'+liveDigest(c.scope.projectId),async()=>{
@@ -109,7 +127,7 @@ export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'
    return result(current,await save(current,approveLiveRecord(prior,current.scope,current.actor,requested,body.reviewed===true),prior));
   }
   const record=canReleaseLiveRecord(prior,current.scope,requested);
-  if(record.status==='published')return result(current,record);
+  if(record.status==='published')return releaseWelcomeKitResult(current,record);
   if(current.client.packagePurchased!==record.payload.packagePurchased||current.client.commerceOfferId!==record.payload.commerceOfferId)throw Error('Approved package changed');
   const reviewer=await findMembership(record.approvedBy!,current.scope.organizationId);
   if(!reviewer||reviewer.status!=='active'||!['admin','owner'].includes(reviewer.role))throw Error('Approver authority revoked');
@@ -142,7 +160,7 @@ export async function executeLivePrincipal(c:Context,action:'assemble'|'approve'
   if(!bridge.ok)throw Error('Monitoring registration not verified');
   const fulfillment=await persistFactoryFulfillment({projectId:current.scope.projectId,websiteStatus:'live',websiteUrl:site.siteUrl,previewPath:site.previewPath,portalSlug:slug,organizationId:org,portalUrl:publicPortalUrl(slug),portalLoginUrl:publicPortalLoginUrl(slug),portalProvisioned:true,loginCtaPresent:true,memberHomeSaved:true,directorGateVerified:true,controlPlane:{verified:true,manifestRecordId:bridge.manifestRecordId,governanceRecordId:bridge.governanceRecordId,acceptanceRecordId:bridge.acceptanceRecordId}});
   if(fulfillment.status!=='verified'||!await verifyFactoryProjectDurable(current.scope.projectId))throw Error('Durable fulfillment incomplete');
-  return result(current,await save(current,{...record,status:'published',siteUrl:site.siteUrl},publishing));
+  return releaseWelcomeKitResult(current,await save(current,{...record,status:'published',siteUrl:site.siteUrl},publishing));
  }));
  if(!tenantClaim.acquired||!tenantClaim.result.acquired)throw Error('Tenant or project operation already running');
  return tenantClaim.result.result;

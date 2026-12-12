@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import WelcomeKitReview from './WelcomeKitReview';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 export default function LivePrincipalClient(){
  const [org,setOrg]=useState(''),[project,setProject]=useState(''),[review,setReview]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[checked,setChecked]=useState(false);
@@ -27,7 +28,7 @@ export default function LivePrincipalClient(){
    <h2 className="text-xl font-semibold">{review.record.payload.solution.portal.headline}</h2><p>{review.record.payload.solution.portal.description}</p><p>Certified module plan: {review.record.payload.admitted.join(', ')}</p>
    {review.record.status==='prepared'&&<><label className="block"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> I independently reviewed the website, portal copy, module plan and client scope shown above.</label><button disabled={busy||!checked||review.director.approvalStatus!=='Approved'} className="rounded border px-4 py-2" onClick={()=>call('approve',{digest:review.record.digest,reviewed:true})}>Approve exact solution</button></>}
    {['approved','publishing'].includes(review.record.status)&&<button disabled={busy} className="rounded bg-slate-900 px-4 py-2 text-white" onClick={()=>call('release',{digest:review.record.digest})}>Release approved solution</button>}
-   {review.record.status==='published'&&<a href={review.record.siteUrl}>Open published site</a>}
+   {review.record.status==='published'&&<><a href={review.record.siteUrl}>Open published site</a><WelcomeKitReview key={org+':'+project} organizationId={org} projectId={project}/></>}
   </section>}
  </main>
 }

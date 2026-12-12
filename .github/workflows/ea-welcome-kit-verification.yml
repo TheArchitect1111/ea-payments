@@ -1,0 +1,31 @@
+name: EA Welcome Kit focused verification
+on:
+  push:
+    branches: [ea/welcome-kit-integration-20261212]
+  pull_request:
+    branches: [ea/release-integration-20261207]
+    paths:
+      - 'lib/client-delivery/**'
+      - 'lib/factory-builders/welcome-kit-draft.mjs'
+      - 'scripts/test-*welcome-kit*.mjs'
+      - 'app/portal/**/welcome-kit/**'
+      - 'app/admin/ea-factory/principal-live/WelcomeKitReview.tsx'
+permissions:
+  contents: read
+concurrency:
+  group: ea-welcome-kit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm run test:welcome-kit
+      - name: Record exact source
+        run: git rev-parse HEAD

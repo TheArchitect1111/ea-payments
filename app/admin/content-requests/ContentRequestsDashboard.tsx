@@ -1,5 +1,6 @@
 'use client';
 
+import {isWelcomeSupportRequest,WELCOME_SUPPORT_STATUSES} from '@/lib/client-delivery/welcome-support-queue.mjs';
 import { useMemo, useState } from 'react';
 import type { ContentRequestRecord } from '@/lib/airtable';
 import { isSocialPostRequest } from '@/lib/amplifi-publish';
@@ -33,11 +34,13 @@ export default function ContentRequestsDashboard({ initialData }: { initialData:
     [requests],
   );
   const displayed = requests.filter((request) => {
-    if (statusFilter === 'queue') return QUEUE_STATUSES.has(request.status);
+    if (statusFilter === 'support') return isWelcomeSupportRequest(request);
+    if (statusFilter === 'queue') return !isWelcomeSupportRequest(request)&&QUEUE_STATUSES.has(request.status);
     if (!statusFilter) return true;
     return request.status === statusFilter;
   });
   const selected = displayed.find((item) => item.id === selectedId) ?? displayed[0];
+  const selectedSupport=isWelcomeSupportRequest(selected);
   const selectedResearch = selected ? parseAmplifiResearchNotes(selected.additionalNotes) : null;
   const selectedSocial = selected
     ? isSocialPostRequest(selected.requestType) || Boolean(selectedResearch)
@@ -127,6 +130,7 @@ export default function ContentRequestsDashboard({ initialData }: { initialData:
             onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option value="queue">Publish queue</option>
+            <option value="support">Welcome Kit support</option>
             <option value="">All statuses</option>
             {STATUSES.map((status) => (
               <option key={status} value={status}>
@@ -208,12 +212,13 @@ export default function ContentRequestsDashboard({ initialData }: { initialData:
                   onChange={(event) => void update(selected.id, { status: event.target.value })}
                   className="h-10 border border-neutral-300 bg-white px-3 text-sm"
                 >
-                  {STATUSES.map((status) => (
+                  {(selectedSupport?WELCOME_SUPPORT_STATUSES:STATUSES).map((status) => (
                     <option key={status}>{status}</option>
                   ))}
                 </select>
               </div>
 
+              {selectedSupport?<div className="mt-6 space-y-3"><h3 className="font-semibold">Support triage (not publishable)</h3><p>{selected.description}</p><p className="whitespace-pre-wrap break-all text-sm">{selected.additionalNotes}</p><p>Use the assigned support lane and mark completed only after verified resolution.</p></div>:<>
               <div className="mt-6 grid gap-6 xl:grid-cols-2">
                 <div>
                   <p className="text-xs font-black uppercase tracking-wider text-neutral-400">Original submission</p>
@@ -295,6 +300,7 @@ export default function ContentRequestsDashboard({ initialData }: { initialData:
                   Request more info
                 </button>
               </div>
+              </>}
             </section>
           ) : null}
         </div>
