@@ -1,4 +1,6 @@
 import 'server-only';
+import {notifyApprovedWelcomeKit} from './welcome-kit-operations-store';
+import {PLATFORM_ROLES,type PlatformRole} from '@/lib/rbac';
 import {requireCompleteWelcomeKit} from './welcome-kit-coverage-store';
 import {resolveLivePrincipalContext} from '@/lib/ea-principal-live';
 import {checkedLiveRecord,liveRecordId,liveDigest,type LiveRecord} from '@/lib/ea-principal-live-policy';
@@ -49,7 +51,16 @@ export async function executeWelcomeKitPublication(input:KitRequest,email:string
       if(current&&Date.parse(current.approval?.approvedAt)>=Date.parse(candidate.approval.approvedAt))throw Error('Newer approved guide preserved');
       await save(pointer,candidate,current);
     }
-    return {state:'published',reviewId:id,contentHash:input.contentHash,releaseId:release.digest,role:input.role,notificationSent:false};
+    // Notify only the designated client contact when the approved guide is for that contact's actual role.
+    let notificationState='not-applicable';
+    try{
+      const recipient=await findMembership(c.client.email,tenant.organizationId);
+      if(recipient?.status==='active'&&recipient.role===input.role&&PLATFORM_ROLES.includes(input.role as PlatformRole)){
+        const notice=await notifyApprovedWelcomeKit({...tenant,role:recipient.role,email:c.client.email.trim().toLowerCase()});
+        notificationState=notice.state;
+      }
+    }catch{notificationState='blocked';}
+    return {state:'published',reviewId:id,contentHash:input.contentHash,releaseId:release.digest,role:input.role,notificationState,notificationSent:notificationState==='accepted'};
   }));
   if(!claim.acquired||!claim.result.acquired)throw Error('Tenant or project operation running');
   return claim.result.result;
