@@ -95,6 +95,16 @@ jobs:
             assert.equal(build.commitSha,GITHUB_SHA);
             assert.equal(build.branch,'ea/final-release-preview-20261205');
             assert.equal(build.environment,'preview');
+            phase = 'protected environment read-only isolation preflight';
+            const preflight = await read('/api/checkout/subscription?diagnostic=stripe-test');
+            assert.equal(preflight.status,200);
+            const isolation = await preflight.json();
+            assert.equal(isolation.isolatedStore,true);
+            assert.equal(isolation.storeAccess,true);
+            assert.equal(isolation.storage.credentialScopeVerified,true);
+            assert.equal(isolation.testApi,true);
+            assert.equal(isolation.certificationCheckoutScope,false);
+            console.log('PROTECTED_SANDBOX_ISOLATION_PASS '+TENANT);
             const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
             url.searchParams.set('audience',CERT_ORIGIN+'/factory-preview/workload/'+GITHUB_SHA);
             const issued = await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN},redirect:'error',signal:AbortSignal.timeout(15000)});

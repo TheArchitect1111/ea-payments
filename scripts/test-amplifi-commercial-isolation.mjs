@@ -43,7 +43,7 @@ const mocks={
  '@/lib/amanda-catherine/owner-payment-notification':{notifyAmandaOwnerOfEnrollment:forbidden},
 };
 globalThis.__amplifiCommerceMocks=mocks;
-globalThis.fetch=async url=>{assert.ok(String(url).startsWith('https://api.airtable.com/v0/'+base+'/'));return new Response('{}',{status:f.storageStatus||200});};
+globalThis.fetch=async url=>{if(String(url)==='https://api.airtable.com/v0/meta/bases')return Response.json(f.inventory??{bases:[{id:base}]},{status:f.inventoryStatus||200});assert.ok(String(url).startsWith('https://api.airtable.com/v0/'+base+'/'));return new Response('{}',{status:f.storageStatus||200});};
 async function load(entry){
   const b=await build({entryPoints:[entry],bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'mock-boundaries',setup(b){
     b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
@@ -96,10 +96,21 @@ assert.equal((await webhook.POST(event())).status,503);
 assert.equal(f.writes,0); assert.equal(f.checkout,undefined);
 // The already-protected workload branch must retain the same payment write denial.
 reset(); process.env.VERCEL_GIT_COMMIT_REF='ea/final-release-preview-20261205';
+diagnostics=await (await probe()).json();
+assert.equal(diagnostics.isolatedStore,true);
+assert.equal(diagnostics.storeAccess,true);
+assert.equal(diagnostics.storage.credentialScopeVerified,true);
+assert.equal(diagnostics.certificationCheckoutScope,false);
+for(const inventory of [{bases:[]},{bases:[{id:'wrong'}]},{bases:[{id:base},{id:'other'}]},{bases:[{id:base}],offset:'next'}]){
+ f.inventory=inventory;diagnostics=await (await probe()).json();assert.equal(diagnostics.storeAccess,false);assert.equal(diagnostics.storage.credentialScopeVerified,false);
+}
+delete f.inventory; f.inventoryStatus=403;assert.equal((await (await probe()).json()).storeAccess,false);delete f.inventoryStatus;
 assert.equal((await checkout.POST(request())).status,503);
 assert.equal((await webhook.POST(event())).status,503);
 assert.equal((await webhook.POST(event('customer.subscription.deleted'))).status,503);
 assert.equal(f.writes,0); assert.equal(f.checkout,undefined);
+process.env.VERCEL_GIT_COMMIT_REF='unrelated-preview';assert.equal((await probe()).status,404);
 process.env.VERCEL_GIT_COMMIT_REF=branch;
+console.log('PROTECTED BRANCH EFFECTIVE SANDBOX CREDENTIAL SCOPE: PASS');
 console.log('CONSOLIDATED AND PROTECTED WORKLOAD PREVIEW PAYMENT DENIAL: PASS');
 console.log('ISOLATED COMMERCE CONTRACT: PASS');

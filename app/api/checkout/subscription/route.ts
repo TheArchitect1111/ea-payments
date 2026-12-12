@@ -16,11 +16,13 @@ const CERT_ORIGIN = 'https://ea-payments-git-ea-ampl-15f831-the-architects-proje
 
 const CONSOLIDATED_CERT_BRANCH = 'ea/bricks-launch-run1-20261208';
 
-// A read-only provider probe is permitted on either isolated certification branch.
+const PROTECTED_CERT_BRANCH = 'ea/final-release-preview-20261205';
+
+// A read-only provider probe is permitted on the isolated certification branches.
 // The checkout and webhook writers remain restricted to the original destination.
 function isolatedStorageScope(): boolean {
   return process.env.VERCEL_ENV === 'preview'
-    && [CERT_BRANCH, CONSOLIDATED_CERT_BRANCH].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')
+    && [CERT_BRANCH, CONSOLIDATED_CERT_BRANCH, PROTECTED_CERT_BRANCH].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')
     && process.env.AIRTABLE_PAYMENTS_BASE_ID?.trim() === CERT_BASE
     && process.env.AIRTABLE_PLATFORM_BASE_ID?.trim() === CERT_BASE;
 }
@@ -33,6 +35,19 @@ async function certificationStoreStatus() {
   if (!isolatedStorageScope()) return { ready:false, reason:'wrong-environment' };
   const token = process.env.AIRTABLE_API_KEY?.trim();
   if (!token) return { ready:false, reason:'credential-missing' };
+  // On the protected workload branch, verify effective access to only the sandbox.
+  // Never fetch records or expose the base inventory in the response.
+  let credentialScopeVerified = false;
+  if (process.env.VERCEL_GIT_COMMIT_REF === PROTECTED_CERT_BRANCH) {
+    try {
+      const response = await fetch('https://api.airtable.com/v0/meta/bases', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+      if (response.ok) {
+        const inventory = await response.json();
+        credentialScopeVerified = Array.isArray(inventory.bases) && inventory.bases.length === 1 && inventory.bases[0]?.id === CERT_BASE && !inventory.offset;
+      }
+    } catch { /* Fail closed without leaking provider errors. */ }
+    if (!credentialScopeVerified) return { ready:false, reason:'credential-scope-unverified', credentialScopeVerified };
+  }
   const results = await Promise.all(['Client Records','Organizations','Memberships','Entitlements','Creative Studio'].map(async table => {
     try {
       const url = new URL('https://api.airtable.com/v0/' + CERT_BASE + '/' + encodeURIComponent(table));
@@ -44,7 +59,7 @@ async function certificationStoreStatus() {
       return {table,status:0};
     }
   }));
-  return { ready:results.every(row=>row.status===200), tables:results };
+  return { ready:results.every(row=>row.status===200), tables:results, credentialScopeVerified };
 }
 
 async function certificationStoreReady(): Promise<boolean> {
@@ -53,7 +68,7 @@ async function certificationStoreReady(): Promise<boolean> {
 
 export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('diagnostic') === 'stripe-test') {
-    if (process.env.VERCEL_ENV !== 'preview') {
+    if (process.env.VERCEL_ENV !== 'preview' || ![CERT_BRANCH, CONSOLIDATED_CERT_BRANCH, PROTECTED_CERT_BRANCH].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')) {
       return NextResponse.json({ error: 'Not found.' }, { status: 404 });
     }
     const key = process.env.STRIPE_TEST_SECRET_KEY?.trim();
