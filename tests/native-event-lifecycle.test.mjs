@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import {initialEvent,transition,applyEventCommand} from '../lib/events/native-lifecycle.mjs';
+async function runChecks(initialEvent,transition,applyEventCommand) {
+  const ok=(v,m)=>{if(!v)throw Error(m)};
+  const reject=(f,m)=>{let e=false;try{f()}catch{e=true}ok(e,m)};
+  const cfg={tenantId:"tenant",eventId:"event",merchantAccount:"acct_test",capacity:3,unitAmount:8500,currency:"usd",closesAt:1000000,startsAt:1200000,holdMs:60000,maxPerOrder:3,reminders:[{id:"day",from:800000,until:1100000}]};
+  const cmd=(type,commandId,rest={})=>({tenantId:"tenant",eventId:"event",type,commandId,...rest});
+  const reg=(orderId,n)=>cmd("register","reg-"+orderId,{orderId,buyerEmail:"buyer@example.com",attendees:Array.from({length:n},(_,i)=>({name:"Golfer "+i}))});
+  const proof=(orderId,amount,reference)=>({paid:true,tenantId:"tenant",eventId:"event",orderId,merchantAccount:"acct_test",amount,currency:"usd",reference});
+  let s=initialEvent(cfg);const checks=[];
+  s=transition(s,reg("a",2),100);ok(s.orders[0].amount===17000&&s.orders[0].status==="held","multi attendee");checks.push("multi-attendee price");
+  ok(transition(s,reg("a",2),101)===s,"replay");checks.push("command replay");
+  reject(()=>transition(s,reg("a",1),101),"changed replay");checks.push("conflicting replay");
+  s=transition(s,reg("b",2),102);s=transition(s,reg("c",1),103);ok(s.orders[1].status==="waitlisted"&&s.orders[2].status==="waitlisted","FIFO");checks.push("capacity and FIFO");
+  reject(()=>transition(s,cmd("payment_verified","bad",{orderId:"a",proof:proof("a",8500,"pi_a")}),104),"wrong amount");checks.push("wrong payment amount");
+  reject(()=>transition(s,cmd("payment_verified","bad2",{orderId:"a",proof:{...proof("a",17000,"pi_a"),merchantAccount:"wrong"}}),104),"wrong merchant");checks.push("wrong merchant");
+  s=transition(s,cmd("payment_verified","pay-a",{orderId:"a",proof:proof("a",17000,"pi_a")}),105);
+  s=transition(s,cmd("payment_verified","pay-a-replay",{orderId:"a",proof:proof("a",17000,"pi_a")}),106);
+  ok(s.outbox.filter(x=>x.type==="payment_confirmed").length===1&&s.outbox.filter(x=>x.type==="receipt_requested").length===1,"dedup");checks.push("payment and receipt job deduplication");
+  reject(()=>transition(s,cmd("cancel","bad-cancel",{orderId:"a"}),107),"refund authorization");checks.push("refund policy gate");
+  s=transition(s,cmd("cancel","cancel-a",{orderId:"a",refundAuthorized:true}),108);ok(s.orders[1].status==="held"&&s.orders[2].status==="held","promotion");checks.push("waitlist promotion");
+  s=transition(s,cmd("refund_verified","refund-a",{orderId:"a",proof:{...proof("a",17000,"re_a"),refunded:true,paymentReference:"pi_a"}}),109);ok(s.orders[0].status==="refunded","refund");checks.push("verified refund");
+  s=transition(s,cmd("tick","expiry"),60109);ok(s.orders[1].status==="expired","expiry");checks.push("reservation expiry");
+  s=transition(s,cmd("payment_verified","late-b",{orderId:"b",proof:proof("b",17000,"pi_b")}),60110);ok(s.orders[1].status==="refund_required","late payment");checks.push("late payment safe refund queue");
+  s=transition(s,reg("d",1),799999);s=transition(s,cmd("payment_verified","pay-d",{orderId:"d",proof:proof("d",8500,"pi_d")}),800000);
+  s=transition(s,cmd("tick","reminder1"),800001);s=transition(s,cmd("tick","reminder2"),800002);ok(s.outbox.filter(x=>x.type==="reminder"&&x.orderId==="d").length===1,"reminder dedup");checks.push("reminder job deduplication");
+  reject(()=>transition(s,{...reg("cross",1),tenantId:"other"},800003),"tenant");checks.push("tenant isolation");
+  reject(()=>transition(s,reg("closed",1),1000000),"closed");checks.push("registration cutoff");
+  let stored=initialEvent({...cfg,capacity:1,maxPerOrder:1});const store={read:async()=>JSON.parse(JSON.stringify(stored)),compareAndSwap:async(scope,version,next)=>{if(stored.version!==version)return false;stored=next;return true;}};
+  await Promise.all([applyEventCommand(store,{tenantId:"tenant",eventId:"event"},reg("r1",1),()=>100),applyEventCommand(store,{tenantId:"tenant",eventId:"event"},reg("r2",1),()=>100)]);
+  ok(stored.orders.filter(o=>o.status==="held").length===1&&stored.orders.filter(o=>o.status==="waitlisted").length===1,"atomic competition");checks.push("concurrent last slot with CAS fixture");
+  return checks;
+}
+test('native event lifecycle and concurrency fixture',async()=>{const passed=await runChecks(initialEvent,transition,applyEventCommand);console.log(passed.join('\n'));});
