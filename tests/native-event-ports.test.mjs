@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import {createEventStore,changeOutbox} from '../lib/events/native-ports.mjs';
+async function checkPorts(createEventStore,changeOutbox){
+ const check=(x,m)=>{if(!x)throw Error(m)};
+ const fail=async(fn,m)=>{let e=false;try{await fn()}catch{e=true}check(e,m);};
+ const scope={tenantId:"t1",eventId:"e1"};let state={schema:1,version:0,lastAt:0,config:{...scope,startsAt:100000},orders:[{id:"o",status:"paid"}],outbox:[{key:"confirmation",type:"payment_confirmed",orderId:"o",status:"pending"}],processed:[]};
+ let calls=0;
+ const transport=async(path,init)=>{calls++;check(path.includes("tenant_id=eq.t1")&&path.includes("event_id=eq.e1"),"scope filters");if(init.method==="PATCH"){if(!path.includes("version=eq."+state.version))return {ok:true,data:[]};state=JSON.parse(init.body).state;}return {ok:true,data:[{tenant_id:"t1",event_id:"e1",version:state.version,state:JSON.parse(JSON.stringify(state))}]};};
+ const store=createEventStore(scope,transport);
+ check((await store.read(scope)).version===0,"read");
+ await fail(()=>store.read({...scope,tenantId:"t2"}),"scope");
+ check(calls===1,"cross-tenant blocked before transport");
+ check(await store.compareAndSwap(scope,0,{...state,version:1}),"cas success");
+ check(!await store.compareAndSwap(scope,0,{...state,version:1}),"stale cas");
+ const workers=await Promise.all([changeOutbox(store,scope,{action:"claim",worker:"a",token:"a1",types:["payment_confirmed"],leaseMs:1000},()=>100),changeOutbox(store,scope,{action:"claim",worker:"b",token:"b1",types:["payment_confirmed"],leaseMs:1000},()=>100)]);
+ check(workers.filter(Boolean).length===1,"only one claim");
+ const job=workers.find(Boolean);
+ await fail(()=>changeOutbox(store,scope,{action:"delivered",worker:job.worker,token:"wrong",key:job.key,providerReceipt:"msg"},()=>101),"lease token");
+ await changeOutbox(store,scope,{action:"retry",worker:job.worker,token:job.token,key:job.key,retryAt:200},()=>101);
+ check(await changeOutbox(store,scope,{action:"claim",worker:"c",token:"c1",types:["payment_confirmed"],leaseMs:1000},()=>199)===null,"retry backoff");
+ const again=await changeOutbox(store,scope,{action:"claim",worker:"c",token:"c1",types:["payment_confirmed"],leaseMs:1000},()=>200);
+ check(again.attempts===2,"retry attempt");
+ const reclaim=await changeOutbox(store,scope,{action:"claim",worker:"d",token:"d1",types:["payment_confirmed"],leaseMs:1000},()=>1200);
+ check(reclaim.attempts===3,"lease recovery");
+ await fail(()=>changeOutbox(store,scope,{action:"delivered",worker:"c",token:"c1",key:job.key,providerReceipt:"msg"},()=>1201),"old worker rejected");
+ await fail(()=>changeOutbox(store,scope,{action:"delivered",worker:"d",token:"d1",key:job.key},()=>1201),"delivery evidence");
+ const done=await changeOutbox(store,scope,{action:"delivered",worker:"d",token:"d1",key:job.key,providerReceipt:"msg"},()=>1201);
+ check(done.status==="delivered","delivery recorded");
+ return ["scoped read","cross-tenant denial","CAS success","stale CAS rejection","single worker claim","wrong lease denial","retry backoff","retry count","lease recovery","old worker denial","delivery evidence required","delivery recorded"];
+}
+test('native event CAS and outbox fixture',async()=>{console.log((await checkPorts(createEventStore,changeOutbox)).join('\n'));});
