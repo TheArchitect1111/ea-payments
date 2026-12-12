@@ -52,3 +52,29 @@ export async function executeWelcomeKitPublication(input:KitRequest,email:string
   if(!claim.acquired||!claim.result.acquired)throw Error('Tenant or project operation running');
   return claim.result.result;
 }
+
+/** List only actual drafts from the authoritative released project, never caller-supplied kit content. */
+export async function listWelcomeKitReviews(scope:{organizationId:string;projectId:string},email:string){
+  if(!welcomeKitPublicationEnabled())throw Error('Welcome kit publication disabled');
+  const c=await resolveLivePrincipalContext(scope,email);
+  const tenant={organizationId:c.scope.organizationId,portalSlug:c.scope.portalSlug};
+  const raw=await loadStudioRecordStrict<LiveRecord>('media',liveRecordId(c.scope),tenant.organizationId);
+  if(!raw)throw Error('Published release required');
+  const release=checkedLiveRecord(raw,c.scope);
+  const control=await getControlPlaneReleaseState(c.project.client);
+  if(!control.ok||!control.ready||release.status!=='published'||!release.payload.admitted.includes('training'))throw Error('Release gates not ready');
+  const results=[];
+  for(const artifact of c.project.context?.artifacts??[]){
+    if(artifact.kind!=='report_pack'||artifact.providerId!=='report-builder')continue;
+    const draft=artifact.data.welcomeKitDraft as {role?:string;contentHash?:string}|undefined;
+    if(!draft?.role||!draft.contentHash)continue;
+    try{
+      const item=prepareKitReview({project:c.project,release,tenant,role:draft.role,artifactId:artifact.id,contentHash:draft.contentHash,preparedBy:c.actor});
+      const id=reviewRecordId(tenant,draft.role,c.project.id,draft.contentHash);
+      const prior=await loadStudioRecordStrict<KitRecord>('experience',id,tenant.organizationId);
+      if(prior&&welcomeKitHash({...prior,state:'prepared',approval:undefined})!==welcomeKitHash({...item,preparedBy:prior.preparedBy}))throw Error('Review changed');
+      results.push({artifactId:artifact.id,role:draft.role,contentHash:draft.contentHash,state:prior?.state??'unprepared',mayApprove:prior?.state==='prepared'&&prior.preparedBy!==c.actor,guide:item.kit});
+    }catch{continue;}
+  }
+  return {releaseId:release.digest,items:results};
+}
