@@ -1,3 +1,6 @@
+import {previewWelcome} from '@/lib/client-delivery/preview-welcome';
+import ApprovedGuideHelp from '@/app/portal/[slug]/learning/welcome-kit/ApprovedGuideHelp';
+import WelcomeKitReceipt from '@/app/portal/[slug]/learning/welcome-kit/WelcomeKitReceipt';
 import {createHash} from 'node:crypto';
 import ExperiencePreview from '@/app/preview/experience/[slug]/[pageId]/ExperiencePreview';
 import type {Data} from '@measured/puck';
@@ -30,6 +33,20 @@ export default async function FactoryDeliveryPage({ params,searchParams }: {
   const parsed=FactoryDeliveryArtifact.safeParse(JSON.parse(delivery.artifact));
   if(!parsed.success||parsed.data.projectId!==projectId||parsed.data.report.tenant!==principal.previewOrganizationId)notFound();
   const artifact=parsed.data;
+  if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/welcome-kit-hosted-cert-20261212'&&projectId.startsWith('proj-syn-welcome-kit-')){
+    const kit=await previewWelcome(principal,projectId);
+    if(!kit)notFound();
+    const endpoint='/factory-preview/delivery/'+slug+'/'+projectId+'/welcome';
+    return <main className="mx-auto max-w-3xl px-5 py-8 space-y-6">
+      <p>Factory Preview · Fictional training materials</p>
+      <h1 className="text-2xl font-semibold">{kit.guide.solution}</h1>
+      <p>{kit.guide.outcome}</p><p>Start here — {kit.guide.firstTask}</p>
+      <a className="underline" href={endpoint} download>Download user guide (text)</a>
+      <WelcomeKitReceipt slug={slug} previewEndpoint={endpoint} version={kit.receipt.version} acknowledged={kit.receipt.acknowledged}/>
+      <ApprovedGuideHelp guide={kit.guide.guide} support={kit.guide.support} release={kit.guide.release}/>
+      <p>{kit.guide.limitations.join(' ')}</p>
+    </main>;
+  }
   const solution=artifact.solution;
   const workspaceEnabled=process.env.EA_FACTORY_PRINCIPAL_ASSEMBLY_ENABLED==='1'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/principal-execution-20261207';
   const website=solution?buildPrincipalWebsiteDraft({},solution.website.brand,{headline:solution.website.headline,description:solution.website.description,primaryColor:solution.website.primaryColor,accentColor:solution.website.accentColor,presentation:solution.website.presentation}) as Data:null;
