@@ -50,6 +50,7 @@ test('signed Preview workloads are tenant-bound on the normal delivery route', a
   const common = {
     iss: issuer,
     aud: audience,
+    jti: 'fixture-token-id',
     nbf: now - 10,
     iat: now - 10,
     exp: now + 60,
@@ -85,7 +86,7 @@ test('signed Preview workloads are tenant-bound on the normal delivery route', a
   assert.equal((await request(valid, 'ea-factory-preview-beta')).status, 404, 'wrong tenant fails before storage');
   assert.equal((await request(valid, dedicatedEnvironment, 'ea-payments-other.vercel.app')).status, 401);
   for (const claims of [
-    { exp: now - 1 }, { iat: now + 20, nbf: now + 20 }, { exp: now + 900 },
+    { jti: undefined }, { jti: '' }, { jti: 'invalid value' }, { exp: now - 1 }, { iat: now + 20, nbf: now + 20 }, { exp: now + 900 },
     { aud: 'different-audience' }, { aud: [audience, 'second-audience'] },
     { iss: 'https://other-issuer.invalid' }, { repository: 'other/ea-payments' },
     { sha: 'b'.repeat(40) }, { repository_id: '2' }, { repository_owner_id: '2' },

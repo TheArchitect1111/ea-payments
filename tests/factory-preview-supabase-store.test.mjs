@@ -33,6 +33,7 @@ function row(organizationId, projectId, state = {}) {
 function fakePool({ membership = { role: 'admin', status: 'active' }, boundary = {}, migrationPresent = true } = {}) {
   const calls = [];
   const projects = new Map();
+  const receipts = new Set();
   return {
     calls,
     projects,
@@ -71,6 +72,12 @@ function fakePool({ membership = { role: 'admin', status: 'active' }, boundary =
                 context_key_configured: false,
               }] };
           if (normalized.startsWith('select role, status from ea_factory_preview.memberships')) return { rows: membership ? [membership] : [] };
+          if (normalized.includes('ea_factory_preview.consume_workload_receipt')) {
+            const digest = values[1];
+            if (receipts.has(digest)) return { rows: [{ consumed: false }] };
+            receipts.add(digest);
+            return { rows: [{ consumed: true }] };
+          }
           if (normalized.startsWith('insert into ea_factory_preview.projects')) {
             const stored = row(values[0], values[1], JSON.parse(values[3]));
             projects.set(`${values[0]}:${values[1]}`, stored);
@@ -160,9 +167,11 @@ test('preparer membership is limited to preparing deliveries', async () => {
   const store = makeStore(pool);
   const preparer = { ...contextA, actor: { ...contextA.actor, role: 'preparer' } };
 
-  assert.equal(await store.changeDelivery('proj-syn-test-project', preparer, {
-    action: 'prepare', artifact: '{"synthetic":true}',
-  }), undefined);
+  const action = { action: 'prepare', artifact: '{"synthetic":true}', workloadReceipt: { digest: 'a'.repeat(64), expiresAt: Math.floor(Date.now()/1000)+60 } };
+  await assert.rejects(store.changeDelivery('proj-syn-test-project', preparer, { action: 'prepare', artifact: '{}' }), /one-use/);
+  assert.equal(await store.changeDelivery('proj-syn-test-project', preparer, action), undefined);
+  await assert.rejects(store.changeDelivery('proj-syn-test-project', preparer, action), /already used/);
+  assert.equal(pool.calls.filter(call => call.sql.includes('ea_factory_preview.change_delivery')).length,1);
   assert.ok(pool.calls.some(call => call.sql.includes('ea_factory_preview.change_delivery') && call.values[2] === 'prepare'));
   for (const action of ['approve', 'publish']) {
     await assert.rejects(store.changeDelivery('proj-syn-test-project', preparer, { action, sha256: 'a'.repeat(64) }), /sufficient role/);

@@ -119,13 +119,24 @@ jobs:
             const crossTenant = await read(path(TENANT==='alpha'?'beta':'alpha'),auth);
             phase = 'cross-tenant denial HTTP '+crossTenant.status;
             assert.ok([401,403,404].includes(crossTenant.status));
+            phase = 'recheck pinned deployment immediately before preparation';
+            const current = await read('/api/ops/build-info');
+            assert.equal(current.status,200);
+            const currentBuild = await current.json();
+            assert.equal(currentBuild.commitSha,GITHUB_SHA);
+            assert.equal(currentBuild.branch,'ea/final-release-preview-20261205');
+            assert.equal(currentBuild.environment,'preview');
             phase = 'same-tenant preparation POST';
-            const own = await fetch(CERT_ORIGIN+path(TENANT),{method:'POST',headers:{...headers,...auth,'content-type':'application/json'},body:JSON.stringify({action:'prepare',title:'Synthetic client launch package',documents:[{key:'launch-home',title:'Welcome',body:'Your synthetic project launch package is prepared for independent review.'}]}),redirect:'manual',signal:AbortSignal.timeout(15000)});
+            const prepare = () => fetch(CERT_ORIGIN+path(TENANT),{method:'POST',headers:{...headers,...auth,'content-type':'application/json'},body:JSON.stringify({action:'prepare',title:'Synthetic client launch package',documents:[{key:'launch-home',title:'Welcome',body:'Your synthetic project launch package is prepared for independent review.'}]}),redirect:'manual',signal:AbortSignal.timeout(15000)});
+            const own = await prepare();
             if (own.status !== 200) console.error('Preparation endpoint HTTP '+own.status+' '+(await own.text()).slice(0,240));
             assert.equal(own.status,200);
             const {delivery} = await own.json();
             assert.ok(['awaiting-approval','approved','published'].includes(delivery.status));
             assert.equal(typeof delivery.sha256,'string');
+            phase = 'same token replay denial';
+            assert.equal((await prepare()).status,403);
+            console.log('WORKLOAD_REPLAY_DENIED '+TENANT);
             console.log('TENANT_PREPARATION_PASS '+TENANT+'; delivery status '+delivery.status);
           } catch {
             console.error('TENANT_PREPARATION_BLOCKED at '+phase);
