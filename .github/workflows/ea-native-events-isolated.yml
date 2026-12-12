@@ -57,3 +57,12 @@ jobs:
 
       - name: Persistent full event rehearsal
         run: node --test tests/native-event-db-rehearsal.test.mjs
+
+      - name: Full 72-player golf rehearsal
+        run: node --test tests/golf-tournament-rehearsal.test.mjs
+      - name: Upload fictional tournament packet
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-tournament-packet
+          path: artifacts/native-golf/
+          retention-days: 14
