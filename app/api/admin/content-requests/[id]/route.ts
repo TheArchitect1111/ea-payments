@@ -1,3 +1,4 @@
+import {allowsWelcomeSupportUpdate} from '@/lib/client-delivery/welcome-support-queue.mjs';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { EA_ADMIN_COOKIE, verifyAdminSession } from '@/lib/ea-admin-auth';
@@ -23,6 +24,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     publishedBody?: string;
   };
 
+  const record = (await getAllContentRequests()).find(item=>item.id===id);
+  if(!record)return NextResponse.json({error:'Request not found or unavailable.'},{status:404});
+  if(!allowsWelcomeSupportUpdate(record,body))return NextResponse.json({error:'Support requests are not publishable content.'},{status:409});
   const status = body.markPublished ? 'Published' : body.markScheduled ? 'Scheduled' : body.status;
   const datePublished = body.markPublished ? new Date().toISOString().slice(0, 10) : undefined;
   const publishedBody = body.publishedBody?.trim();
