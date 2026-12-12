@@ -1,5 +1,7 @@
 import 'server-only';
-import {notifyApprovedWelcomeKit} from './welcome-kit-operations-store';
+import {notifyApprovedWelcomeKit,readWelcomeKitNotification} from './welcome-kit-operations-store';
+import {loadApprovedWelcomeKit} from './approved-welcome-kit-store';
+import {readWelcomeKitReceipt} from './welcome-kit-acknowledgment-store';
 import {PLATFORM_ROLES,type PlatformRole} from '@/lib/rbac';
 import {requireCompleteWelcomeKit} from './welcome-kit-coverage-store';
 import {resolveLivePrincipalContext} from '@/lib/ea-principal-live';
@@ -87,7 +89,21 @@ export async function listWelcomeKitReviews(scope:{organizationId:string;project
       const id=reviewRecordId(tenant,draft.role,c.project.id,draft.contentHash);
       const prior=await loadStudioRecordStrict<KitRecord>('experience',id,tenant.organizationId);
       if(prior&&welcomeKitHash({...prior,state:'prepared',approval:undefined})!==welcomeKitHash({...item,preparedBy:prior.preparedBy}))throw Error('Review changed');
-      results.push({artifactId:artifact.id,role:draft.role,contentHash:draft.contentHash,state:prior?.state??'unprepared',mayApprove:prior?.state==='prepared'&&prior.preparedBy!==c.actor,guide:item.kit});
+      let notification='not-applicable',receipt='not-applicable';
+      if(prior?.state==='published'){
+        const member=await findMembership(c.client.email,tenant.organizationId);
+        if(member?.status==='active'&&member.role===draft.role){
+          const guide=await loadApprovedWelcomeKit(tenant,member.role);
+          const current=await loadStudioRecordStrict<KitRecord>('experience',welcomeKitRecordId(tenant,member.role),tenant.organizationId);
+          if(guide&&current?.kit?.contentHash===draft.contentHash){
+            const email=c.client.email.trim().toLowerCase();
+            notification=await readWelcomeKitNotification({...tenant,role:member.role,email});
+            const status=await readWelcomeKitReceipt({tenant,role:member.role,email},guide);
+            receipt=status.available?(status.acknowledged?'acknowledged':'awaiting-acknowledgment'):'unavailable';
+          }else{notification='superseded-or-unavailable';receipt='superseded-or-unavailable';}
+        }
+      }
+      results.push({artifactId:artifact.id,role:draft.role,contentHash:draft.contentHash,state:prior?.state??'unprepared',mayApprove:prior?.state==='prepared'&&prior.preparedBy!==c.actor,guide:item.kit,notification,receipt});
     }catch{continue;}
   }
   return {releaseId:release.digest,items:results};
