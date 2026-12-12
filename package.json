@@ -42,7 +42,7 @@
     "verify:eacp": "node scripts/verify-eacp-readiness.mjs",
     "verify:factory-launch": "node scripts/verify-factory-launch.mjs",
     "verify:os-taxonomy": "node scripts/verify-os-taxonomy.mjs",
-    "test:welcome-kit": "node scripts/test-factory-welcome-kit.mjs && node scripts/test-approved-welcome-kit.mjs && node scripts/test-welcome-kit-publication.mjs && node scripts/test-release-welcome-kit.mjs && node scripts/test-welcome-kit-acknowledgment.mjs && node scripts/test-welcome-kit-coverage.mjs",
+    "test:welcome-kit": "node scripts/test-factory-welcome-kit.mjs && node scripts/test-approved-welcome-kit.mjs && node scripts/test-welcome-kit-publication.mjs && node scripts/test-release-welcome-kit.mjs && node scripts/test-welcome-kit-acknowledgment.mjs && node scripts/test-welcome-kit-coverage.mjs && node scripts/test-welcome-kit-help.mjs",
     "test:factory-orchestrator": "node scripts/test-factory-orchestrator.mjs",
     "test:universal-quick-launch": "node scripts/test-universal-quick-launch.mjs",
     "test:factory-project-context": "node scripts/test-factory-project-context.mjs",
