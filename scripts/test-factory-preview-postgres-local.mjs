@@ -21,13 +21,13 @@ const migration=n=>read('supabase/preview/'+readdirSync('supabase/preview').find
 let count=0;
 const passed = label => { count++; console.log('CHECK '+count+' PASS '+label); };
 async function sql(input,expected){
- const proc=spawn('psql',['-X','-h','127.0.0.1','-p',port,'-U','postgres','-d','postgres','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=sqlstate'],{...opts,env:{...env,PGPASSWORD:pass}});
+ const proc=spawn('psql',['-X','-h','127.0.0.1','-p',port,'-U','postgres','-d','postgres','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'],{...opts,env:{...env,PGPASSWORD:pass}});
  let out='',err='';
  proc.stdout.on('data',d=>out+=d);proc.stderr.on('data',d=>err+=d);
  proc.stdin.end(input+'\n');
  const code=await new Promise(resolve=>proc.on('close',resolve));
  if(expected){assert.equal(code,3);assert.ok(err.includes(expected),err.match(/[0-9A-Z]{5}/g)?.join());passed('SQLSTATE '+expected);return 'denied'}
- if(code!==0)throw Error('SQL failure '+err.slice(-140));
+ if(code!==0)throw Error('SQL failure '+err.slice(-1000));
  return out.trim()
 }
 function check(v,w){assert.equal(v,w);passed('assertion matched')}
@@ -68,7 +68,7 @@ try{
  perform set_config('ea_factory_preview.actor_email',actor,true);
  perform set_config('ea_factory_preview.context_expires_at',expiry,true);
  perform set_config('ea_factory_preview.context_signature',encode(extensions.hmac(convert_to('ea_factory_preview:v1'||chr(10)||'org_preview_aa'||chr(10)||actor||chr(10)||expiry,'UTF8'),(select secret from context_signing_keys),'sha256'),'hex'),true);
- end;$;
+ end;$$;
  revoke all on function synthetic_context(text) from public,anon,authenticated,service_role,ea_factory_preview_app,ea_factory_preview_runtime;
  begin;select synthetic_context('b@example.invalid');
  insert into projects(organization_id,project_id,portal_slug,status) select 'org_preview_aa','proj-syn-fixture-'||x::text,'fixture-aa','ACTIVE' from generate_series(1,9)x;commit;`);
@@ -107,7 +107,7 @@ try{
  await Promise.all([waiting,hold]);
  check(observedWait,true);
  check(await sql(prep(5)),'true');
- const approve=actor=>start(actor)+"select change_delivery('org_preview_aa','proj-syn-fixture-6','approve',null,'${createHash('sha256').update('{}').digest('hex')}')";
+ const approve=actor=>start(actor)+`select change_delivery('org_preview_aa','proj-syn-fixture-6','approve',null,'${createHash('sha256').update('{}').digest('hex')}')`;
  await sql("update ea_factory_preview.memberships set role='admin' where role='preparer';");
  await sql(start()+"select change_delivery('org_preview_aa','proj-syn-fixture-6','prepare','{}',null);commit;");
  check(await sql(approve('a')+"->>'error';commit;"),'independent-approval-required');
