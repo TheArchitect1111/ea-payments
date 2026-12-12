@@ -60,11 +60,16 @@ jobs:
         env:
           GITHUB_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/run-lego-certification-evidence.mjs --strict
+      - name: Rehearse ledger-only correction when stale pins are the sole failure
+        if: failure() && steps.implementation-source.outcome == 'success'
+        env:
+          GITHUB_SOURCE_COMMIT: ${{ steps.implementation-source.outputs.sha }}
+        run: node scripts/rehearse-lego-evidence-ledger.mjs
       - name: Upload evidence report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lego-certification-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/lego-certification/${{ steps.implementation-source.outputs.sha }}-*.json
+          path: artifacts/lego-certification/*.json
           if-no-files-found: error
           retention-days: 14

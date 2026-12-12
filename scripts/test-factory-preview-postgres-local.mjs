@@ -35,11 +35,17 @@ try{
  writeFileSync(pw,pass+'\n',{flag:'wx',mode:0o600});
  run('initdb',['-D',db,'-U','postgres','-A','scram-sha-256','--pwfile='+pw,'--no-locale','--no-sync','-E','UTF8']);
  unlinkSync(pw);
- const server=spawn('postgres',['-D',db,'-h','127.0.0.1','-p',port],{env,windowsHide:true,stdio:['ignore','ignore','pipe']});
- await new Promise((resolve,reject)=>{
- server.stderr.on('data',d=>{if(String(d).includes('ready to accept connections'))resolve()});
- server.on('exit',()=>reject(Error('local postgres startup failed')));
- });running=true;
+ // Never use a shared system Unix socket directory or an existing cluster.
+ const log=join(dir,'postgres.log');
+ try {
+   run('pg_ctl',['-D',db,'-l',log,'-o','-h 127.0.0.1 -p '+port+" -c unix_socket_directories=''",'-t','20','-w','start']);
+   running=true;
+ } catch (error) {
+   const status=spawnSync('pg_ctl',['-D',db,'status'],opts);
+   running=status.status===0;
+   try { console.error(readFileSync(log,'utf8').slice(-3000)); } catch {}
+   throw error;
+ }
  // Apply every applicable Factory schema migration verbatim to an empty local cluster.
  const chain=['supabase/migrations/20261128140631_ea_factory_preview.sql',
   'supabase/migrations/20261202153000_eacp_preview_store.sql',
@@ -89,11 +95,11 @@ try{
  await sql("update ea_factory_preview.memberships set status='inactive' where role='preparer';");
  await sql(prep(5),'42501');
  await sql("update ea_factory_preview.memberships set status='active' where role='preparer';");
- const hold=sql("begin;select project_id from ea_factory_preview.projects where project_id='proj-syn-fixture-5' for update;select pg_sleep(3);commit;");
+ const hold=sql("begin;select project_id from ea_factory_preview.projects where project_id='proj-syn-fixture-5' for update;select pg_sleep(5);commit;");
  let locked=false;
  for(let i=0;i<30;i++){if(await sql("select count(*) from pg_stat_activity where wait_event='PgSleep';")==='1'){locked=true;break}}
  check(locked,true);
- const waiting=sql(prep(5,5,1),'42501');
+ const waiting=sql(prep(5,5,2),'42501');
  let observedWait=false;
  for(let i=0;i<20;i++){
    if(await sql("select count(*) from pg_stat_activity where wait_event_type='Lock';")==='1'){observedWait=true;break}
