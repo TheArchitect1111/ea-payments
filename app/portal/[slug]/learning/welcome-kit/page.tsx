@@ -6,11 +6,12 @@ import {loadApprovedWelcomeKit} from '@/lib/client-delivery/approved-welcome-kit
 
 import {readWelcomeKitReceipt} from '@/lib/client-delivery/welcome-kit-acknowledgment-store';
 import WelcomeKitReceipt from './WelcomeKitReceipt';
+import ApprovedGuideHelp from './ApprovedGuideHelp';
 
 export const dynamic='force-dynamic';
 export default async function WelcomeKitPage({params}:{params:Promise<{slug:string}>}) {
   const {slug}=await params;
-  const {session}=await requirePortalModule(slug,'training');
+  const {session,access}=await requirePortalModule(slug,'training');
   if(!session.orgId||!session.role)notFound();
   const kit=await loadApprovedWelcomeKit({organizationId:session.orgId,portalSlug:slug},session.role);
   const receipt=kit&&session.email?await readWelcomeKitReceipt({tenant:{organizationId:session.orgId,portalSlug:slug},role:session.role,email:session.email},kit).catch(()=>null):null;
@@ -25,12 +26,7 @@ export default async function WelcomeKitPage({params}:{params:Promise<{slug:stri
       {receipt?.available?<WelcomeKitReceipt key={receipt.version} slug={slug} version={receipt.version} acknowledged={receipt.acknowledged}/>:<p>Receipt confirmation is currently unavailable.</p>}
       <h2 className="ep-section-title">Quick start</h2>
       <ol className="ep-module-list">{kit.quickStart.map((task,i)=><li key={i}><Link href={task.route}>{task.title}</Link></li>)}</ol>
-      <h2 className="ep-section-title">User guide & practice</h2>
-      <div className="ep-module-list">{kit.guide.map((task,i)=><details className="ep-module-card" key={i}>
-        <summary className="ep-module-card-title">{task.title}</summary>
-        <Link href={task.route}>Open task</Link><ol style={{listStyle:'decimal',paddingLeft:'1.5rem'}}>{task.steps.map((step,j)=><li key={j}>{step}</li>)}</ol>
-        <p>Expected result: {task.expected}</p>
-      </details>)}</div>
+      <ApprovedGuideHelp key={receipt?.version??kit.release+kit.approvedAt} guide={kit.guide} support={kit.support} release={kit.release} supportHref={access.enabledCapabilities.some(c=>c.moduleId==='ask')?`/portal/${slug}/ask`:undefined}/>
       <section className="ep-module-card"><h2 className="ep-section-title">Support</h2><p>{kit.support}</p>
       {kit.limitations.length?<><h3>Known limitations</h3><ul>{kit.limitations.map((item,i)=><li key={i}>{item}</li>)}</ul></>:null}</section>
     </>}
