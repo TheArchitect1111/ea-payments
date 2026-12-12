@@ -14,6 +14,21 @@ if (process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   });
   console.log('WELCOME PREVIEW TENANT MAP VERIFIED',mapped);
   console.log('WELCOME PREVIEW IDENTITIES CONFIGURED',Boolean(process.env.EA_FACTORY_PREVIEW_IDENTITIES?.trim()));
+  function identityFormat(raw) {
+    let data;
+    try { data=JSON.parse(raw); } catch { return 'invalid-json'; }
+    const emails=new Set();
+    for(const name of ['alpha','beta']){
+      const row=data?.[name];
+      if(!row || typeof row!=='object')return name+'-missing';
+      const email=typeof row.email==='string'?row.email.trim().toLowerCase():'';
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return name+'-email-format';
+      if(typeof row.passwordHash!=='string'||!/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/.test(row.passwordHash))return name+'-hash-format';
+      emails.add(email);
+    }
+    return emails.size===2?'valid':'duplicate-email';
+  }
+  console.log('WELCOME PREVIEW FORMAT',identityFormat(process.env.EA_FACTORY_PREVIEW_IDENTITIES));
   const {spawnSync}=await import('node:child_process');
   const result=spawnSync(process.execPath,['--import','tsx','--eval',
     "const {factoryPreviewIdentityChecks}=require('./lib/factory-preview-identity.ts'); console.log('WELCOME PREVIEW IDENTITY CHECKS', JSON.stringify(factoryPreviewIdentityChecks()))"
