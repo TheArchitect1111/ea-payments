@@ -1,4 +1,7 @@
 import 'server-only';
+import {requireCompleteWelcomeKit} from './welcome-kit-coverage-store';
+import {getOrganizationById} from '@/lib/organizations';
+import {getClientByRecordId} from '@/lib/airtable';
 import {loadStudioRecordStrict} from '@/lib/creative-studio/persistence';
 import type {BrickTenant} from '@/lib/bricks/durable';
 import type {PlatformRole} from '@/lib/rbac';
@@ -26,6 +29,11 @@ export async function loadApprovedWelcomeKit(tenant:BrickTenant,role:PlatformRol
     if(!raw)return null;
     const release=checkedLiveRecord(raw,{...tenant,projectId:project.id,clientRecordId:raw.payload.scope.clientRecordId,launchId:project.launchId});
     if(release.status!=='published'||release.digest!==record.currentReleaseId||!release.payload.admitted.includes('training'))return null;
+    const org=await getOrganizationById(tenant.organizationId,{fresh:true});
+    if(!org||org.status!=='Active'||org.portalSlug!==tenant.portalSlug||!org.clientRecordId||org.clientRecordId!==release.payload.scope.clientRecordId)return null;
+    const client=await getClientByRecordId(org.clientRecordId);
+    if(!client||client.portalAccessStatus!=='Active'||client.portalSlug!==tenant.portalSlug)return null;
+    await requireCompleteWelcomeKit({project,release,role,kit:record.kit,...tenant,packagePurchased:client.packagePurchased,commerceOfferId:client.commerceOfferId});
     return view;
   } catch { return null; }
 }
