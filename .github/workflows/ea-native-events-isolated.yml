@@ -1,0 +1,54 @@
+name: Native Events isolated verification
+on:
+  push:
+    branches: ['ea/events-native-run2-20261212']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-events:
+    if: github.ref == 'refs/heads/ea/events-native-run2-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: events_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: events_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run dependency-free event suites
+        run: node --test tests/native-event-lifecycle.test.mjs tests/native-event-ports.test.mjs tests/native-event-stripe.test.mjs
+      - name: Apply isolated schema candidate
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/native-events-schema.sql
+      - name: PostgreSQL authorization and atomic persistence
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/native-events-postgres.sql
+      - name: Concurrent database version competition
+        shell: bash
+        run: |
+          set -euo pipefail
+          sql="SET ROLE ea_events_runtime; SELECT set_config('request.jwt.claims','{\"ea_tenant\":\"t1\",\"ea_event\":\"e1\"}',false); WITH changed AS (UPDATE ea_events.event_state SET version=2,state=jsonb_set(state,'{version}','2') WHERE tenant_id='t1' AND event_id='e1' AND version=1 RETURNING 1) SELECT 'CAS_COUNT='||count(*) FROM changed;"
+          psql -X -At -v ON_ERROR_STOP=1 -c "$sql" > /tmp/events-a & a=$!
+          psql -X -At -v ON_ERROR_STOP=1 -c "$sql" > /tmp/events-b & b=$!
+          wait "$a"; wait "$b"
+          test "$(grep -h '^CAS_COUNT=1$' /tmp/events-a /tmp/events-b | wc -l)" -eq 1
+          test "$(grep -h '^CAS_COUNT=0$' /tmp/events-a /tmp/events-b | wc -l)" -eq 1
+          echo 'PASS: one committed writer, one stale writer rejected'
