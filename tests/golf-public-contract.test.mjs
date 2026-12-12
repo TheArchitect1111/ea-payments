@@ -1,0 +1,25 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {initialEvent,transition} from '../lib/events/native-lifecycle.mjs';
+import {registerGolfOrder,cancelGolfOrder} from '../lib/events/golf-registration.mjs';
+import {createLiveEventStripeClient,startEventCheckout,startTestCheckout,handleEventWebhook} from '../lib/events/native-stripe-test.mjs';
+test('public admission is durable, terms are recorded and live-mode client is explicit (provider fixture only)',async()=>{
+ const scope={tenantId:'t',eventId:'g'},cfg={...scope,merchantAccount:'acct_fixture',capacity:10,maxPerOrder:2,unitAmount:8500,currency:'usd',closesAt:9000000,startsAt:10000000,holdMs:3600000,reminders:[]};
+ let state=initialEvent(cfg),now=100000;
+ const store={read:async()=>structuredClone(state),compareAndSwap:async(s,v,n)=>{if(v!==state.version)return false;state=n;return true}};
+ const clock=()=>now;
+ const secret='test-secret-'.repeat(4),termsRevision='a'.repeat(64),admit=async()=>({ipKey:'b'.repeat(64),emailKey:'c'.repeat(64)});
+ const args={store,scope,secret,clock,admit};
+ const register=n=>registerGolfOrder({...args,input:{requestId:'fixture-request-'+n,email:'fiction@example.test',names:['Fictional golfer'],acceptTerms:true,termsRevision}});
+ const a=await register(1);await register(2);await register(3);await assert.rejects(register(4),/rate limited/);assert.equal(state.orders.length,3);assert.equal(state.orders[0].termsRevision,termsRevision);
+ assert.equal((await register(1)).orderId,a.orderId);
+ let m;const fake={checkout:{sessions:{create:async p=>{m=p.payment_intent_data.metadata;return {id:'cs_live_fixture',livemode:true,url:'https://checkout.stripe.com/fixture'}}}},webhooks:{constructEvent:()=>({id:'evt_fixture',livemode:true,account:'acct_fixture',type:'payment_intent.succeeded',data:{object:{id:'pi_fixture'}}})},paymentIntents:{retrieve:async()=>({id:'pi_fixture',livemode:true,status:'succeeded',metadata:m,amount_received:8500,currency:'usd'})}};
+ assert.throws(()=>createLiveEventStripeClient(function(){return fake},'sk_live_fixture',''),/explicit/);
+ const stripe=createLiveEventStripeClient(function(){return fake},'sk_live_fixture','APPROVED_NATIVE_GOLF_LIVE');
+ const checkout={stripe,store,scope,orderId:a.orderId,now,successUrl:'https://fixture.invalid/ok',cancelUrl:'https://fixture.invalid/cancel'};
+ await assert.rejects(startTestCheckout(checkout),/test Stripe/);
+ await startEventCheckout(checkout);
+ await handleEventWebhook({stripe,store,scope,rawBody:'fixture',signature:'fixture',signingSecret:'whsec_fixture',clock});
+ assert.equal(state.orders[0].status,'paid');
+ await assert.rejects(cancelGolfOrder({...args,token:a.token,refundUntil:99}),/cutoff/);
+ assert.equal((await cancelGolfOrder({...args,token:a.token,refundUntil:200000})).status,'refund_required');
+});
