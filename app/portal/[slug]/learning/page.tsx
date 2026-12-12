@@ -51,6 +51,10 @@ export default async function LearningPage({ params }: { params: Promise<{ slug:
       title="Training & learning"
       lede="Guides, modules, and resources to support adoption — starting with the essentials below."
     >
+      <section className="ep-module-card">
+        <Link className="ep-module-card-title" href={`/portal/${slug}/learning/welcome-kit`}>Help &amp; Learning Center</Link>
+        <p className="ep-module-card-note">Your approved welcome kit and step-by-step user guide.</p>
+      </section>
       {isAmanda && audience ? <AmandaLearningCenter audience={audience} assignedCourseIds={assignedCourseIds} isAdmin={canAdministerAmandaLearning} /> : null}
       {publishedTraining.length ? (
         <section className="mb-8">
