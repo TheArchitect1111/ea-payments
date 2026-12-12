@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialEvent} from '../lib/events/native-lifecycle.mjs';
+import {runnerAuthorized,previewAction} from '../lib/events/native-runner.mjs';
+test('preview runner admits only synthetic registrations and no arbitrary payment or refund commands',async()=>{
+ const scope={tenantId:'t1',eventId:'e1'};
+ const env={VERCEL_ENV:'preview',EA_NATIVE_EVENTS_PREVIEW:'1',EA_NATIVE_EVENTS_TENANT_ID:'t1',EA_NATIVE_EVENTS_EVENT_ID:'e1',EA_NATIVE_EVENTS_RUNNER_SECRET:'a'.repeat(40)};
+ assert(runnerAuthorized('Bearer '+env.EA_NATIVE_EVENTS_RUNNER_SECRET,env));assert(!runnerAuthorized('Bearer bad',env));assert(!runnerAuthorized('Bearer '+env.EA_NATIVE_EVENTS_RUNNER_SECRET,{...env,VERCEL_ENV:'production'}));
+ let state=initialEvent({...scope,merchantAccount:'acct_fixture',capacity:2,maxPerOrder:2,unitAmount:8500,currency:'usd',closesAt:9000000,startsAt:10000000,holdMs:3600000,reminders:[]});
+ const store={read:async()=>structuredClone(state),compareAndSwap:async(s,v,n)=>{if(v!==state.version)return false;state=n;return true}};
+ const args={scope,store,clock:()=>100000,origin:'https://fixture.invalid'};
+ const a=await previewAction({...args,input:{action:'register',requestId:'one',count:2,buyerEmail:'ignored@example.test',amount:1}});
+ assert.equal(a.status,'held');assert.equal(state.orders[0].amount,17000);assert.equal(state.orders[0].buyerEmail,'delivered@resend.dev');
+ const v=state.version;await previewAction({...args,input:{action:'register',requestId:'one',count:2}});assert.equal(state.version,v);
+ assert.equal((await previewAction({...args,input:{action:'register',requestId:'two',count:1}})).status,'waitlisted');
+ await assert.rejects(previewAction({...args,input:{action:'payment_verified'}}),/unsupported/);
+ await assert.rejects(previewAction({...args,input:{action:'cancel',refundAuthorized:true}}),/unsupported/);
+ const sent=[];await previewAction({...args,send:async m=>{sent.push(m);return {id:'mail-'+sent.length}},input:{action:'tick'}});
+ assert.equal(sent.length,2);assert(sent.every(m=>m.to==='delivered@resend.dev'));
+});
