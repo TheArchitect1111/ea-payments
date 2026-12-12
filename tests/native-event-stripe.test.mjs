@@ -14,7 +14,7 @@ test('connected-account test checkout, signed provider readback and replay',asyn
  assert.throws(()=>createTestStripeClient(function(){throw Error('must not initialize')},'sk_live_fixture'),/test secret/);
  const stripe=createTestStripeClient(function(){return fake},'sk_test_fixture');
  const args={stripe,store,scope,orderId:'o1',now,successUrl:'https://preview.example.test/ok',cancelUrl:'https://preview.example.test/cancel'};
- await assert.rejects(startTestCheckout({...args,stripe:fake}),/test Stripe client/);
+ await assert.rejects(startTestCheckout({...args,stripe:{...fake}}),/test Stripe client/);
  await startTestCheckout(args);assert.equal(params.line_items[0].quantity,2);assert.equal(params.line_items[0].price_data.unit_amount,8500);assert.equal(options.stripeAccount,merchantAccount);
  const hook={stripe,store,scope,rawBody:'fixture',signature:'fixture',signingSecret:'whsec_fixture',clock:()=>now+1};
  await assert.rejects(handleTestEventWebhook({...hook,signature:'bad'}),/signature/);
