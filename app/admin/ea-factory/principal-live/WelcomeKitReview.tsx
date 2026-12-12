@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 type Task={title:string;route:string;steps:string[];expected:string};
-type Item={artifactId:string;role:string;contentHash:string;state:string;mayApprove:boolean;guide:{welcome:{solution:string;outcome:string;firstTask:string;support:string};guide:Task[];completion:{limitations:string[]}}};
+type Item={artifactId:string;role:string;contentHash:string;state:string;mayApprove:boolean;notification?:string;receipt?:string;guide:{welcome:{solution:string;outcome:string;firstTask:string;support:string};guide:Task[];completion:{limitations:string[]}}};
 export default function WelcomeKitReview({organizationId,projectId}:{organizationId:string;projectId:string}){
  const [items,setItems]=useState<Item[]>([]),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[checked,setChecked]=useState('');
  const endpoint='/api/admin/factory/welcome-kit';
@@ -24,7 +24,7 @@ export default function WelcomeKitReview({organizationId,projectId}:{organizatio
   {loaded&&!items.length&&<p>No evidence-backed welcome kit is ready for this release. Do not publish guessed instructions.</p>}
   {items.map(item=><article key={item.contentHash} className="space-y-3 rounded border p-4">
    <h3 className="font-semibold">{item.guide.welcome.solution} · {item.role}</h3>
-   <p>Status: {item.state}</p><p className="break-all text-xs">Content hash: {item.contentHash}</p>
+   <p>Status: {item.state}</p>{item.state==='published'&&<><p>Welcome notification: {item.notification??'Not verified'}</p><p>Client receipt: {item.receipt??'Not verified'}</p></>}<p className="break-all text-xs">Content hash: {item.contentHash}</p>
    <p>{item.guide.welcome.outcome}</p><p>First task: {item.guide.welcome.firstTask}</p><p>Support: {item.guide.welcome.support}</p>
    {item.guide.guide.map((task,i)=><details key={i} open><summary>{task.title}</summary><p className="break-all">{task.route}</p><ol className="list-decimal pl-5">{task.steps.map((step,j)=><li key={j}>{step}</li>)}</ol><p>Expected: {task.expected}</p></details>)}
    {item.guide.completion.limitations.map((s,i)=><p key={i}>Limitation: {s}</p>)}
