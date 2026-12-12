@@ -56,3 +56,16 @@ export async function submitWelcomeKitSupport(s:Scope,input:{version:string;cate
   return {accepted:result.ok===true&&Boolean(result.recordId),reference:result.requestId??result.recordId};
  });
 }
+
+/** Called by the authenticated Principal admin review, for the designated contact only. */
+export async function readWelcomeKitNotification(s:Scope){
+ if(!enabled())return 'disabled';
+ try{
+  const {guide}=await verifiedRecipient(s);
+  const id=effectIdentity({...s,recipient:s.email,releaseId:guide.release,contentHash:welcomeKitHash(guide),kind:'welcome-email'});
+  const row=await loadStudioRecordStrict<{id:string;scope:unknown;state:string}>('experience',id.id,id.organizationId);
+  if(!row)return 'not-attempted';
+  if(row.id!==id.id||welcomeKitHash(row.scope)!==welcomeKitHash(id))return 'blocked';
+  return row.state==='accepted'?'provider-accepted':'uncertain';
+ }catch{return 'blocked';}
+}
