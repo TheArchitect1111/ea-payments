@@ -39,6 +39,50 @@ jobs:
           name: bricks-run2-isolated-regressions
           path: artifacts/bricks-run2/
           if-no-files-found: warn
-      - run: npm run build
+      - name: Build exact candidate and retain evidence
+        shell: bash
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          npm run build 2>&1 | tee artifacts/bricks-run2/build.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bricks-run2-build
+          path: artifacts/bricks-run2/build.log
+          if-no-files-found: warn
+  postgres-atomic-prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install local PostgreSQL only
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql postgresql-contrib
+          echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+      - name: Apply complete Factory migration chain in disposable local cluster and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/postgres-atomic
+          printf '%s\n' "$GITHUB_SHA" > artifacts/postgres-atomic/source-commit.txt
+          set +e
+          node scripts/test-factory-preview-postgres-local.mjs 2>&1 | tee artifacts/postgres-atomic/execution.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$rc" > artifacts/postgres-atomic/exit-code.txt
+          sha256sum artifacts/postgres-atomic/execution.log > artifacts/postgres-atomic/SHA256SUMS.txt
+          exit "$rc"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: postgres-atomic-prepare-exact-source
+          path: artifacts/postgres-atomic/
+          if-no-files-found: error

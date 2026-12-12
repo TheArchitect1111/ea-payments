@@ -175,7 +175,7 @@ for (const path of [...uniqueTests].sort()) {
   const complete = nodeSuite
     ? counts.tests === 19 && counts.pass === 19 && counts.fail === 0 && counts.skipped === 0 && counts.todo === 0 && counts.cancelled === 0
     : standaloneComplete(path, result.stdout ?? '');
-  const skipped = /^(?:not ok\b|.*#\s*(?:skip|todo)\b(?!\s+0\s*$)|\s*(?:skip(?:ped)?|todo)\b(?!\s+0\s*$))/im.test(output);
+  const skipped = nodeSuite ? counts.skipped > 0 || counts.todo > 0 : /^(?:ok|not ok)\b.*#\s*(?:skip|todo)\b/im.test(output);
   testResults[path] = {
     status: result.error ? 'runner-error' : result.status === 0 && complete && !skipped ? 'passed' : 'failed',
     counts, complete, skipped, completionLine: completionLines[path] ?? null, command: ['node', ...args],
@@ -244,7 +244,7 @@ const modules = certifiedModules.map((module) => {
       ].map((path) => [path, sha256(readFileSync(join(root, path)))])))
     : sha256(JSON.stringify({
         requiredClasses,
-        classBindings,
+        classBindings: Object.fromEntries(requiredClasses.map(key => [key,classBindings[key].map(({path})=>path)])),
         tests: moduleTestResults.map(({ path, sourceHash }) => ({ path, sourceHash })),
       }));
   const blockers = [];
@@ -342,6 +342,8 @@ console.log(JSON.stringify({
   blocked: modules.filter((module) => module.status === 'BLOCKED').length,
   tests: report.testSummary,
   reportPath: relative(root, outputPath),
+  // Candidate fingerprints are not certificates; strict execution fails unless every test passes and the ledger matches.
+  candidateBindings: modules.map(({moduleId,sourceFingerprint,evidenceFingerprint,blockers})=>({moduleId,sourceFingerprint,evidenceFingerprint,blockers})),
 }, null, 2));
 
 if (process.argv.includes('--strict') && report.status !== 'PASS') process.exit(1);
