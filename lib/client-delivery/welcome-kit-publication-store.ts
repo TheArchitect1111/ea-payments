@@ -1,4 +1,5 @@
 import 'server-only';
+import {requireCompleteWelcomeKit} from './welcome-kit-coverage-store';
 import {resolveLivePrincipalContext} from '@/lib/ea-principal-live';
 import {checkedLiveRecord,liveRecordId,liveDigest,type LiveRecord} from '@/lib/ea-principal-live-policy';
 import {loadStudioRecordStrict,saveStudioRecordStrict} from '@/lib/creative-studio/persistence';
@@ -28,6 +29,7 @@ export async function executeWelcomeKitPublication(input:KitRequest,email:string
     const pointer=welcomeKitRecordId(tenant,input.role);
     const prior=await loadStudioRecordStrict<KitRecord>('experience',id,tenant.organizationId);
     const exact=prepareKitReview({project:c.project,release,tenant,role:input.role,artifactId:input.artifactId,contentHash:input.contentHash,preparedBy:prior?.preparedBy??c.actor});
+    await requireCompleteWelcomeKit({project:c.project,release,role:input.role,kit:exact.kit,...tenant,packagePurchased:c.client.packagePurchased,commerceOfferId:c.client.commerceOfferId});
     if(prior&&welcomeKitHash(exact)!==welcomeKitHash({...prior,state:'prepared',approval:undefined}))throw Error('Prepared review changed');
     const save=async(key:string,payload:KitRecord,expected:KitRecord|null)=>saveStudioRecordStrict({recordType:'experience',id:key,organizationId:tenant.organizationId,title:'Welcome kit delivery review',payload,expected});
     if(input.action==='prepare'){
@@ -70,6 +72,7 @@ export async function listWelcomeKitReviews(scope:{organizationId:string;project
     if(!draft?.role||!draft.contentHash)continue;
     try{
       const item=prepareKitReview({project:c.project,release,tenant,role:draft.role,artifactId:artifact.id,contentHash:draft.contentHash,preparedBy:c.actor});
+      await requireCompleteWelcomeKit({project:c.project,release,role:draft.role,kit:item.kit,...tenant,packagePurchased:c.client.packagePurchased,commerceOfferId:c.client.commerceOfferId});
       const id=reviewRecordId(tenant,draft.role,c.project.id,draft.contentHash);
       const prior=await loadStudioRecordStrict<KitRecord>('experience',id,tenant.organizationId);
       if(prior&&welcomeKitHash({...prior,state:'prepared',approval:undefined})!==welcomeKitHash({...item,preparedBy:prior.preparedBy}))throw Error('Review changed');
