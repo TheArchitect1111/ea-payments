@@ -22,4 +22,5 @@ test('public admission is durable, terms are recorded and live-mode client is ex
  assert.equal(state.orders[0].status,'paid');
  await assert.rejects(cancelGolfOrder({...args,token:a.token,refundUntil:99}),/cutoff/);
  assert.equal((await cancelGolfOrder({...args,token:a.token,refundUntil:200000})).status,'refund_required');
+ const v=state.version;assert.equal((await cancelGolfOrder({...args,token:a.token,refundUntil:200000})).status,'refund_required');assert.equal(state.version,v);
 });

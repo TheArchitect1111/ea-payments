@@ -1,0 +1,23 @@
+import {test,expect} from '@playwright/test';
+test('public tournament layout and closed release gate',async({page,request})=>{
+ const route='/twin-city-kappas/golf';
+ const response=await page.goto(route,{waitUntil:'domcontentloaded'});
+ expect(response?.status()).toBe(200);
+ await expect(page.getByRole('heading',{level:1})).toContainText('Brotherhood');
+ await expect(page.getByText('Registration opens after organizer approval.')).toBeVisible();
+ await expect(page.getByText('March 11, 2027',{exact:true}).first()).toBeVisible();
+ await expect(page.getByText('$85',{exact:true})).toBeVisible();
+ await expect(page.getByText('$170',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Reserve my place'})).toHaveCount(0);
+ await page.getByRole('link',{name:'Registration details'}).click();
+ await expect(page).toHaveURL(/#register$/);
+ await page.getByText('Can I enter without a partner?',{exact:true}).click();
+ await expect(page.getByText('Individual entry and automatic pairing are planned.')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ await page.screenshot({path:'artifacts/golf-browser/'+test.info().project.name+'.png',fullPage:true,animations:'disabled'});
+ const post=await request.post('/api/events/golf/registration',{data:{action:'register',requestId:'fixture-do-not-register',amount:1}});
+ expect(post.status()).toBe(404);
+ const worker=await request.get('/api/cron/native-golf');expect(worker.status()).toBe(404);
+ const webhook=await request.post('/api/events/golf/webhook',{data:{type:'payment_intent.succeeded'}});expect(webhook.status()).toBe(404);
+ const packet=await request.get('/api/portal/twin-city-kappas/events/golf-packet',{maxRedirects:0});expect([401,403,404,302,303,307,308]).toContain(packet.status());
+});

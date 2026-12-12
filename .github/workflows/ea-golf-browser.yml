@@ -1,0 +1,38 @@
+name: EA Golf browser quality gate
+on:
+  push:
+    branches: ['ea/events-native-run2-20261212']
+    paths:
+      - 'app/twin-city-kappas/golf/**'
+      - 'app/api/events/golf/**'
+      - 'lib/events/**'
+      - 'tests/golf-browser.spec.ts'
+      - 'playwright.golf.config.ts'
+      - '.github/workflows/ea-golf-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/ea/events-native-run2-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.golf.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: golf-browser-evidence
+          path: |
+            artifacts/golf-browser/
+            test-results/
+          retention-days: 14
