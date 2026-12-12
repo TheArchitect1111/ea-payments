@@ -156,7 +156,7 @@ export default async function EventsPage({
 
       {tab === 'events' ? (
         <>
-          {canManage ? <NativeEventStaffPanel organizationId={session.orgId} role={normalizeRole(session.role)} /> : null}
+          {canManage ? <NativeEventStaffPanel slug={slug} organizationId={session.orgId} role={normalizeRole(session.role)} /> : null}
           {canManage ? <PretixEventStaffPanel initialEvents={staffEvents} /> : null}
           <EventItemList items={ticketed} />
         </>
