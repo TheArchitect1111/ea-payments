@@ -52,6 +52,8 @@ jobs:
           exit 1
       - name: Real HTTP database boundary tests
         run: node --test tests/native-event-postgrest.test.mjs
+      - name: Isolated backup and restore verification
+        run: bash tests/native-event-db-restore.sh
       - name: Install exact repository-locked Stripe SDK only
         run: |
           version=$(node -p "require('./package-lock.json').packages['node_modules/stripe'].version")
