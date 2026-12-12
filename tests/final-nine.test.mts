@@ -52,7 +52,7 @@ for(const kind of Object.keys(states)){
  test('Run 2: '+kind+' independent two-tenant workflow lifecycle',async()=>{
   db.rows.clear();db.writes.clear();db.enabled=true;
   const beta={organizationId:'recR2BETA',portalSlug:'final-tenant-beta'};
-  const ids=[];
+  const ids: string[] = [];
   for(const t of [tenant,beta]){
    await api.finalDefaults(t,kind);
    const item={key:'shared-workflow',title:t.portalSlug,body:'Synthetic workflow',visibility:'staff',state:'draft'};

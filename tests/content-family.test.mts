@@ -60,7 +60,7 @@ for(const kind of ['documents','resources','dashboard','reports'] as const){
  test('Run 2: '+kind+' independent two-tenant content lifecycle',async()=>{
   db.rows.clear();db.writes.clear();db.failId='';
   const beta={organizationId:'recR2BETA',portalSlug:'tenant-content-beta'};
-  const ids=[];
+  const ids: string[] = [];
   for(const t of [tenant,beta]){
    await api.contentDefaults(t,kind);
    const input={key:'shared-artifact',title:t.portalSlug,visibility:'staff',...(['documents','resources'].includes(kind)?{source:'/portal/'+t.portalSlug+'/documents/shared-artifact'}:{})};
