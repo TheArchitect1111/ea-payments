@@ -4,12 +4,16 @@ import {requirePortalModule} from '@/lib/modules/portal-modules';
 import {PortalSubpage} from '@/app/portal/components/PortalSubpage';
 import {loadApprovedWelcomeKit} from '@/lib/client-delivery/approved-welcome-kit-store';
 
+import {readWelcomeKitReceipt} from '@/lib/client-delivery/welcome-kit-acknowledgment-store';
+import WelcomeKitReceipt from './WelcomeKitReceipt';
+
 export const dynamic='force-dynamic';
 export default async function WelcomeKitPage({params}:{params:Promise<{slug:string}>}) {
   const {slug}=await params;
   const {session}=await requirePortalModule(slug,'training');
   if(!session.orgId||!session.role)notFound();
   const kit=await loadApprovedWelcomeKit({organizationId:session.orgId,portalSlug:slug},session.role);
+  const receipt=kit&&session.email?await readWelcomeKitReceipt({tenant:{organizationId:session.orgId,portalSlug:slug},role:session.role,email:session.email},kit).catch(()=>null):null;
   return <PortalSubpage slug={slug} active="learning" kicker="Welcome kit" title="Help & Learning Center"
     lede="Your approved, role-specific guide to getting started and using your solution.">
     {!kit?<p role="status">Your approved welcome kit is not available yet. Please contact your EA advisor.</p>:<>
@@ -18,6 +22,7 @@ export default async function WelcomeKitPage({params}:{params:Promise<{slug:stri
         <p>Start here: {kit.firstTask}</p><p>Release: {kit.release}</p>
         <Link className="ep-module-card-title" href={`/portal/${slug}/learning/welcome-kit/download`}>Download user guide (text)</Link>
       </section>
+      {receipt?.available?<WelcomeKitReceipt key={receipt.version} slug={slug} version={receipt.version} acknowledged={receipt.acknowledged}/>:<p>Receipt confirmation is currently unavailable.</p>}
       <h2 className="ep-section-title">Quick start</h2>
       <ol className="ep-module-list">{kit.quickStart.map((task,i)=><li key={i}><Link href={task.route}>{task.title}</Link></li>)}</ol>
       <h2 className="ep-section-title">User guide & practice</h2>
