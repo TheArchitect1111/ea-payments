@@ -22,4 +22,7 @@ test('idle ticks stay read-only and operational exception digest is leased, retr
  assert.equal((await processGolfExceptionDigest(args)).status,'accepted');assert.equal(mail.length,2);
  await applyEventCommand(store,scope,cmd('checkout_checked','ok',{orderId:'o1',sessionId:'cs_test_fixture'}),clock);
  assert.equal((await processGolfExceptionDigest(args)).status,'clear');
+ await applyEventCommand(store,scope,cmd('checkout_checked','failed-again',{orderId:'o1',sessionId:'cs_test_fixture',failed:true}),clock);
+ state.golfExceptionDigest={day:0,createdAt:100000,status:'pending',retryAt:100001,payload:mail[0]};now=100000+20*3600000+1;
+ assert.equal((await processGolfExceptionDigest(args)).status,'review');assert.equal(mail.length,2);
 });

@@ -4,7 +4,7 @@ import styles from './golf.module.css';
 import {approvedGolfRelease,scopedGolfStore,verifiedGolfState} from '@/lib/events/golf-public-runtime.mjs';
 import GolfRegistration from './GolfRegistration';
 export const dynamic='force-dynamic';
-export const metadata={title:'Twin City Kappas Provincial Golf Tournament | March 11, 2027',description:'Tournament planning details, individual and two-player entry information, and organizer access.',robots:{index:false,follow:false}};
+export function generateMetadata(){let enabled=false;try{enabled=Boolean(approvedGolfRelease())}catch{/* fail closed */}return {title:'Twin City Kappas Provincial Golf Tournament | March 11, 2027',description:'Tournament details, individual and two-player entry information, and organizer access.',robots:{index:enabled,follow:enabled}}}
 const hero='https://static.wixstatic.com/media/422737_410fa7359edf4b6abff836c5d1dad2c6~mv2.jpg/v1/fill/w_1800,h_1200,al_c,q_90/2025%20Kappa%20Golf%20Tournament%20Promo_20260128_125931_0000.jpg';
 const crest='https://static.wixstatic.com/media/422737_1deb9fb5ddcc41f696905e21582a40ee~mv2.png/v1/fill/w_280,h_220,al_c,q_90/422737_1deb9fb5ddcc41f696905e21582a40ee~mv2.png';
 export default async function TwinCityGolfLanding(){

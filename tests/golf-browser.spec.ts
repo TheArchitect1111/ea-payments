@@ -21,3 +21,40 @@ test('public tournament layout and closed release gate',async({page,request})=>{
  const webhook=await request.post('/api/events/golf/webhook',{data:{type:'payment_intent.succeeded'}});expect(webhook.status()).toBe(404);
  const packet=await request.get('/api/portal/twin-city-kappas/events/golf-packet',{maxRedirects:0});expect([401,403,404,302,303,307,308]).toContain(packet.status());
 });
+
+test('actual registration form with synthetic API responses',async({page})=>{
+ const requests:Record<string,any>[]=[];
+ let attempts=0;
+ let status='held';
+ await page.route('**/api/events/golf/registration',async route=>{
+  const payload=route.request().postDataJSON();requests.push(payload);
+  if(payload.action==='register'&&++attempts===1){await route.fulfill({status:503,json:{ok:false,error:'Fictional transient error'}});return;}
+  if(payload.action==='cancel')status='canceled';
+  await route.fulfill({status:200,json:{ok:true,result:{orderId:'golf-fixture',token:'fictional-link',status,amount:17000,participantCount:2,currency:'usd',holdUntil:Date.now()+3600000}}});
+ });
+ await page.goto('/ea-golf-ci-fixture',{waitUntil:'domcontentloaded'});
+ await page.getByLabel('Entry type').selectOption('2');
+ await page.getByLabel('Email address').fill('fictional@example.test');
+ await page.getByLabel('Golfer 1 full name').fill('Fictional One');
+ await page.getByLabel('Golfer 2 full name').fill('Fictional Two');
+ await expect(page.getByRole('button',{name:'Reserve my place'})).toBeDisabled();
+ await page.getByText('Registration and refund terms',{exact:true}).click();
+ await expect(page.getByText('Fictional terms for local browser tests only.')).toBeVisible();
+ await page.getByRole('checkbox').check();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ await page.screenshot({path:'artifacts/golf-browser/'+test.info().project.name+'-entry-form.png',fullPage:true,animations:'disabled'});
+ await page.getByRole('button',{name:'Reserve my place'}).click();
+ await expect(page.getByRole('status')).toContainText('Fictional transient error');
+ await page.getByRole('button',{name:'Reserve my place'}).click();
+ await expect(page.getByRole('heading',{name:'Registration status: held'})).toBeVisible();
+ expect(requests[0].requestId).toBe(requests[1].requestId);
+ expect(requests[1].names).toEqual(['Fictional One','Fictional Two']);
+ expect(requests[1].acceptTerms).toBe(true);
+ expect(requests[1].amount).toBeUndefined();
+ await expect(page.getByRole('button',{name:'Continue to secure payment'})).toBeVisible();
+ await page.reload();await expect(page.getByRole('heading',{name:'Registration status: held'})).toBeVisible();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Cancel registration'}).click();
+ await expect(page.getByRole('heading',{name:'Registration status: canceled'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Continue to secure payment'})).toHaveCount(0);
+});
