@@ -13,6 +13,7 @@ import { PortalSubpage } from '@/app/portal/components/PortalSubpage';
 import PretixEventStaffPanel from './PretixEventStaffPanel';
 import BookingUrlPanel from './BookingUrlPanel';
 import BookingEmbed from './BookingEmbed';
+import NativeEventStaffPanel from './NativeEventStaffPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,10 +95,10 @@ export default async function EventsPage({
     ? await listPretixEventsForPortal(slug, { includeDrafts: true })
     : [];
   const sessionEmail = session.email?.trim();
-  const registrations = await listRegistrationsForPortal(
+  const registrations = canManage || sessionEmail ? await listRegistrationsForPortal(
     slug,
-    canManage ? undefined : sessionEmail ? { email: sessionEmail } : undefined,
-  );
+    canManage ? undefined : { email: sessionEmail! },
+  ) : [];
   const org = await findOrganizationByPortalSlug(slug);
   const isAmanda = slug.toLowerCase().startsWith('amanda-catherine');
   const bookingEmbedUrl =
@@ -155,6 +156,7 @@ export default async function EventsPage({
 
       {tab === 'events' ? (
         <>
+          {canManage ? <NativeEventStaffPanel organizationId={session.orgId} role={normalizeRole(session.role)} /> : null}
           {canManage ? <PretixEventStaffPanel initialEvents={staffEvents} /> : null}
           <EventItemList items={ticketed} />
         </>

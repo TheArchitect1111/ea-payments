@@ -32,11 +32,13 @@ jobs:
       PGDATABASE: events_fixture
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Run dependency-free event suites
-        run: node --test tests/native-event-lifecycle.test.mjs tests/native-event-ports.test.mjs tests/native-event-stripe.test.mjs tests/native-event-mail.test.mjs
+        run: node --test tests/native-event-lifecycle.test.mjs tests/native-event-ports.test.mjs tests/native-event-stripe.test.mjs tests/native-event-mail.test.mjs tests/native-event-preview.test.mjs
       - name: Apply isolated schema candidate
         run: psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/native-events-schema.sql
       - name: PostgreSQL authorization and atomic persistence

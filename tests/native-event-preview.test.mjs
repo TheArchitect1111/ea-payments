@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {previewScope,staffPreviewScope,previewStore,eventSummary,previewMailSender} from '../lib/events/native-preview.mjs';
+test('preview boundaries, scoped storage and synthetic email provider',async()=>{
+ const scope={tenantId:'t1',eventId:'e1'};
+ const env={VERCEL_ENV:'preview',EA_NATIVE_EVENTS_PREVIEW:'1',EA_NATIVE_EVENTS_TENANT_ID:'t1',EA_NATIVE_EVENTS_EVENT_ID:'e1',EA_NATIVE_EVENTS_DB_URL:'https://fixture.supabase.co',EA_NATIVE_EVENTS_DB_API_KEY:'fixture-apikey',EA_NATIVE_EVENTS_RESEND_TEST_KEY:'fixture-mail'};
+ const token=claims=>'header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.signature';
+ env.EA_NATIVE_EVENTS_DB_TOKEN=token({role:'ea_events_runtime',ea_tenant:'t1',ea_event:'e1',exp:Math.floor(Date.now()/1000)+600});
+ assert.equal(previewScope({...env,VERCEL_ENV:'production'}),null);
+ assert.equal(staffPreviewScope({organizationId:'t2',role:'staff',admitted:true},env),null);
+ assert.equal(staffPreviewScope({organizationId:'t1',role:'viewer',admitted:true},env),null);
+ assert.equal(staffPreviewScope({organizationId:'t1',role:'staff',admitted:false},env),null);
+ assert.deepEqual(staffPreviewScope({organizationId:'t1',role:'staff',admitted:true},env),scope);
+ assert.throws(()=>previewStore(scope,{...env,EA_NATIVE_EVENTS_DB_TOKEN:token({role:'service_role'})}),/scoped/);
+ const state={config:{...scope,capacity:2},version:1,orders:[{status:'paid',attendees:[{name:'PRIVATE'}],buyerEmail:'private@example.test'}],outbox:[{status:'delivered'}]};
+ const store=previewStore(scope,env,async(url,init)=>{assert(url.startsWith('https://fixture.supabase.co/rest/v1/event_state?'));assert.equal(init.headers['Accept-Profile'],'ea_events');assert.equal(init.redirect,'error');return {ok:true,json:async()=>[{tenant_id:'t1',event_id:'e1',version:1,state}]}});
+ const summary=eventSummary(await store.read(scope),scope);assert.equal(summary.paid,1);assert(!JSON.stringify(summary).includes('PRIVATE'));assert(!JSON.stringify(summary).includes('private@'));
+ assert.throws(()=>eventSummary(state,{...scope,tenantId:'t2'}),/scope/);
+ const send=previewMailSender(env,async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');assert.deepEqual(JSON.parse(init.body).to,['delivered@resend.dev']);assert.equal(init.headers['Idempotency-Key'],'fixture-key');return {ok:true,json:async()=>({id:'fixture-id'})}});
+ assert.deepEqual(await send({to:'do-not-send@example.test',subject:'test',text:'fictional',idempotencyKey:'fixture-key'}),{id:'fixture-id'});
+ assert.throws(()=>previewMailSender({...env,VERCEL_ENV:'production'}),/disabled/);
+});
