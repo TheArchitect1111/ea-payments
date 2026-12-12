@@ -94,6 +94,12 @@ process.env.AIRTABLE_PLATFORM_BASE_ID=base;
 assert.equal((await checkout.POST(request())).status,503);
 assert.equal((await webhook.POST(event())).status,503);
 assert.equal(f.writes,0); assert.equal(f.checkout,undefined);
+// The already-protected workload branch must retain the same payment write denial.
+reset(); process.env.VERCEL_GIT_COMMIT_REF='ea/final-release-preview-20261205';
+assert.equal((await checkout.POST(request())).status,503);
+assert.equal((await webhook.POST(event())).status,503);
+assert.equal((await webhook.POST(event('customer.subscription.deleted'))).status,503);
+assert.equal(f.writes,0); assert.equal(f.checkout,undefined);
 process.env.VERCEL_GIT_COMMIT_REF=branch;
-console.log('CONSOLIDATED PREVIEW PAYMENT DENIAL: PASS');
+console.log('CONSOLIDATED AND PROTECTED WORKLOAD PREVIEW PAYMENT DENIAL: PASS');
 console.log('ISOLATED COMMERCE CONTRACT: PASS');

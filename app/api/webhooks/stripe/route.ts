@@ -161,7 +161,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Consolidated candidate has no independently verified isolated Stripe destination yet.
-  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'ea/bricks-launch-run1-20261208') {
+  if (process.env.VERCEL_ENV === 'preview' && ['ea/bricks-launch-run1-20261208', 'ea/final-release-preview-20261205'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')) {
     return new Response('Consolidated preview payment webhook is disabled pending isolation certification.', { status: 503 });
   }
 
