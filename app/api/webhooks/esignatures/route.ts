@@ -46,15 +46,12 @@ export async function POST(req: NextRequest) {
   }
 
   const cfg = getEsignaturesTemplateConfig();
-  await fireEsignWebhook({
-    event: 'esignatures.callback',
-    receivedAt: new Date().toISOString(),
-    esignaturesCallbackUrl: cfg.callbackUrl,
-    esignaturesMsaTemplateId: cfg.msaTemplateId || undefined,
-    esignaturesSowTemplateId: cfg.sowTemplateId || undefined,
-    ...body,
-  });
-
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return Response.json({ received: false, error: 'Invalid payload' }, { status: 400 });
+  }
+  if (!cfg.templatesReady) {
+    return Response.json({ received: false, error: 'Signature templates not configured' }, { status: 503 });
+  }
   const normalized = normalizeEsignWebhookPayload(body, {
     msaTemplateId: cfg.msaTemplateId,
     sowTemplateId: cfg.sowTemplateId,
@@ -73,6 +70,9 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if (!normalized.templateId || ![cfg.msaTemplateId, cfg.sowTemplateId].includes(normalized.templateId)) {
+    return Response.json({ received: false, error: 'Unknown template' }, { status: 400 });
+  }
   try {
     const clientId = normalized.clientId!;
     const organizationId = normalized.organizationId!;
@@ -93,8 +93,18 @@ export async function POST(req: NextRequest) {
         break;
     }
   } catch (err) {
-    console.error('[esignatures] trust engine apply failed:', err);
+    console.error('[esignatures] trust engine apply failed');
+    return Response.json({ received: false, trustEngine: { applied: false } }, { status: 503 });
   }
+
+  await fireEsignWebhook({
+    ...body,
+    event: 'esignatures.callback',
+    receivedAt: new Date().toISOString(),
+    esignaturesCallbackUrl: cfg.callbackUrl,
+    esignaturesMsaTemplateId: cfg.msaTemplateId,
+    esignaturesSowTemplateId: cfg.sowTemplateId,
+  });
 
   return Response.json({
     received: true,
