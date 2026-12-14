@@ -54,7 +54,7 @@ if(values['prior-source']&&process.env.GITHUB_ACTIONS==='true'&&
   const safeMetadata=new Set(['.github/workflows/ea-final-launch-evidence.yml','config/closure/ea-646-snapshot.json','scripts/final-launch/CLOSURE.md','scripts/final-launch/README.md']);
   if(delta.some(p=>!known.has(p)&&!safeMetadata.has(p)))throw Error('Unclassified change');
   // The exact command-selection implementation is part of the source proof.
-  const commandSection=code=>code.slice(code.indexOf(' const cmds='),code.indexOf('\nconst report=close('));
+  const commandSection=code=>{const start=code.lastIndexOf('\n const cmds='),end=code.lastIndexOf('\nconst report=close(');if(start<0||end<=start)throw Error('Test invocation missing');return code.slice(start,end);};
   if(commandSection(git('show',sha+':scripts/final-launch/run-closure.mjs'))!==commandSection(readFileSync('scripts/final-launch/run-closure.mjs','utf8')))throw Error('Test invocation changed');
   const old=loadJson(dir+'/checks.json');
   if(old.head!==sha||!old.checks||typeof old.checks!=='object')throw Error('Receipt release mismatch');
@@ -66,7 +66,7 @@ if(values['prior-source']&&process.env.GITHUB_ACTIONS==='true'&&
    if(!t.inputs.every(p=>git('rev-parse',sha+':'+p)===git('hash-object',p)))continue;
    previous[t.id]={key:t.key,status:'PASS',source:row.source,checkpointRun:run};
   }
- }catch{console.log('Prior source checkpoint not eligible; executing affected checks.')}
+ }catch(e){const allowed=new Set(['Invalid provenance','Unclassified change','Test invocation missing','Test invocation changed','Receipt release mismatch']);console.log('Prior source checkpoint not eligible: '+(allowed.has(e.message)?e.message:'unavailable or unreadable provenance')+'; executing affected checks.')}
 }
 const plan=select(tasks,{fingerprint,context:runtime,previous});
 const checks=await execute(plan,{previous,checkpoint:checks=>save(receipts,{head,signature,checks}),run:t=>{
