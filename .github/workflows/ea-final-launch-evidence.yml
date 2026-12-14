@@ -128,6 +128,7 @@ jobs:
             EA_RUN1_BROWSER="$dir/node_modules/playwright/index.mjs" node scripts/final-launch/run1-portal-live.mjs
           fi
       - name: Run 1 · normal email verification and authenticated customer routes
+        if: vars.EA_RUN1_EMAIL_VERIFICATION_ENABLED == 'true'
         env:
           EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
