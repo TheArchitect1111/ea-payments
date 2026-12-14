@@ -345,10 +345,14 @@ function recommendNextAction(items: LaunchCheckItem[], tier2Ready: boolean): str
 async function checkStripeApi(): Promise<{ ok: boolean; status: LaunchStatus; message: string }> {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
   if (!key) return { ok: false, status: 'missing', message: 'STRIPE_SECRET_KEY not set.' };
-
+  if (/[^\x21-\x7e]/.test(key)) {
+    return { ok: false, status: 'needs_credentials', message: 'Stripe credential contains invalid header characters.' };
+  }
   try {
     const res = await fetch('https://api.stripe.com/v1/balance', {
       headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(10000),
+      cache: 'no-store',
     });
     if (res.status === 401) {
       return { ok: false, status: 'needs_credentials', message: 'Stripe secret key invalid (401).' };
@@ -356,9 +360,22 @@ async function checkStripeApi(): Promise<{ ok: boolean; status: LaunchStatus; me
     if (!res.ok) {
       return { ok: false, status: 'needs_human_action', message: `Stripe API returned ${res.status}.` };
     }
-    return { ok: true, status: 'complete', message: 'Stripe API key valid.' };
-  } catch {
-    return { ok: false, status: 'needs_human_action', message: 'Could not reach Stripe API.' };
+    const balance = await res.json() as { object?: string; livemode?: boolean };
+    if (balance.object !== 'balance' || typeof balance.livemode !== 'boolean') {
+      return { ok: false, status: 'needs_human_action', message: 'Unexpected Stripe balance response.' };
+    }
+    if (process.env.VERCEL_ENV === 'production' && !balance.livemode) {
+      return { ok: false, status: 'needs_credentials', message: 'Production Stripe credential is in test mode.' };
+    }
+    return { ok: true, status: 'complete', message: balance.livemode ? 'Stripe live API verified.' : 'Stripe test API verified.' };
+  } catch (err) {
+    const cause = err instanceof Error ? err.cause : undefined;
+    const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined;
+    const allowed = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'CERT_HAS_EXPIRED', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'SELF_SIGNED_CERT_IN_CHAIN'];
+    const reason = typeof code === 'string' && allowed.includes(code) ? code :
+      err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError') ? 'timeout' :
+      err instanceof SyntaxError ? 'invalid response JSON' : 'unclassified fetch failure';
+    return { ok: false, status: 'needs_human_action', message: `Stripe API probe failed: ${reason}.` };
   }
 }
 
@@ -448,11 +465,13 @@ export async function runLaunchCommandCenter(options?: {
   const secretIssues = productionSecretIssues();
   const schema = await checkAirtableLaunchSchema();
   const clientFields = await checkClientOnboardingFields();
-  const resendDomain = await checkResendDomain();
-  const stripeApi = await checkStripeApi();
-  const dns = await checkDnsCanonical();
-  const simplifiDns = await probeSimplifiAppDns();
-  const esignCallback = await checkEsignaturesCallback();
+  const [resendDomain, stripeApi, dns, simplifiDns, esignCallback] = await Promise.all([
+    checkResendDomain(),
+    checkStripeApi(),
+    checkDnsCanonical(),
+    probeSimplifiAppDns(),
+    checkEsignaturesCallback(),
+  ]);
   const esignTemplates = checkEsignTemplateEnv();
   const onboardingProbe = await probeMakeWebhook(process.env.ONBOARDING_WEBHOOK_URL, 'ONBOARDING_WEBHOOK_URL');
   const esignProbe = await probeMakeWebhook(process.env.ESIGN_WEBHOOK_URL, 'ESIGN_WEBHOOK_URL');
@@ -850,7 +869,7 @@ export async function runLaunchCommandCenter(options?: {
   };
   const readiness = buildLaunchReadinessModel({
     revenue: {
-      stripe: tier2.stripe,
+      stripe: stripeApi.ok,
       stripeWebhookSecret: tier2.stripeWebhookSecret,
       airtable: Boolean(getAirtableApiKey()),
       resend: tier2.resend,
