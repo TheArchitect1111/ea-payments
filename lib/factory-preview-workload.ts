@@ -13,6 +13,11 @@ const repository = 'TheArchitect1111/ea-payments';
 const branch = 'ea/final-release-preview-20261205';
 const ref = `refs/heads/${branch}`;
 const workflow = `${repository}/.github/workflows/ea-factory-preview-acceptance.yml@${ref}`;
+const readbackWorkflow = `${repository}/.github/workflows/ea-factory-preview-readback.yml@${ref}`;
+const readbackProjects = {
+  alpha: 'proj-syn-alpha-bricks-20261212-e886edb4',
+  beta: 'proj-syn-beta-bricks-20261212-e886edb4',
+} as const;
 const maximumLifetimeSeconds = 300;
 
 export async function resolveFactoryPreviewClientWorkload(request: Request) {
@@ -23,7 +28,7 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
   if (
     !token || token.length > 8192 || !['GET', 'POST'].includes(request.method) ||
     !isFactoryPreviewStorageEnabled(env) || env.VERCEL_GIT_COMMIT_REF !== branch ||
-    !env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS ||
+    (!env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS && !env.EA_FACTORY_PREVIEW_READBACK_CLIENTS) ||
     !deploymentHost || !/^[a-z0-9][a-z0-9-]+\.vercel\.app$/.test(deploymentHost) ||
     !revision || !/^[0-9a-f]{40}$/.test(revision) ||
     new URL(request.url).origin !== `https://${deploymentHost}`
@@ -38,17 +43,20 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
     if (!response.ok) return null;
     const keys = createLocalJWKSet(await response.json());
     const audience = `https://${deploymentHost}/factory-preview/workload/${revision}`;
+    const readbackAudience = `https://${deploymentHost}/factory-preview/readback/${revision}`;
     const { payload } = await jwtVerify(token, keys, {
       issuer,
-      audience,
+      audience: [audience, readbackAudience],
       algorithms: ['RS256'],
       requiredClaims: ['sub', 'iat', 'nbf', 'exp', 'jti'],
       maxTokenAge: maximumLifetimeSeconds,
     });
+    const readback = payload.aud === readbackAudience && payload.workflow_ref === readbackWorkflow;
+    const preparation = payload.aud === audience && payload.workflow_ref === workflow;
     if (
-      payload.aud !== audience ||
+      (!readback && !preparation) || (readback && request.method !== 'GET') ||
       payload.repository !== repository || payload.repository_id !== '1270398262' ||
-      payload.repository_owner_id !== '282250447' || payload.workflow_ref !== workflow ||
+      payload.repository_owner_id !== '282250447' ||
       payload.ref !== ref || payload.ref_protected !== 'true' ||
       payload.sha !== revision || payload.event_name !== 'push' ||
       typeof payload.jti !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(payload.jti) ||
@@ -62,14 +70,20 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
     ));
     if (!selected) return null;
     const [name, tenant] = selected;
-    if (!env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS.split(',').includes(name)) return null;
+    const admitted = readback ? env.EA_FACTORY_PREVIEW_READBACK_CLIENTS : env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS;
+    if (!admitted?.split(',').includes(name)) return null;
     if (resolveFactoryPreviewOrganizationId(tenant.organizationId, env) !== tenant.previewOrganizationId) return null;
 
-    // The existing Preview store independently requires an active Sandbox viewer grant for this dedicated actor.
+    // Distinct least-privilege identities. The store independently requires an active
+    // viewer membership for readback and a preparer membership for preparation.
+    // The readback workflow cannot obtain a human cookie or issue a write request.
     return {
       portalSlug: tenant.portalSlug,
       previewOrganizationId: tenant.previewOrganizationId,
-      actor: { email: `ea-factory-preview-${name}-workload@ea.invalid`, role: 'preparer' },
+      actor: readback
+        ? { email: `ea-factory-preview-${name}-readback@ea.invalid`, role: 'viewer' as const }
+        : { email: `ea-factory-preview-${name}-workload@ea.invalid`, role: 'preparer' as const },
+      readbackProjectId: readback ? readbackProjects[name as keyof typeof readbackProjects] : undefined,
       // Store only a digest of the signed token ID, not the bearer token.
       workloadReceipt: { digest: createHash('sha256').update(`${issuer}\n${payload.jti}`).digest('hex'), expiresAt: payload.exp },
     };

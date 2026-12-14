@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { NextRequest } from 'next/server';
-import { GET } from '@/app/api/portal/[slug]/factory-projects/[projectId]/delivery/route';
-import { FACTORY_PREVIEW_WORKLOAD_HEADER } from '@/lib/factory-preview-workload';
+import { GET, POST } from '@/app/api/portal/[slug]/factory-projects/[projectId]/delivery/route';
+import { FACTORY_PREVIEW_WORKLOAD_HEADER, resolveFactoryPreviewClientWorkload } from '@/lib/factory-preview-workload';
 
 test('signed Preview workloads are tenant-bound on the normal delivery route', async (context) => {
   const host = 'ea-payments-test-team.vercel.app';
@@ -28,7 +28,7 @@ test('signed Preview workloads are tenant-bound on the normal delivery route', a
       recEaFactoryPreviewBeta: 'org_preview_ea-factory-beta',
     }),
   };
-  const keys = [...Object.keys(values), 'EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS'];
+  const keys = [...Object.keys(values), 'EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS', 'EA_FACTORY_PREVIEW_READBACK_CLIENTS'];
   const previous = keys.map((key) => [key, process.env[key]] as const);
   context.after(() => {
     for (const [key, value] of previous) {
@@ -38,6 +38,7 @@ test('signed Preview workloads are tenant-bound on the normal delivery route', a
   });
   Object.assign(process.env, values);
   delete process.env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS;
+  delete process.env.EA_FACTORY_PREVIEW_READBACK_CLIENTS;
 
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const jwk = await exportJWK(publicKey);
@@ -107,6 +108,43 @@ test('signed Preview workloads are tenant-bound on the normal delivery route', a
   assert.equal(result.status, 503, 'the signed client reaches the existing store, which is unavailable in this test');
   assert.equal((await result.json()).error, 'Delivery is unavailable.');
 
+
+  // Read-only certification is a separate workflow, audience and database identity.
+  const readbackAudience = 'https://' + host + '/factory-preview/readback/' + sha;
+  const readbackWorkflow = repo + '/.github/workflows/ea-factory-preview-readback.yml@' + ref;
+  const readClaims = { aud: readbackAudience, workflow_ref: readbackWorkflow };
+  const readToken = await sign(readClaims);
+  const fixtureId = 'proj-syn-alpha-bricks-20261212-e886edb4';
+  function readbackRequest(token: string, slug = dedicatedEnvironment, id = fixtureId, method = 'GET') {
+    return new NextRequest('https://' + host + '/api/portal/' + slug + '/factory-projects/' + id + '/delivery', {
+      method, headers: { [FACTORY_PREVIEW_WORKLOAD_HEADER]: token },
+      ...(method === 'POST' ? {body: JSON.stringify({action:'prepare'})} : {}),
+    });
+  }
+  const params = {params:Promise.resolve({slug:dedicatedEnvironment,projectId:fixtureId})};
+  assert.equal((await GET(readbackRequest(readToken),params)).status,401,'readback defaults off');
+  process.env.EA_FACTORY_PREVIEW_READBACK_CLIENTS = 'alpha';
+  const reader = await resolveFactoryPreviewClientWorkload(readbackRequest(readToken));
+  assert.equal(reader?.actor.role,'viewer');
+  assert.equal(reader?.actor.email,'ea-factory-preview-alpha-readback@ea.invalid');
+  assert.equal(reader?.readbackProjectId,fixtureId);
+  assert.equal((await GET(readbackRequest(readToken),params)).status,503,'valid read-only identity reaches unavailable fixture store');
+  assert.equal((await POST(readbackRequest(readToken,dedicatedEnvironment,fixtureId,'POST'),params)).status,401);
+  assert.equal((await GET(readbackRequest(readToken,dedicatedEnvironment,projectId),{params:Promise.resolve({slug:dedicatedEnvironment,projectId})})).status,404);
+  const otherSlug='ea-factory-preview-beta',otherId='proj-syn-beta-bricks-20261212-e886edb4';
+  assert.equal((await GET(readbackRequest(readToken,otherSlug,otherId),{params:Promise.resolve({slug:otherSlug,projectId:otherId})})).status,404);
+  for (const claims of [
+    {aud:audience}, {workflow_ref:common.workflow_ref}, {ref_protected:'false'}, {event_name:'workflow_dispatch'},
+    {sha:'c'.repeat(40)}, {aud:[readbackAudience,audience]}, {exp:now-1},
+    {environment:'ea-factory-preview-beta',sub:'repo:'+repo+':environment:ea-factory-preview-beta'}
+  ]) assert.equal((await GET(readbackRequest(await sign({...readClaims,...claims})),params)).status,401);
+  delete process.env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS;
+  assert.equal((await request(valid)).status,401,'readback grant cannot authorize preparation workflow');
+  assert.equal((await GET(readbackRequest(readToken),params)).status,503,'readback grant is independent');
+  process.env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS='alpha';
+  console.log('READBACK_SECURITY_PASS separate audience, role, method, project and tenant, no human session');
+
   process.env.VERCEL_ENV = 'production';
   assert.equal((await request(valid)).status, 404);
+  assert.equal((await GET(readbackRequest(readToken),params)).status,404);
 });

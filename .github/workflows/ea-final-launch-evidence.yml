@@ -67,7 +67,19 @@ jobs:
         env:
           EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: node scripts/final-launch/protected-preflight.mjs
+        run: |
+          set -eu
+          previous="$RUNNER_TEMP/source-receipt/protected-preflight.json"
+          previous_head="$RUNNER_TEMP/source-receipt/expected-head"
+          if [[ -f "$previous" && -f "$previous_head" ]] &&
+            git diff --quiet "$(cat "$previous_head")" HEAD -- scripts/final-launch/protected-preflight.mjs scripts/final-launch/hosted-observations.mjs config/closure/ea-646.json &&
+            node -e 'const fs=require("node:fs");const p=JSON.parse(fs.readFileSync(process.argv[1]));const r=require("./config/closure/ea-646.json").release;if(p.scope!=="unsigned-protected-readonly-observations"||JSON.stringify(p.release)!==JSON.stringify(r)||p.productionAuthorized!==false||p.certificationCredit!==0||p.observations?.length!==8||!p.observations.every(x=>x.outcome==="OBSERVED_PASS"))process.exit(1)' "$previous"; then
+            mkdir -p artifacts/ea-646
+            cp "$previous" artifacts/ea-646/protected-preflight.json
+            echo 'Retained exact-release protected preflight observations, original timestamps and trace unchanged.'
+          else
+            node scripts/final-launch/protected-preflight.mjs
+          fi
       - name: Preserve evidence index and outstanding work
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
