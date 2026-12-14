@@ -51,3 +51,11 @@ The routeRole field is the catalog's minimum routing role. Verify the actual
 action role before exercising a feature. A guest or viewer cannot stand in for
 a staff or owner operation. Synthetic clients, designated provider sandboxes,
 cleanup and explicit authorization remain required.
+
+## Actual hosted observations
+
+The CI audit now executes a bounded, credential-free request to the exact protected Preview. It records only HTTP status and protection classification, not a session or a certification pass. Run on the authorized Windows host with existing dedicated tenant portal sessions:
+
+    node scripts/final-launch/hosted-observations.mjs --existing-sessions --decision artifacts/ea-646/decision.json
+
+The adapter uses all 23 registry routes, the actual portal realm, minimum roles, exact release identity, module-specific visible markers and both viewports. No sign-in, credential export, writes, third-party requests, provider calls or production access are initiated. It retains partial observations, but they carry zero certification credit until independently reviewed. A delivery client session is not interchangeable with a portal session. Business lifecycle, cross-tenant denial, second-session persistence and provider checks still require the corresponding real producers.

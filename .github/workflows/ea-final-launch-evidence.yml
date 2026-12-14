@@ -50,6 +50,8 @@ jobs:
           release=$(node -p "require('./config/closure/ea-646.json').release.commit")
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "ea-operational-$release" --dir "$RUNNER_TEMP/bundle"
           printf '%s\n' "$REVIEW_KEY" > "$RUNNER_TEMP/reviewer.pem"
+      - name: Observe actual protected Preview admission (no credentials)
+        run: node scripts/final-launch/hosted-observations.mjs --public
       - name: Run 2 and Run 4 · Evaluate and persist the decision
         if: always()
         run: |
