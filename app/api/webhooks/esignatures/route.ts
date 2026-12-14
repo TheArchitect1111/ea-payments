@@ -1,15 +1,15 @@
 import { NextRequest } from 'next/server';
 import { getEsignaturesTemplateConfig } from '@/lib/esignatures-config';
 import { fireEsignWebhook } from '@/lib/make-webhooks';
+import { getLegalAuditHistory } from '@/lib/trust-engine/audit';
+import { getClientLegalProfile } from '@/lib/trust-engine/client-store';
 import {
   normalizeEsignWebhookPayload,
   verifyEsignWebhookAuthenticity,
 } from '@/lib/trust-engine/esign-webhook-adapter';
 import {
   recordMsaSent,
-  recordMsaSigned,
   recordSowGenerated,
-  recordSowSigned,
 } from '@/lib/trust-engine/governance';
 
 export const dynamic = 'force-dynamic';
@@ -76,18 +76,31 @@ export async function POST(req: NextRequest) {
   try {
     const clientId = normalized.clientId!;
     const organizationId = normalized.organizationId!;
+    const profile = await getClientLegalProfile(clientId);
+    if (!profile || profile.organizationId !== organizationId || !profile.acceptanceHistory.length) {
+      return Response.json({ received: false, error: 'Unknown agreement recipient' }, { status: 404 });
+    }
+    // A template callback is not sufficient proof of execution of a particular agreement.
+    // Until a provider agreement ID is bound to an issued immutable document and authorized signer,
+    // do not apply signed events or forward them to downstream automation.
+    if (normalized.kind.endsWith('.signed')) {
+      return Response.json({ received: false, error: 'Agreement execution binding unavailable' }, { status: 503 });
+    }
+    const audit = await getLegalAuditHistory({ clientId, organizationId, limit: 100 });
+    const expected = normalized.kind === 'msa.sent' ? 'msa_sent' : 'sow_generated';
+    if (audit.some(event => event.organizationId === organizationId && event.type === expected)) {
+      return Response.json({ received: true, trustEngine: { applied: false, duplicate: true } });
+    }
+    if ((normalized.kind === 'msa.sent' && profile.msaStatus === 'signed') ||
+        (normalized.kind === 'sow.sent' && profile.sowStatus === 'signed')) {
+      return Response.json({ received: true, trustEngine: { applied: false, reason: 'Already signed' } });
+    }
     switch (normalized.kind) {
       case 'msa.sent':
         await recordMsaSent(clientId, organizationId);
         break;
-      case 'msa.signed':
-        await recordMsaSigned(clientId, organizationId);
-        break;
       case 'sow.sent':
         await recordSowGenerated(clientId, organizationId);
-        break;
-      case 'sow.signed':
-        await recordSowSigned(clientId, organizationId);
         break;
       default:
         break;
