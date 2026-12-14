@@ -55,19 +55,35 @@ try{
  await page.goto(checkout.href,{waitUntil:'domcontentloaded',timeout:45000});
  assert.equal(new URL(page.url()).hostname,'checkout.stripe.com');
  const label=page.getByText(/test mode|sandbox/i).first();await label.waitFor({state:'visible',timeout:20000});mark('visibleTestMode',true);
- const fill=async(selectors,value,required=true)=>{
-  for(const sel of selectors){for(const frame of page.frames()){const input=frame.locator(sel).first();if(await input.isVisible().catch(()=>false)){await input.fill(value);return true}}}
-  if(required)throw Error('Required checkout input missing');return false;
+ const fill=async(name,selectors,labels,value,required=true)=>{
+  const end=Date.now()+(required?22000:1500);
+  do{
+   for(const frame of page.frames()){
+    const targets=[...selectors.map(sel=>frame.locator(sel)),...labels.map(label=>frame.getByLabel(label))];
+    for(const target of targets){const input=target.first();if(await input.isVisible().catch(()=>false)&&await input.isEditable().catch(()=>false)){await input.fill(value);return true}}
+   }
+   await delay(250);
+  }while(Date.now()<end);
+  if(required){
+   const inputs=[];
+   for(const frame of page.frames()){
+    try{inputs.push(...await frame.locator('input,select').evaluateAll(els=>els.filter(e=>e.getBoundingClientRect().width>0).map(e=>({tag:e.tagName,name:e.getAttribute('name'),id:e.getAttribute('id'),type:e.getAttribute('type'),autocomplete:e.getAttribute('autocomplete'),placeholder:e.getAttribute('placeholder'),'aria-label':e.getAttribute('aria-label')}))))}catch{}
+   }
+   // Metadata only, never form values, URLs, cookies, or a screenshot.
+   mark('missingCheckoutField',{name,inputs:inputs.slice(0,30)});
+   throw Error('Required checkout input missing');
+  }return false;
  };
- const card=page.getByRole('button',{name:/^card$/i}).first();if(await card.isVisible().catch(()=>false))await card.click();
- const tab=page.getByRole('tab',{name:/^card$/i}).first();if(await tab.isVisible().catch(()=>false))await tab.click();
- await fill(['input[name=cardNumber]','input[autocomplete=cc-number]','input[data-elements-stable-field-name=cardNumber]'],'4242424242424242');
- await fill(['input[name=cardExpiry]','input[autocomplete=cc-exp]','input[data-elements-stable-field-name=cardExpiry]'],'1230');
- await fill(['input[name=cardCvc]','input[autocomplete=cc-csc]','input[data-elements-stable-field-name=cardCvc]'],'123');
- await fill(['input[name=billingName]','input[autocomplete=cc-name]'],'EA Synthetic Test',false);
- await fill(['input[name=billingPostalCode]','input[autocomplete=postal-code]'],'28202',false);
- await fill(['input[name=email]','input[type=email]'],email,false);
- const country=page.locator('select[name=billingCountry]').first();if(await country.isVisible().catch(()=>false))await country.selectOption('US');
+ for(const target of [page.getByRole('button',{name:/^card$/i}).first(),page.getByRole('tab',{name:/^card$/i}).first(),page.getByRole('radio',{name:/^card$/i}).first(),page.getByText('Card',{exact:true}).first()]){
+  if(await target.isVisible().catch(()=>false)){await target.click({timeout:3000}).catch(()=>{});break}
+ }
+ await fill('card-number',['input[name=cardNumber]','input[id=cardNumber]','input[autocomplete=cc-number]','input[data-elements-stable-field-name=cardNumber]','input[name=number]','input[placeholder*="1234"]'],[/card number/i],'4242424242424242');
+ await fill('expiry',['input[name=cardExpiry]','input[id=cardExpiry]','input[autocomplete=cc-exp]','input[data-elements-stable-field-name=cardExpiry]','input[name=expiry]','input[placeholder*="MM"]'],[/expiration|expiry|expiration date/i],'1230');
+ await fill('security-code',['input[name=cardCvc]','input[id=cardCvc]','input[autocomplete=cc-csc]','input[data-elements-stable-field-name=cardCvc]','input[name=cvc]'],[/security code|cvc|cvv/i],'123');
+ await fill('billing-name',['input[name=billingName]','input[id=billingName]','input[autocomplete=cc-name]'],[/cardholder name|name on card/i],'EA Synthetic Test',false);
+ const country=page.locator('select[name=billingCountry],select[id=billingCountry]').first();if(await country.isVisible().catch(()=>false))await country.selectOption('US');
+ await fill('postal-code',['input[name=billingPostalCode]','input[id=billingPostalCode]','input[autocomplete=postal-code]'],[/postal code|zip code/i],'28202',false);
+ await fill('email',['input[name=email]','input[type=email]'],[/email/i],email,false);
  const submit=page.getByRole('button',{name:/^(subscribe|pay|start subscription)(?:\s.*)?$/i}).last();await submit.waitFor({state:'visible',timeout:12000});
  assert.equal(new URL(page.url()).hostname,'checkout.stripe.com');await submit.click();mark('testCardSubmitted',true);
  // Confirm provider state (if available) and actual durable fulfillment independently.
