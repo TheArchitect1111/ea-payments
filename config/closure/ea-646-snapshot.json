@@ -79,5 +79,51 @@
       "applicationRoleProbe": "BLOCKED: SQL connection denied SET ROLE (42501)",
       "schemaChanges": false
     }
+  },
+  "historicalRelease": {
+    "commit": "512dfb8436fc49d94c9a3c4664872cd2ca582d51",
+    "tree": "6416cd02f943dee31c88a6be37c3a96c3b9330b6",
+    "origin": "https://ea-payments-ii6obj364-the-architects-projects-cc813778.vercel.app",
+    "deployment": "dpl_HvkJyvSn45EU62Yq49bR59SfPFQZ",
+    "projects": {
+      "alpha": "proj-syn-alpha-bricks-20261212-e886edb4",
+      "beta": "proj-syn-beta-bricks-20261212-e886edb4"
+    },
+    "hashes": {
+      "alpha": "d49d0df91a6418c8fbb01b47686203acfc2408e4876bd534975795b8e5abdf32",
+      "beta": "d51406d5637cebcd3e20d34812d1c4098d7149d5e45419ade233112e646f532b"
+    }
+  },
+  "currentProtectedReadback": {
+    "release": {
+      "commit": "07e70bc45139262df724f8ec29a38a82de69071a",
+      "tree": "21a51f99d27836a0edd0d13ed795983186b3f945",
+      "origin": "https://ea-payments-mkfdm3dvk-the-architects-projects-cc813778.vercel.app",
+      "deployment": "dpl_4sCwN1NfWNPGTjtG7gEoqUxyAyXh",
+      "projects": {
+        "alpha": "proj-syn-alpha-bricks-20261212-e886edb4",
+        "beta": "proj-syn-beta-bricks-20261212-e886edb4"
+      },
+      "hashes": {
+        "alpha": "d49d0df91a6418c8fbb01b47686203acfc2408e4876bd534975795b8e5abdf32",
+        "beta": "d51406d5637cebcd3e20d34812d1c4098d7149d5e45419ade233112e646f532b"
+      }
+    },
+    "run": 49338500119,
+    "workflow": ".github/workflows/ea-factory-preview-readback.yml",
+    "status": "success",
+    "artifacts": {
+      "alpha": {
+        "id": 16781199010,
+        "digest": "sha256:b003c2306bf7164ccb24313447c26e3ecccab7ffd6b66e78f6e5e50e2ed8d2fc"
+      },
+      "beta": {
+        "id": 16781364058,
+        "digest": "sha256:72525ade19672d55d1c23bb6d3f8e2125a1b09808f239e3ba7a3d3dadda316f8"
+      }
+    },
+    "scope": "machine readback only, not human client or signed operational certification",
+    "observations": 10,
+    "certificationCredit": 0
   }
 }

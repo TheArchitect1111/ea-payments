@@ -4,10 +4,10 @@
   "baseline": "d9c5eb6a7332d0cbb4e94409e11197f1a3fbe61d",
   "baselineRun": 49324553357,
   "release": {
-    "commit": "512dfb8436fc49d94c9a3c4664872cd2ca582d51",
-    "tree": "6416cd02f943dee31c88a6be37c3a96c3b9330b6",
-    "origin": "https://ea-payments-ii6obj364-the-architects-projects-cc813778.vercel.app",
-    "deployment": "dpl_HvkJyvSn45EU62Yq49bR59SfPFQZ",
+    "commit": "07e70bc45139262df724f8ec29a38a82de69071a",
+    "tree": "21a51f99d27836a0edd0d13ed795983186b3f945",
+    "origin": "https://ea-payments-mkfdm3dvk-the-architects-projects-cc813778.vercel.app",
+    "deployment": "dpl_4sCwN1NfWNPGTjtG7gEoqUxyAyXh",
     "projects": {
       "alpha": "proj-syn-alpha-bricks-20261212-e886edb4",
       "beta": "proj-syn-beta-bricks-20261212-e886edb4"

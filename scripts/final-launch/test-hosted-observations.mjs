@@ -56,3 +56,32 @@ assert.equal(observed.observations.filter(x=>x.outcome==='OBSERVED_PASS').length
 assert.equal(observed.observations.find(x=>x.name==='stripe-and-airtable-sandbox').outcome,'BLOCKED');
 assert.equal(observed.productionAuthorized,false);assert.equal(observed.certificationCredit,0);assert.equal(checkpoints,9);assert(!JSON.stringify(observed).includes(approved.VERCEL_AUTOMATION_BYPASS_SECRET));
 console.log('PASS authorized protected read-only producer: exact deployment, no session minting, no redirects, independent lane continuation, sanitized evidence, zero certification credit');
+
+import {retainReadback,validateReadback,validateRun,validateArtifactList} from './readback-checkpoint.mjs';
+const snap=JSON.parse(readFileSync('config/closure/ea-646-snapshot.json','utf8')).currentProtectedReadback;
+const run={id:snap.run,status:'completed',conclusion:'success',head_sha:r.commit,head_branch:'ea/final-release-preview-20261205',event:'push',path:snap.workflow,run_attempt:1};
+validateRun(run,r);assert.throws(()=>validateRun({...run,head_sha:'a'.repeat(40)},r));
+validateArtifactList(Object.entries(snap.artifacts).map(([t,a])=>({...a,expired:false,name:'ea-workload-readback-'+r.commit+'-'+t})),r);
+const at=new Date().toISOString();
+function fixture(t){
+ return {version:1,scope:'machine-readback-not-human-client-acceptance',tenant:t,projectId:r.projects[t],commit:r.commit,origin:r.origin,trace:(t==='alpha'?'a':'b').repeat(36),startedAt:at,finishedAt:at,status:'OBSERVED',certificationCredit:0,humanClientSessionVerified:false,browserRenderingVerified:false,
+ observations:[{name:'exact-build',status:200,at,commit:r.commit},{name:'anonymous-denial',status:401,at},{name:'published-readback',status:200,at,projectId:r.projects[t],sha256:r.hashes[t],documentCount:1,maintenanceStatus:'verified'},{name:'opposite-tenant-denial',status:404,at},{name:'foreign-project-denial',status:404,at}]};
+}
+const checkpoint={scope:'authenticated-ci-machine-observations',release:r,runId:snap.run,certificationCredit:0,tenants:['alpha','beta'].map(t=>validateReadback(fixture(t),t,r))};
+assert.equal(retainReadback(checkpoint,r).build.retained,true);
+assert.throws(()=>retainReadback({...checkpoint,release:{...r,deployment:'dpl_wrong'}},r));
+assert.throws(()=>validateReadback({...fixture('alpha'),certificationCredit:1},'alpha',r));
+attempts=0;
+const next=await observeProtected(r,approved,async(url,init)=>{
+ attempts++;
+ const path=new URL(url).pathname;
+ if(path==='/api/ops/build-info'||path.endsWith('/delivery'))throw Error('must not repeat retained check');
+ if(path==='/api/health/factory-preview')return json({ready:true,check:'factory-preview-storage'});
+ if(path==='/api/checkout/subscription')return json({testKey:true,testApi:true,generalMode:'test',webhookConfigured:true,isolatedStore:true,storeAccess:true,storage:{credentialScopeVerified:true},certificationCheckoutScope:false});
+ if(path==='/api/factory-preview/session')return json({error:'Preview sign-in required.'},401);
+ if(path==='/api/auth/whoami')return json({authenticated:false},401);
+ if(path==='/api/connect/qr')return new Response('<svg><path d="M0 0"/></svg>',{headers:{'content-type':'image/svg+xml'}});
+ throw Error('unexpected route');
+},()=>{},checkpoint);
+assert.equal(attempts,5);assert.equal(next.observations.filter(x=>x.retained).length,3);assert(next.observations.every(x=>x.outcome==='OBSERVED_PASS'));
+console.log('PASS protected-run checkpoint retention, pin validation and selective remaining hosted preflight');

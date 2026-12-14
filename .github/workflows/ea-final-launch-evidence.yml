@@ -35,6 +35,19 @@ jobs:
           [[ -f "$RUNNER_TEMP/source-receipt/checks.json" ]] || exit 0
           printf '%s\n' "$sha" > "$RUNNER_TEMP/source-receipt/expected-head"
           printf '%s\n' "$id" > "$RUNNER_TEMP/source-receipt/expected-run"
+      - name: Import existing protected workload readback observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/workload-readback"
+          mkdir -p "$dir/alpha" "$dir/beta"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49338500119" > "$dir/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49338500119/artifacts" > "$dir/artifacts.json"
+          for tenant in alpha beta; do
+            gh run download 49338500119 --repo "$GITHUB_REPOSITORY" --name "ea-workload-readback-07e70bc45139262df724f8ec29a38a82de69071a-$tenant" --dir "$dir/$tenant"
+          done
+          node scripts/final-launch/readback-checkpoint.mjs "$dir"
       - name: Load independently selected evidence when available
         env:
           RUN_ID: ${{ vars.EA_EVIDENCE_RUN_ID }}
@@ -72,7 +85,7 @@ jobs:
           previous="$RUNNER_TEMP/source-receipt/protected-preflight.json"
           previous_head="$RUNNER_TEMP/source-receipt/expected-head"
           if [[ -f "$previous" && -f "$previous_head" ]] &&
-            git diff --quiet "$(cat "$previous_head")" HEAD -- scripts/final-launch/protected-preflight.mjs scripts/final-launch/hosted-observations.mjs config/closure/ea-646.json &&
+            git diff --quiet "$(cat "$previous_head")" HEAD -- scripts/final-launch/protected-preflight.mjs scripts/final-launch/hosted-observations.mjs scripts/final-launch/readback-checkpoint.mjs config/closure/ea-646.json &&
             node -e 'const fs=require("node:fs");const p=JSON.parse(fs.readFileSync(process.argv[1]));const r=require("./config/closure/ea-646.json").release;if(p.scope!=="unsigned-protected-readonly-observations"||JSON.stringify(p.release)!==JSON.stringify(r)||p.productionAuthorized!==false||p.certificationCredit!==0||p.observations?.length!==8||!p.observations.every(x=>x.outcome==="OBSERVED_PASS"))process.exit(1)' "$previous"; then
             mkdir -p artifacts/ea-646
             cp "$previous" artifacts/ea-646/protected-preflight.json

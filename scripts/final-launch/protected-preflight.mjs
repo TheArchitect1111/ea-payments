@@ -7,9 +7,10 @@ import {pathToFileURL} from 'node:url';
 import {randomUUID,createHash} from 'node:crypto';
 import {pins,checkBuild} from './hosted-observations.mjs';
 import {save,digest} from '../../lib/ea-principal/closure.mjs';
-const approvedOrigin='https://ea-payments-ii6obj364-the-architects-projects-cc813778.vercel.app';
-const approvedCommit='512dfb8436fc49d94c9a3c4664872cd2ca582d51';
-const approvedDeployment='dpl_HvkJyvSn45EU62Yq49bR59SfPFQZ';
+import {retainReadback} from './readback-checkpoint.mjs';
+const approvedOrigin='https://ea-payments-mkfdm3dvk-the-architects-projects-cc813778.vercel.app';
+const approvedCommit='07e70bc45139262df724f8ec29a38a82de69071a';
+const approvedDeployment='dpl_4sCwN1NfWNPGTjtG7gEoqUxyAyXh';
 const branch='refs/heads/ea/final-launch-evidence-20261213';
 export function admissible(r,env){
  return r.origin===approvedOrigin&&r.commit===approvedCommit&&r.deployment===approvedDeployment&&env.GITHUB_ACTIONS==='true'&&env.GITHUB_REPOSITORY==='TheArchitect1111/ea-payments'&&env.GITHUB_REF===branch&&env.EA_CERTIFICATION_RUN_ENABLED==='true';
@@ -18,7 +19,7 @@ const boolean=x=>x===true;
 const safeId=x=>typeof x==='string'&&/^[a-zA-Z0-9:._-]{1,128}$/.test(x)?x:null;
 const jsonType=/^application\/json\b/i;
 function digestText(x){return createHash('sha256').update(x).digest('hex')}
-export async function observeProtected(r,env,fetcher=fetch,checkpoint=()=>{}){
+export async function observeProtected(r,env,fetcher=fetch,checkpoint=()=>{},readbackCheckpoint=null){
  const report={version:1,scope:'unsigned-protected-readonly-observations',release:r,trace:randomUUID(),startedAt:new Date().toISOString(),observations:[],certificationCredit:0,productionAuthorized:false};
  const saveNow=()=>checkpoint(report);
  const add=(name,path,result)=>{report.observations.push({name,path,at:new Date().toISOString(),...result,certificationCredit:0});saveNow()};
@@ -43,7 +44,10 @@ export async function observeProtected(r,env,fetcher=fetch,checkpoint=()=>{}){
   try{const details=verify(value,metadata.status);const result={...metadata,...details};add(name,path,result);return result}
   catch{const result={...metadata,outcome:'BLOCKED',reason:metadata.reason??'ASSERTION_FAILED'};add(name,path,result);return result}
  }
- const identity=await check('exact-preview-build','/api/ops/build-info',(v,s)=>({outcome:s===200&&checkBuild(v,r)?'OBSERVED_PASS':'BLOCKED',identityMatched:checkBuild(v,r)}));
+ let retained=null;
+ if(readbackCheckpoint)try{retained=retainReadback(readbackCheckpoint,r)}catch{}
+ const identity=retained?.build??await check('exact-preview-build','/api/ops/build-info',(v,s)=>({outcome:s===200&&checkBuild(v,r)?'OBSERVED_PASS':'BLOCKED',identityMatched:checkBuild(v,r)}));
+ if(retained)add('exact-preview-build','/api/ops/build-info',identity);
  if(identity.outcome!=='OBSERVED_PASS'){report.reason='EXACT_PREVIEW_NOT_ESTABLISHED';return finish()}
  const jobs=[
   ['factory-storage-readiness','/api/health/factory-preview',(v,s)=>({outcome:s===200&&v?.ready===true&&v.check==='factory-preview-storage'?'OBSERVED_PASS':'BLOCKED',storageReady:boolean(v?.ready)})],
@@ -60,13 +64,19 @@ export async function observeProtected(r,env,fetcher=fetch,checkpoint=()=>{}){
    return {outcome:valid?'OBSERVED_PASS':'BLOCKED',svgRendered:valid,sha256:valid?digestText(v):null,decoded:false,tenantLifecycle:false};
   },'svg']
  ];
- await Promise.all(jobs.map(args=>check(...args)));
+ const remaining=jobs.filter(args=>{
+  const t=['alpha','beta'].find(t=>args[0]==='anonymous-'+t+'-delivery-denial');
+  if(!t||!retained?.denials[t])return true;
+  add(args[0],args[1],retained.denials[t]);return false;
+ });
+ await Promise.all(remaining.map(args=>check(...args)));
  return finish();
 }
 async function main(){
  const contract=JSON.parse(readFileSync(new URL('../../config/closure/ea-646.json',import.meta.url),'utf8'));
  const r=pins(contract),out=resolve('artifacts/ea-646/protected-preflight.json');
- const report=await observeProtected(r,process.env,fetch,value=>save(out,value));
+ let readback=null;try{readback=JSON.parse(readFileSync('artifacts/ea-646/readback-checkpoint.json','utf8'))}catch{}
+ const report=await observeProtected(r,process.env,fetch,value=>save(out,value),readback);
  console.log(JSON.stringify({scope:report.scope,reason:report.reason??null,observations:report.observations.map(({name,path,status,outcome,reason,...other})=>({name,status,outcome,reason,...Object.fromEntries(Object.entries(other).filter(([key])=>['testKey','testApi','generalMode','webhookConfigured','isolatedStore','storeAccess','credentialScopeVerified','checkoutDisabled','storageReady','applicationDenied','svgRendered'].includes(key)))})),certificationCredit:0}));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await main();
