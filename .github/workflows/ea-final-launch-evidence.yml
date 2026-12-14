@@ -17,3 +17,5 @@ jobs:
           node-version: '24'
       - run: node --check scripts/final-launch/verify-operational-evidence.mjs
       - run: node scripts/final-launch/test-operational-evidence.mjs
+      - run: node --check src/bricks/ea-connect-digital-cards/preview-db.mjs
+      - run: node scripts/final-launch/check-connect-scope.mjs

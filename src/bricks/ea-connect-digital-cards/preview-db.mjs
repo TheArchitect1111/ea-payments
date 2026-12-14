@@ -1,3 +1,4 @@
+import {certificationScope} from './certification-scope.mjs';
 import pg from 'pg';
 import {rootCertificates} from 'node:tls';
 import {createHmac,randomUUID} from 'node:crypto';
@@ -15,6 +16,8 @@ export function isConnectCardCertificationPreview(){
   CONNECT_PREVIEW_BRANCHES.has(process.env.VERCEL_GIT_COMMIT_REF);
 }
 export function cardFeatureEnabled(slug){
+ const scope=certificationScope();
+ if(scope)return slug===undefined||scope.acceptsSlug(slug);
  if(!isConnectCardCertificationPreview()||process.env.EA_FACTORY_PREVIEW_STORAGE!=='1'||process.env.EA_CONNECT_CARD_PREVIEW==='false')return false;
  // The established synthetic tenant is the only tenant admitted on either Preview branch.
  if(process.env.EA_CONNECT_CARD_PREVIEW_TENANT&&process.env.EA_CONNECT_CARD_PREVIEW_TENANT!==SYNTHETIC_PORTAL_SLUG)return false;
@@ -26,6 +29,8 @@ export function previewOrigin(){
  return 'https://'+host;
 }
 export function resolvePreviewOrganization(orgId){
+ const scope=certificationScope();
+ if(scope)return scope.resolve(orgId);
  const map=JSON.parse(process.env.EA_FACTORY_PREVIEW_TENANT_MAP_JSON||'{}');
  if(!map||typeof orgId!=='string'||!Object.hasOwn(map,orgId)||map[orgId]!==synthetic)throw Error('Preview mapping unavailable');
  return synthetic;
@@ -60,7 +65,7 @@ async function transaction(work,{rollbackOnly=false}={}){
  }catch(e){try{await client.query('ROLLBACK')}catch{}throw e}finally{client.release()}
 }
 async function withSignedTransaction(actor,work){
- if(actor.tenantId!==synthetic||!actor.ownerId||actor.ownerId!==actor.ownerId.toLowerCase()||actor.active!==true||actor.admitted!==true)throw Error('Preview actor denied');
+ if(!(certificationScope()?.acceptsTenant(actor.tenantId)??(actor.tenantId===synthetic))||!actor.ownerId||actor.ownerId!==actor.ownerId.toLowerCase()||actor.active!==true||actor.admitted!==true)throw Error('Preview actor denied');
  const raw=process.env.EA_FACTORY_PREVIEW_CONTEXT_SECRET;
  if(!raw||!/^[A-Za-z0-9_-]{43,}$/.test(raw))throw Error('Preview signing context unavailable');
  const key=Buffer.from(raw,'base64url');if(key.length<32||key.toString('base64url')!==raw)throw Error('Invalid signing context');
@@ -77,6 +82,7 @@ async function withSignedTransaction(actor,work){
 }
 export const cardRepository=makeCardRepository(withSignedTransaction);
 export async function readPublished(id){
+ if(certificationScope())return null; // No public lookup in the two-tenant rehearsal.
  if(!cardFeatureEnabled())return null;
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return null;
  return transaction(async db=>{
