@@ -1,0 +1,61 @@
+name: EA Bricks isolated acceptance
+on:
+  push:
+    branches: [ea/bricks-acceptance-512dfb84]
+  pull_request:
+    paths:
+      - tests/ea-preview-client-acceptance.test.mjs
+      - .github/workflows/ea-bricks-isolated-acceptance.yml
+      - lib/factory-preview-*.ts
+      - lib/modules/**
+      - lib/bricks/**
+      - app/api/factory-preview/**
+      - app/api/portal/**
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [access, delivery, commercial, recovery]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - if: matrix.suite == 'delivery' || matrix.suite == 'commercial'
+        run: npm ci --no-audit --no-fund
+      - name: Verify without hosted credentials
+        env:
+          SUITE: ${{ matrix.suite }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/acceptance
+          echo "$GITHUB_SHA" > artifacts/acceptance/commit
+          exec > >(tee "artifacts/acceptance/$SUITE.log") 2>&1
+          case "$SUITE" in
+            access) node --test tests/ea-preview-client-acceptance.test.mjs ;;
+            delivery)
+              npm run test:factory-preview-delivery
+              npm run test:factory-preview-supabase ;;
+            commercial)
+              npm run test:amplifi-commerce-launch
+              npm test ;;
+            recovery)
+              node scripts/test-recovery-certification-contract.mjs
+              node scripts/test-recovery-monitoring-contract.mjs
+              node scripts/test-glitchtip-monitoring-contract.mjs ;;
+            *) exit 2 ;;
+          esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-${{ matrix.suite }}
+          path: artifacts/acceptance/
+          if-no-files-found: error
