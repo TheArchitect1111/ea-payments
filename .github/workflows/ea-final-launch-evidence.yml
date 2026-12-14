@@ -113,6 +113,15 @@ jobs:
             fi
             node scripts/final-launch/qr-decode.mjs
           fi
+      - name: Run 1 · real portal route denial and responsive sign-in
+        env:
+          EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/ea-run1-browser"
+          npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund playwright@1.61.0
+          EA_RUN1_BROWSER="$dir/node_modules/playwright/index.mjs" node scripts/final-launch/run1-portal-live.mjs
       - name: Preserve evidence index and outstanding work
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
