@@ -62,6 +62,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       action: 'prepare',
       artifact: buildFactoryDeliveryArtifact(principal.previewOrganizationId, projectId, parsed.data),
       sha256: undefined,
+      workloadReceipt: principal.workloadReceipt,
     });
     if (!delivery) return NextResponse.json({ error: 'Delivery is unavailable.' }, { status: 503 });
     if (delivery.error) return NextResponse.json({ error: delivery.error }, { status: 409 });

@@ -174,3 +174,29 @@ test('immutable-version-fingerprint: all three module certificates have exact ve
  for(const id of ['calendar','people','discovery']){const m=inventory.modules.find((x:any)=>x.id===id);const c=ledger.certificates.find((x:any)=>x.moduleId===id);assert.equal(m.version,2);assert.equal(c.moduleVersion,2);assert.equal(Object.keys(c.evidence).length,10);assert.ok(c.sourceFiles.length);}
 });
 process.on('exit',()=>{globalThis.fetch=originalFetch;});
+
+test('Run 2: Calendar, People, Discovery positive lifecycles in two independent tenants',async()=>{
+ reset();
+ const beta={organizationId:'recR2BETA',portalSlug:'cert-beta'};
+ const peopleIds=[],discoveryIds=[];
+ for(const t of [tenant,beta]){
+  await api.installCalendar(t);
+  await api.saveCalendarEvent(t,{...event,title:t.portalSlug});
+  await api.saveCalendarEvent(t,{...event,title:t.portalSlug+' updated'});
+  const events=await api.listCalendarEvents(t,new Date('2030-01-01'),new Date('2030-01-02'));
+  assert.equal(events.length,1);assert.equal(events[0].title,t.portalSlug+' updated');
+  const input={...t,email:'shared@example.invalid',displayName:'Shared fixture',actorEmail:'owner@example.invalid'};
+  const person=await api.ensurePersonForClientRecordAsync(input);
+  assert.equal(person.id,(await api.ensurePersonForClientRecordAsync(input)).id);
+  assert.equal(person.organizationId,t.organizationId);
+  peopleIds.push(person.id);
+  await api.installDiscovery(t,{brandName:t.portalSlug});
+  const assessment=await api.handleDiscoverySubmit(t,'shared@example.invalid',discovery);
+  assert.equal(assessment.id,(await api.handleDiscoverySubmit(t,'shared@example.invalid',discovery)).id);
+  discoveryIds.push(assessment.id);
+ }
+ assert.notEqual(peopleIds[0],peopleIds[1]);assert.notEqual(discoveryIds[0],discoveryIds[1]);
+ assert.equal(people.size,2);assert.equal(db.confirmations,2);
+ const alphaEvents=await api.listCalendarEvents(tenant,new Date('2030-01-01'),new Date('2030-01-02'));
+ assert.equal(alphaEvents[0].title,tenant.portalSlug+' updated');
+});

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {MODULE_IDS} from '../lib/modules/registry';
+const read=(p:string)=>JSON.parse(readFileSync(p,'utf8'));
+const ledger=read('config/module-certification-evidence.json');
+const gate=read('config/bricks-launch-readiness.json');
+assert.equal(MODULE_IDS.length,23);
+assert.equal(new Set(MODULE_IDS).size,23);
+assert.equal(ledger.certificates.length,23);
+assert.deepEqual(ledger.certificates.map((c:any)=>c.moduleId).sort(),[...MODULE_IDS].sort());
+assert.ok(ledger.certificates.every((c:any)=>c.status==='certified'&&c.sourceFingerprint&&c.evidenceFingerprint));
+assert.equal(gate.canonicalModules,MODULE_IDS.length);
+assert.equal(gate.status,'PENDING_OPERATIONAL_CERTIFICATION');
+assert.equal(gate.productionEligible,false);
+console.log(JSON.stringify({status:'PASS',scope:'inventory-and-existing-certificate-records-only',canonical:MODULE_IDS.length,operationalCertified:false,productionEligible:false}));

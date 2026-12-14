@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { FACTORY_PREVIEW_CERTIFICATION_TENANTS } from '@/lib/factory-preview-certification-tenants';
 import {
@@ -41,7 +42,7 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
       issuer,
       audience,
       algorithms: ['RS256'],
-      requiredClaims: ['sub', 'iat', 'nbf', 'exp'],
+      requiredClaims: ['sub', 'iat', 'nbf', 'exp', 'jti'],
       maxTokenAge: maximumLifetimeSeconds,
     });
     if (
@@ -50,6 +51,7 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
       payload.repository_owner_id !== '282250447' || payload.workflow_ref !== workflow ||
       payload.ref !== ref || payload.ref_protected !== 'true' ||
       payload.sha !== revision || payload.event_name !== 'push' ||
+      typeof payload.jti !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(payload.jti) ||
       typeof payload.iat !== 'number' || typeof payload.exp !== 'number' ||
       payload.exp <= payload.iat || payload.exp - payload.iat > maximumLifetimeSeconds
     ) return null;
@@ -68,6 +70,8 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
       portalSlug: tenant.portalSlug,
       previewOrganizationId: tenant.previewOrganizationId,
       actor: { email: `ea-factory-preview-${name}-workload@ea.invalid`, role: 'preparer' },
+      // Store only a digest of the signed token ID, not the bearer token.
+      workloadReceipt: { digest: createHash('sha256').update(`${issuer}\n${payload.jti}`).digest('hex'), expiresAt: payload.exp },
     };
   } catch {
     return null;

@@ -55,7 +55,31 @@ function setDifference(left, right) {
   return left.filter((value) => !rightSet.has(value)).sort();
 }
 
-const sourceCommit = process.env.GITHUB_SOURCE_COMMIT || process.env.GITHUB_SHA || execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim();
+const sourceCommit = git('rev-parse', 'HEAD');
+const gitTree = git('rev-parse', 'HEAD^{tree}');
+// Only a single-parent, ledger-only follow-up can attest its parent.
+// Historical commits and mixed source/evidence changes never qualify.
+const ledgerPath = 'config/module-certification-evidence.json';
+const parents = git('show','-s','--format=%P','HEAD').split(' ');
+const detached = parents.length === 1 && parents[0] &&
+  git('diff','--no-renames','--name-only',parents[0],sourceCommit) === ledgerPath;
+const implementationCommit = detached ? parents[0] : sourceCommit;
+const implementationTree = detached ? git('rev-parse',implementationCommit+'^{tree}') : gitTree;
+if (detached) {
+  const previous = JSON.parse(git('show', implementationCommit + ':' + ledgerPath));
+  const contractRows = rows => rows.map(({sourceCommit,sourceFingerprint,evidenceFingerprint,...rest}) => rest);
+  if (JSON.stringify(contractRows(previous.certificates)) !== JSON.stringify(contractRows(certificates))) {
+    failures.push('ledger:implementation-contract-changed');
+  }
+}
+const expected = process.env.GITHUB_SOURCE_COMMIT || process.env.GITHUB_SHA;
+if (expected && expected !== sourceCommit) failures.push('source-commit:checkout-mismatch');
+const dirty = () => Boolean(git('status','--porcelain','--untracked-files=no') ||
+  git('ls-files','--others','--exclude-standard','--','app','lib','src','vendor','tests','scripts','config','.github','supabase'));
+if (dirty()) failures.push('source:dirty-before');
+if (inventoryIds.length !== 23 || certifiedModules.length !== 23 || certificates.length !== 23 ||
+    requiredClasses.length !== 10 || duplicates(requiredClasses).length || uniqueTests.size !== 31) failures.push('contract:unexpected-coverage');
 if (!/^[a-f0-9]{40}$/i.test(sourceCommit)) failures.push('source-commit:invalid');
 
 if (!registryMatch) failures.push('registry:unable-to-read-MODULE_IDS');
@@ -70,20 +94,60 @@ for (const id of setDifference(certifiedModules.map((module) => module.id), cert
   failures.push('certified-module-missing-certificate:' + id);
 }
 
-const trackedPaths = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
-  .split('\0')
-  .filter(Boolean)
-  .filter((path) =>
-    /^(app|lib|src|vendor)\//.test(path) ||
-    ['config/capability-inventory.json', 'config/module-certification-contract.json'].includes(path),
-  )
-  .filter((path) => /\.(?:c|m)?(?:js|jsx|ts|tsx|json|css)$/.test(path));
+const trackedPaths = git('ls-files','-z','--cached','--others','--exclude-standard','--',
+  'app','lib','src','vendor','config','scripts','tests','.github','supabase','package.json','package-lock.json','tsconfig.json')
+  .split('\0').filter(Boolean);
 const sourceRows = trackedPaths.map((path) => ({
   path: path.split(sep).join('/'),
   hash: sha256(readFileSync(join(root, path))),
 }));
-const sourceTreeFingerprint = hashRows(sourceRows);
+// Keep the ledger in the full audit, outside implementation fingerprints.
+const sourceTreeFingerprint = hashRows(sourceRows.filter(row => row.path !== ledgerPath));
 
+// Pin each standalone contract's own success line. An unrelated PASS is insufficient.
+const completionLines = {
+  "scripts/certify-blockers.mjs": "Exact Calendar, People and Discovery source/evidence verified",
+  "scripts/test-canonical-ctp-intake.mjs": "PASS canonical-ctp-intake-contract",
+  "scripts/test-capability-standard.mjs": "EA Capability Standard / Run 1 OK",
+  "scripts/test-ctp-approve-reveal.mjs": "CTP approve/reveal checks: PASS",
+  "scripts/test-ctp-portal-asset-gallery.mjs": "CTP portal asset gallery checks: PASS",
+  "scripts/test-ctp-portal-bi.mjs": "CTP portal BI checks: PASS",
+  "scripts/test-ctp-portal-documents.mjs": "CTP portal documents checks: PASS",
+  "scripts/test-event-hub-mandatory-cert.mjs": "PASS event-hub-mandatory-cert",
+  "scripts/test-factory-build-verification-gates.mjs": "factory build verification gates: PASS",
+  "scripts/test-guide-orchestration.mjs": "All guide orchestration contracts passed.",
+  "scripts/test-modular-assembly-run2.ts": "EA Modular Assembly Run 2 OK",
+  "scripts/test-modular-assembly-run3.ts": "EA Modular Assembly Run 3 OK",
+  "scripts/test-modular-assembly-run4.ts": "EA Modular Assembly Run 4 OK",
+  "scripts/test-online-academy-chassis.mjs": "online academy chassis option ok",
+  "scripts/test-organization-workspace-config.mjs": "PASS: test-organization-workspace-config",
+  "scripts/test-portal-applications-cert.mjs": "PASS portal-applications-cert",
+  "scripts/test-portal-hub-realism.mjs": "Portal hub realism (S4) contract checks passed.",
+  "scripts/test-portal-intake-cert.mjs": "PASS portal-intake-cert",
+  "scripts/test-portal-reports-cert.mjs": "PASS portal-reports-cert",
+  "scripts/test-portal-scheduling-cert.mjs": "PASS portal-scheduling-cert",
+  "scripts/test-recovery-certification-contract.mjs": "Recovery Run 3 certification contract: PASS",
+  "scripts/test-recovery-monitoring-contract.mjs": "Recovery monitoring contract passed (12/12).",
+  "scripts/test-simplifi-orb-outcome-states-contract.mjs": "PASS simplifi-orb-outcome-states-contract",
+  "scripts/test-simplifi-os-foundation.mjs": "OK simplifi-os foundation contract",
+  "scripts/test-simplifi-os-phase1-ask-intel.mjs": "OK simplifi-os phase1 ask+intel contract",
+  "scripts/test-simplifi-p0-capture-success.mjs": "OK simplifi P0 capture-success + intelligence surface contract",
+  "scripts/test-tenant-release-safety.mjs": "EA Tenant Release Safety: PASS",
+  "scripts/test-tenant-safety.mjs": "Tenant safety checks passed.",
+  "scripts/test-website-publish-gate.mjs": "PASS website-publish-gate-contract"
+};
+function standaloneComplete(path, stdout) {
+  if (path !== 'scripts/test-blockers-ui.mjs') {
+    return Boolean(completionLines[path]) && stdout.split(/\r?\n/).includes(completionLines[path]);
+  }
+  try {
+    const {status, proof} = JSON.parse(stdout);
+    return status === 'PASS' && proof.length === 6 &&
+      ['calendar','people','discovery'].every(module => [390,1440].every(width =>
+        proof.some(row => row.module === module && row.width === width && row.render === true &&
+          row.submit === true && row.overflow === false && row.pageErrors === 0)));
+  } catch { return false; }
+}
 const testResults = {};
 for (const path of [...uniqueTests].sort()) {
   if (!existsSync(join(root, path))) {
@@ -94,6 +158,8 @@ for (const path of [...uniqueTests].sort()) {
   const args = /\.(?:ts|tsx|mts|cts)$/.test(path)
     ? ['--import', 'tsx', path]
     : [path];
+  const nodeSuite = path === 'tests/blockers-certified.test.mts';
+  if (nodeSuite) args.unshift('--test', '--test-reporter=tap');
   const startedAt = Date.now();
   const result = spawnSync(process.execPath, args, {
     cwd: root,
@@ -103,8 +169,17 @@ for (const path of [...uniqueTests].sort()) {
     env: process.env,
   });
   const output = (result.stdout ?? '') + '\n' + (result.stderr ?? '');
+  const metric = name => Number(output.match(new RegExp('^# '+name+' (\\d+)\\s*$','m'))?.[1] ?? -1);
+  const counts = nodeSuite ? Object.fromEntries(['tests','pass','fail','skipped','todo','cancelled'].map(k => [k,metric(k)])) : null;
+  // Standalone contracts emit completion markers, not individual assertion totals.
+  const complete = nodeSuite
+    ? counts.tests === 19 && counts.pass === 19 && counts.fail === 0 && counts.skipped === 0 && counts.todo === 0 && counts.cancelled === 0
+    : standaloneComplete(path, result.stdout ?? '');
+  const skipped = nodeSuite ? counts.skipped > 0 || counts.todo > 0 : /^(?:ok|not ok)\b.*#\s*(?:skip|todo)\b/im.test(output);
   testResults[path] = {
-    status: result.error ? 'runner-error' : result.status === 0 ? 'passed' : 'failed',
+    status: result.error ? 'runner-error' : result.status === 0 && complete && !skipped ? 'passed' : 'failed',
+    counts, complete, skipped, completionLine: completionLines[path] ?? null, command: ['node', ...args],
+    diagnostic: output.match(/Cannot find (?:package|module) '[\w@./-]+'|calendar:source changed|AssertionError|ERR_MODULE_NOT_FOUND/)?.[0] ?? null,
     exitCode: result.status ?? null,
     signal: result.signal ?? null,
     durationMs: Date.now() - startedAt,
@@ -113,14 +188,7 @@ for (const path of [...uniqueTests].sort()) {
     errorCode: result.error?.code ?? null,
   };
   if (testResults[path].status !== 'passed') {
-    const diagnosticLines = output.split(/\r?\n/)
-      .filter((line) => /FAIL|AssertionError|Error:|not ok|missing|expected|cannot find|timeout/i.test(line))
-      .slice(-16);
-    const diagnostics = diagnosticLines.join('\n').slice(-2400);
-    const outputTail = output.trim().slice(-1800);
-    console.error(`[evidence-test-failed] ${path} (exit=${result.status ?? 'null'}, code=${result.error?.code ?? 'none'})`);
-    if (diagnostics) console.error(diagnostics);
-    if (outputTail) console.error('[evidence-test-output-tail]\n' + outputTail);
+    console.error('[evidence-test-failed]', path, testResults[path].diagnostic);
   }
 }
 
@@ -143,8 +211,13 @@ const modules = certifiedModules.map((module) => {
   const moduleTestResults = [...moduleTests].sort().map((path) => ({ path, ...(testResults[path] ?? { status: 'missing-file' }) }));
   const evidenceByClassIsExplicit =
     certificate?.evidenceClassTests &&
+    Object.keys(certificate.evidenceClassTests).length === requiredClasses.length &&
+    Object.keys(certificate.evidence ?? {}).length === requiredClasses.length &&
     requiredClasses.every((evidenceClass) => Array.isArray(certificate.evidenceClassTests[evidenceClass]) &&
-      certificate.evidenceClassTests[evidenceClass].length > 0);
+      certificate.evidenceClassTests[evidenceClass].length > 0 &&
+      !duplicates(certificate.evidenceClassTests[evidenceClass]).length &&
+      JSON.stringify([...certificate.evidenceClassTests[evidenceClass]].sort()) ===
+        JSON.stringify(classBindings[evidenceClass].map(({path}) => path).sort()));
   // The Calendar, People, and Discovery certificates predate this runner and
   // carry an explicit source-file boundary verified by scripts/certify-blockers.mjs.
   const moduleSourceFingerprint = certificate?.sourceFiles?.length
@@ -171,16 +244,15 @@ const modules = certifiedModules.map((module) => {
       ].map((path) => [path, sha256(readFileSync(join(root, path)))])))
     : sha256(JSON.stringify({
         requiredClasses,
-        classBindings,
-        tests: moduleTestResults.map(({ path, status, exitCode, sourceHash, outputFingerprint }) =>
-          ({ path, status, exitCode, sourceHash, outputFingerprint })),
+        classBindings: Object.fromEntries(requiredClasses.map(key => [key,classBindings[key].map(({path})=>path)])),
+        tests: moduleTestResults.map(({ path, sourceHash }) => ({ path, sourceHash })),
       }));
   const blockers = [];
   if (!certificate) blockers.push('missing-certificate');
   if (certificate?.status !== 'certified') blockers.push('certificate-status-not-certified');
   if (certificate?.moduleVersion !== module.version) blockers.push('module-version-mismatch');
   if (!/^[a-f0-9]{40}$/i.test(certificate?.sourceCommit ?? '')) blockers.push('missing-or-invalid-source-commit');
-  if (certificate?.sourceCommit !== sourceCommit) blockers.push('source-commit-mismatch');
+  if (certificate?.sourceCommit !== implementationCommit) blockers.push('source-commit-mismatch');
   if (!/^[a-f0-9]{64}$/i.test(certificate?.sourceFingerprint ?? '')) blockers.push('missing-or-placeholder-source-fingerprint');
   if (certificate?.sourceFingerprint !== moduleSourceFingerprint) blockers.push('source-fingerprint-mismatch');
   if (!/^[a-f0-9]{64}$/i.test(certificate?.evidenceFingerprint ?? '')) blockers.push('missing-or-placeholder-evidence-fingerprint');
@@ -194,7 +266,9 @@ const modules = certifiedModules.map((module) => {
     assemblyStatus: module.assemblyStatus,
     legacyCertificateStatus: certificate?.status ?? 'missing',
     sourceFingerprint: moduleSourceFingerprint,
-    evidenceFingerprint,
+    evidenceFingerprint, // Output fingerprints stay in per-run testResults.
+    bindingFingerprint: sha256(JSON.stringify([implementationTree,sourceTreeFingerprint,module.id,
+      requiredClasses.map(key => [key,classBindings[key].map(({path}) => [path,testResults[path]?.sourceHash])])])),
     evidenceClasses: Object.fromEntries(requiredClasses.map((evidenceClass) => [
       evidenceClass,
       {
@@ -209,8 +283,14 @@ const modules = certifiedModules.map((module) => {
   };
 });
 
+if (dirty() || git('rev-parse','HEAD') !== sourceCommit ||
+    sourceRows.some(({path,hash}) => !existsSync(path) || sha256(readFileSync(path)) !== hash)) failures.push('source:changed-or-dirty-after');
+if (failures.length) for (const module of modules) {
+  module.status = 'BLOCKED';
+  module.blockers.push('global-evidence-failure');
+}
 const report = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   generatedAt: new Date().toISOString(),
   workflow: {
     runId: process.env.GITHUB_RUN_ID ?? null,
@@ -220,8 +300,9 @@ const report = {
   source: {
     repository: process.env.GITHUB_REPOSITORY ?? 'TheArchitect1111/ea-payments',
     commit: sourceCommit,
+    implementationCommit, implementationTree, ledgerOnlyFollowup: Boolean(detached),
     branch: process.env.GITHUB_REF_NAME ?? null,
-    dirty: execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim().length > 0,
+    dirty: dirty(), gitTree, sourceRows,
     sourceTreeFingerprint,
     sourceFileCount: sourceRows.length,
   },
@@ -249,9 +330,10 @@ const report = {
   failures,
 };
 
-const outputPath = join(root, 'artifacts/lego-certification/latest.json');
+const bytes = JSON.stringify(report, null, 2) + '\n';
+const outputPath = join(root, 'artifacts/lego-certification', sourceCommit + '-' + sha256(bytes) + '.json');
 mkdirSync(dirname(outputPath), { recursive: true });
-writeFileSync(outputPath, JSON.stringify(report, null, 2) + '\n');
+writeFileSync(outputPath, bytes, {flag:'wx'});
 console.log(JSON.stringify({
   status: report.status,
   sourceCommit,
@@ -260,6 +342,8 @@ console.log(JSON.stringify({
   blocked: modules.filter((module) => module.status === 'BLOCKED').length,
   tests: report.testSummary,
   reportPath: relative(root, outputPath),
+  // Candidate fingerprints are not certificates; strict execution fails unless every test passes and the ledger matches.
+  candidateBindings: modules.map(({moduleId,sourceFingerprint,evidenceFingerprint,blockers})=>({moduleId,sourceFingerprint,evidenceFingerprint,blockers})),
 }, null, 2));
 
 if (process.argv.includes('--strict') && report.status !== 'PASS') process.exit(1);

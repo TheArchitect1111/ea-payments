@@ -17,7 +17,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const analytics = campaign.analytics ?? emptyCampaignAnalytics(campaign.strategy.platforms);
   const products = campaign.architecture.products.map((product) => ({
     productName: product.name,
-    ...(analytics.byProduct?.find((item) => item.productId === product.id) ?? { productId: product.id, linkClicks: 0, ctpStarts: 0, ctpCompletions: 0 }),
+    ...(analytics.byProduct?.find((item) => item.productId === product.id) ?? { linkClicks: 0, ctpStarts: 0, ctpCompletions: 0 }),
+    productId: product.id,
   }));
   return NextResponse.json({ ok: true, analytics, performance: campaignPerformance(analytics), products });
 }
