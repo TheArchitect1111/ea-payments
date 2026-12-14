@@ -1,0 +1,40 @@
+name: EA Run 3 · isolated recovery and rollback
+on:
+  push:
+    branches: [ea/run3-recovery-20261214]
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Restore isolated Airtable snapshot and verify all values
+        env:
+          EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
+          AIRTABLE_API_KEY: ${{ secrets.AIRTABLE_API_KEY }}
+        run: python3 scripts/final-launch/run3-restore.py
+      - name: Actual local rollback and existing fail-closed contracts
+        if: always()
+        run: |
+          set -eo pipefail
+          mkdir -p artifacts/run3-recovery
+          node --import tsx scripts/final-launch/run3-rollback.mts
+          node --import tsx scripts/test-recovery-certification.ts
+          node --import tsx scripts/test-recovery-orchestrator.ts
+          node scripts/test-recovery-monitoring-contract.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ea-run3-recovery-${{ github.sha }}
+          path: artifacts/run3-recovery
+          if-no-files-found: error
+          retention-days: 30
