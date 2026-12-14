@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { guardBrick } from '@/lib/bricks/access';
 import { z } from 'zod';
 import { guardPortalApi,portalApiUnauthorized,portalTenant } from '@/lib/api/portal-route';
 import { FinalKind,readFinal,listFinal,saveFinal,transitionFinal,generateFinal } from '@/lib/bricks/final-family';
@@ -11,10 +12,12 @@ async function context(req:NextRequest,kind:string){
  const k=FinalKind.safeParse(kind);if(!k.success)return {error:Response.json({error:'Invalid module'},{status:400})} as const;
  const slug=portalTenant(a.session).portalSlug;
  if(!slug)return {error:Response.json({error:'Tenant required'},{status:403})} as const;
+ const authorized=await guardBrick(req,slug,k.data);
+ if(!authorized.ok)return {error:authorized.response} as const;
  const initial=slug.startsWith('amanda-catherine')?null:await portalFinalDefault(slug,k.data);
- if(!initial)return {error:Response.json({error:'Module unavailable'},{status:404})} as const;
- return {tenant:{organizationId:initial.organizationId,portalSlug:slug},kind:k.data,
- email:String(a.session.email||'').trim().toLowerCase(),role:['staff','admin','owner'].includes(a.session.role ?? '')?'staff' as const:'member' as const} as const;
+ if(!initial||initial.organizationId!==authorized.tenant.organizationId)return {error:Response.json({error:'Module unavailable'},{status:404})} as const;
+ return {tenant:authorized.tenant,kind:k.data,
+ email:String(authorized.session.email||'').trim().toLowerCase(),role:['staff','manager','admin','owner'].includes(authorized.session.role ?? '')?'staff' as const:'member' as const} as const;
 }
 export async function GET(req:NextRequest){
  const c=await context(req,req.nextUrl.searchParams.get('kind')||'');

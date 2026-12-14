@@ -17,6 +17,7 @@ const durable=`import {createHash} from 'node:crypto';
  if(row.organizationId!==t.organizationId||row.portalSlug!==t.portalSlug)throw Error('Tenant mismatch');
  s.rows.set(id,structuredClone(row));s.writes.set(id,(s.writes.get(id)||0)+1);return row;}`;
 const mocks:Record<string,string>={
+ '@/lib/bricks/access':"export async function guardBrick(req,slug,kind,min){const s=globalThis.__contentHttp;if(min==='staff'&&s.role!=='staff')return {ok:false,response:Response.json({error:'Denied'},{status:403})};return {ok:true,tenant:{organizationId:slug==='tenant-content'?'recONE123':'recTWO456',portalSlug:slug},session:{slug,role:s.role}};}",
  '@/lib/bricks/durable':durable,'./durable':durable,
  '@/lib/modules/tenant-install':"export async function loadTenantInstall(org){return {organizationId:org,portalSlug:org==='recONE123'?'tenant-content':'another',state:'installed',admitted:['documents','resources','dashboard','reports']};}",
  '@/lib/api/portal-route':"export async function guardPortalApi(){const s=globalThis.__contentHttp;return {ok:true,session:{role:s.role,slug:s.slug}};}export function portalTenant(s){return {portalSlug:s.slug};}export function portalApiUnauthorized(){return Response.json({error:'No access'},{status:401});}",

@@ -1,0 +1,42 @@
+name: EA Run 1 · isolated portal repair verification
+on:
+  push:
+    branches: [ea/run1-portal-isolated-20261214]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Execute actual session and module handlers against disposable local provider
+        run: |
+          set -eo pipefail
+          mkdir -p artifacts/run1-isolated
+          git rev-parse HEAD > artifacts/run1-isolated/commit.txt
+          node --import tsx --test tests/run1-local-portal.test.mts 2>&1 | tee artifacts/run1-isolated/local-integration.log
+      - name: Existing affected route regressions
+        if: always()
+        run: |
+          set -eo pipefail
+          mkdir -p artifacts/run1-isolated
+          npm run test:final-nine-http 2>&1 | tee artifacts/run1-isolated/final-nine-http.log
+          npm run test:content-http 2>&1 | tee artifacts/run1-isolated/content-http.log
+          npm run test:final-nine 2>&1 | tee artifacts/run1-isolated/final-nine.log
+          npm run test:content-family 2>&1 | tee artifacts/run1-isolated/content-family.log
+          npm run test:remaining-bricks 2>&1 | tee artifacts/run1-isolated/remaining-bricks.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ea-run1-isolated-${{ github.sha }}
+          path: artifacts/run1-isolated
+          if-no-files-found: error
+          retention-days: 30
