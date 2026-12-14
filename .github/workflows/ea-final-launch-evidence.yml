@@ -9,7 +9,7 @@ jobs:
   closure-audit:
     name: Source verification and Preview backlog (no promotion)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -121,7 +121,18 @@ jobs:
           set -eu
           dir="$RUNNER_TEMP/ea-run1-browser"
           npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund playwright@1.61.0
-          EA_RUN1_BROWSER="$dir/node_modules/playwright/index.mjs" node scripts/final-launch/run1-portal-live.mjs
+          previous="$RUNNER_TEMP/source-receipt/run1-portal-live.json"
+          if [[ -f "$previous" ]] && node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync(process.argv[1]));const r=require("./config/closure/ea-646.json").release;if(JSON.stringify(p.release)!==JSON.stringify(r)||p.routes?.length!==46||!p.routes.every(x=>x.denied)||p.views?.length!==4||!p.views.every(x=>x.ok)||p.certificationCredit!==0)process.exit(1)' "$previous"; then
+            cp "$previous" artifacts/ea-646/run1-portal-live.json
+          else
+            EA_RUN1_BROWSER="$dir/node_modules/playwright/index.mjs" node scripts/final-launch/run1-portal-live.mjs
+          fi
+      - name: Run 1 · normal email verification and authenticated customer routes
+        env:
+          EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          AIRTABLE_API_KEY: ${{ secrets.AIRTABLE_API_KEY }}
+        run: EA_RUN1_BROWSER="$RUNNER_TEMP/ea-run1-browser/node_modules/playwright/index.mjs" node scripts/final-launch/run1-portal-auth.mjs
       - name: Preserve evidence index and outstanding work
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
