@@ -1,3 +1,5 @@
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
 import {mkdtempSync,writeFileSync,rmSync,mkdirSync} from 'node:fs';
@@ -46,5 +48,11 @@ try {
  seal(manifest);writeFileSync(join(root,'manifest.sig'),Buffer.alloc(64));assert.throws(()=>verifyBundle(args),/untrusted or altered/);count++;
  seal(manifest);const foreign=generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'pem'});assert.throws(()=>verifyBundle({...args,publicKey:foreign}),/untrusted or altered/);count++;
  seal(manifest);const path=manifest.cells['alpha/module/dashboard'].checks['route-render'].path;writeFileSync(join(root,path),'tampered');assert.throws(()=>verifyBundle(args),/evidence digest mismatch/);count++;
+ seal(manifest);
+ assert.throws(()=>verifyBundle({...args,publicKey:privateKey.export({format:'pem',type:'pkcs8'})}),/expected public/);count++;
+ const nested=join(root,'..review.pem');
+ writeFileSync(nested,args.publicKey);
+ const result=spawnSync(process.execPath,[fileURLToPath(new URL('./verify-operational-evidence.mjs',import.meta.url)),'--bundle',root,'--trusted-key',nested],{encoding:'utf8'});
+ assert.equal(result.status,1);assert.match(result.stderr,/outside evidence bundle/);count++;
  console.log('PASS '+count+' verifier fixture tests. No hosted acceptance or production authorization claimed.');
 }finally{rmSync(root,{recursive:true,force:true});}

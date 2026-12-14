@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {createHash,createPublicKey,verify} from 'node:crypto';
 import {readFileSync,realpathSync,statSync} from 'node:fs';
-import {resolve,relative,isAbsolute} from 'node:path';
+import {resolve,relative,isAbsolute,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 
@@ -51,6 +51,7 @@ export function verifyBundle({directory,publicKey,expectedCommit,expectedOrigin,
  check(expectedProjects.alpha!==expectedProjects.beta,'projects must be distinct');
  const root=realpathSync(directory);
  const manifest=strictFile(root,'manifest.json'), sig=strictFile(root,'manifest.sig');
+ check(/^-----BEGIN PUBLIC KEY-----/.test(String(publicKey)),'expected public verification key');
  const key=createPublicKey(publicKey);
  check(key.asymmetricKeyType==='ed25519'&&sig.length===64&&verify(null,manifest,key,sig),'untrusted or altered manifest signature');
  const m=JSON.parse(manifest.toString('utf8'));
@@ -87,7 +88,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const {values:v}=parseArgs({options:{bundle:{type:'string'},'trusted-key':{type:'string'},commit:{type:'string'},tree:{type:'string'},origin:{type:'string'},deployment:{type:'string'},'alpha-project':{type:'string'},'beta-project':{type:'string'},'alpha-delivery-sha':{type:'string'},'beta-delivery-sha':{type:'string'}}});
   check(v.bundle&&v['trusted-key'],'bundle and independently provisioned trusted key are required');
   const bundleRoot=realpathSync(v.bundle), keyPath=realpathSync(v['trusted-key']), rel=relative(bundleRoot,keyPath);
-  check(rel.startsWith('..')||isAbsolute(rel),'trusted key must be outside evidence bundle');
+  check(rel==='..'||rel.startsWith('..'+sep)||isAbsolute(rel),'trusted key must be outside evidence bundle');
   console.log(JSON.stringify(verifyBundle({directory:bundleRoot,publicKey:readFileSync(keyPath),expectedCommit:v.commit,expectedTree:v.tree,expectedOrigin:v.origin,expectedDeployment:v.deployment,expectedProjects:{alpha:v['alpha-project'],beta:v['beta-project']},expectedDeliveryHashes:{alpha:v['alpha-delivery-sha'],beta:v['beta-delivery-sha']}}),null,2));
  }catch(e){console.error('RELEASE EVIDENCE BLOCKED: '+e.message);process.exitCode=1;}
 }
