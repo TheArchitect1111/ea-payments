@@ -1,4 +1,4 @@
-import { ClientChecks } from '../../client-checks';
+import { ClientChecks } from '@/app/factory-preview/client-checks';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { readFactoryPreviewClientDelivery } from '@/lib/factory-preview-client-delivery';
