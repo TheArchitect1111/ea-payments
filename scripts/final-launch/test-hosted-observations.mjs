@@ -26,3 +26,33 @@ const obs=await publicObservation(r,async(url,init)=>{assert.equal(url,r.origin+
 assert.equal(obs.classification,'HTTP_401_DENIAL');assert.equal(obs.certificationCredit,0);
 assert.equal((await publicObservation(r,async()=>{throw Error('network')})).classification,'TRANSPORT_UNAVAILABLE');
 console.log('PASS 23 canonical routes, 46 tenant paths, exact build, role isolation, rendering checks, read-only anonymous admission and zero certification credit');
+
+import {admissible,observeProtected} from './protected-preflight.mjs';
+const approved={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'TheArchitect1111/ea-payments',GITHUB_REF:'refs/heads/ea/final-launch-evidence-20261213',EA_CERTIFICATION_RUN_ENABLED:'true',VERCEL_AUTOMATION_BYPASS_SECRET:'synthetic-fixture-not-a-credential'};
+assert(admissible(r,approved));assert(!admissible({...r,origin:'https://example.invalid'},approved));assert(!admissible(r,{...approved,EA_CERTIFICATION_RUN_ENABLED:'false'}));
+let attempts=0;
+const never=async()=>{attempts++;throw Error('must not fetch')};
+assert.equal((await observeProtected(r,{...approved,VERCEL_AUTOMATION_BYPASS_SECRET:''},never)).reason,'EXISTING_AUTOMATION_CREDENTIAL_UNAVAILABLE');
+assert.equal((await observeProtected(r,{...approved,GITHUB_REF:'refs/heads/main'},never)).reason,'OUTSIDE_EXISTING_AUTHORIZED_CI_SCOPE');
+assert.equal(attempts,0);
+const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json'}});
+const wrong=await observeProtected(r,approved,async()=>{attempts++;return json({commitSha:r.commit,branch:'ea/final-release-preview-20261205',environment:'production'})});
+assert.equal(wrong.reason,'EXACT_PREVIEW_NOT_ESTABLISHED');assert.equal(attempts,1);
+attempts=0;let checkpoints=0;
+const observed=await observeProtected(r,approved,async(url,init)=>{
+ attempts++;assert.equal(new URL(url).origin,r.origin);assert.equal(init.method,'GET');assert.equal(init.redirect,'manual');assert.equal(init.headers['x-vercel-protection-bypass'],approved.VERCEL_AUTOMATION_BYPASS_SECRET);assert(!init.headers.cookie&&!init.headers.authorization);
+ const path=new URL(url).pathname;
+ if(path==='/api/ops/build-info')return json({commitSha:r.commit,branch:'ea/final-release-preview-20261205',environment:'preview'});
+ if(path==='/api/health/factory-preview')return json({ready:true,check:'factory-preview-storage'});
+ if(path==='/api/checkout/subscription')return json({testKey:true,testApi:false,generalMode:'test',webhookConfigured:true,isolatedStore:true,storeAccess:true,storage:{credentialScopeVerified:true},certificationCheckoutScope:false});
+ if(path==='/api/factory-preview/session')return json({error:'Preview sign-in required.'},401);
+ if(path==='/api/auth/whoami')return json({authenticated:false},401);
+ if(path.endsWith('/delivery'))return json({error:'Preview MFA sign-in required.'},401);
+ if(path==='/api/connect/qr')return new Response('<svg><path d="M0 0"/></svg>',{headers:{'content-type':'image/svg+xml'}});
+ throw Error('unexpected route');
+},()=>checkpoints++);
+assert.equal(attempts,8);assert.equal(observed.observations.length,8);
+assert.equal(observed.observations.filter(x=>x.outcome==='OBSERVED_PASS').length,7);
+assert.equal(observed.observations.find(x=>x.name==='stripe-and-airtable-sandbox').outcome,'BLOCKED');
+assert.equal(observed.productionAuthorized,false);assert.equal(observed.certificationCredit,0);assert.equal(checkpoints,9);assert(!JSON.stringify(observed).includes(approved.VERCEL_AUTOMATION_BYPASS_SECRET));
+console.log('PASS authorized protected read-only producer: exact deployment, no session minting, no redirects, independent lane continuation, sanitized evidence, zero certification credit');

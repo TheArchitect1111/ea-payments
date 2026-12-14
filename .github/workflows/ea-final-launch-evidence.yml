@@ -50,8 +50,6 @@ jobs:
           release=$(node -p "require('./config/closure/ea-646.json').release.commit")
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "ea-operational-$release" --dir "$RUNNER_TEMP/bundle"
           printf '%s\n' "$REVIEW_KEY" > "$RUNNER_TEMP/reviewer.pem"
-      - name: Observe actual protected Preview admission (no credentials)
-        run: node scripts/final-launch/hosted-observations.mjs --public
       - name: Run 2 and Run 4 · Evaluate and persist the decision
         if: always()
         run: |
@@ -64,6 +62,12 @@ jobs:
             args+=(--prior-source "$RUNNER_TEMP/source-receipt")
           fi
           node scripts/final-launch/run-closure.mjs --plan "${args[@]}"
+      - name: Execute authorized protected Preview read-only checks
+        if: always()
+        env:
+          EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/final-launch/protected-preflight.mjs
       - name: Preserve evidence index and outstanding work
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
