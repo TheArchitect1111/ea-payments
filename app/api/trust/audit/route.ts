@@ -1,14 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getLegalAuditHistory } from '@/lib/trust-engine/audit';
+import { requirePortalSessionFromRequest } from '@/lib/auth/resolve-portal-session';
 
 export const dynamic = 'force-dynamic';
 
-/** GET /api/trust/audit?organizationId=&userId=&limit= */
+/** Customer audit access is scoped to server-resolved identity. Admin access uses the admin legal API. */
 export async function GET(req: NextRequest) {
-  const organizationId = req.nextUrl.searchParams.get('organizationId') || undefined;
-  const userId = req.nextUrl.searchParams.get('userId') || undefined;
-  const clientId = req.nextUrl.searchParams.get('clientId') || undefined;
-  const limit = Number(req.nextUrl.searchParams.get('limit') || 50);
-  const events = await getLegalAuditHistory({ organizationId, userId, clientId, limit });
-  return NextResponse.json({ ok: true, events });
+  const session = await requirePortalSessionFromRequest(req, { realm: 'portal' })
+    ?? await requirePortalSessionFromRequest(req, { realm: 'simplifi' });
+  if (!session?.slug || !session.orgId || !session.sub) {
+    return NextResponse.json({ ok: false, error: 'Authentication required' }, { status: 401 });
+  }
+  const clientId = `portal_${session.slug}`;
+  const query = req.nextUrl.searchParams;
+  if ((query.has('clientId') && query.get('clientId') !== clientId)
+    || (query.has('organizationId') && query.get('organizationId') !== session.orgId)
+    || (query.has('userId') && query.get('userId') !== session.sub)) {
+    return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
+  }
+  const requested = Number(query.get('limit') || 50);
+  const limit = Number.isFinite(requested) ? Math.max(1, Math.min(100, Math.floor(requested))) : 50;
+  const events = await getLegalAuditHistory({ organizationId: session.orgId, clientId, userId: session.sub, limit });
+  return NextResponse.json({ ok: true, events: events.filter(event => event.organizationId === session.orgId && event.userId === session.sub && event.metadata?.clientId === clientId) }, { headers: { 'Cache-Control': 'no-store' } });
 }
