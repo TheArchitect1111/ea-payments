@@ -80,11 +80,33 @@ jobs:
           else
             node scripts/final-launch/protected-preflight.mjs
           fi
+      - name: Decode actual protected Preview QR image independently
+        if: always()
+        env:
+          EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -eu
+          previous="$RUNNER_TEMP/source-receipt"
+          if [[ -f "$previous/qr-decode.json" && -f "$previous/qr-decode.png" && -f "$previous/expected-head" ]] &&
+            git diff --quiet "$(cat "$previous/expected-head")" HEAD -- scripts/final-launch/qr-decode.mjs scripts/final-launch/protected-preflight.mjs config/closure/ea-646.json &&
+            node -e 'const fs=require("node:fs"),c=require("node:crypto");const p=JSON.parse(fs.readFileSync(process.argv[1]));const r=require("./config/closure/ea-646.json").release;if(p.scope!=="unsigned-hosted-qr-decode"||p.status!=="OBSERVED_PASS"||JSON.stringify(p.release)!==JSON.stringify(r)||p.decodedDestination!=="https://example.invalid/ea-646"||p.certificationCredit!==0||p.productionAuthorized!==false||p.imageSha256!==c.createHash("sha256").update(fs.readFileSync(process.argv[2])).digest("hex"))process.exit(1)' "$previous/qr-decode.json" "$previous/qr-decode.png"; then
+            mkdir -p artifacts/ea-646
+            cp "$previous/qr-decode.json" "$previous/qr-decode.png" artifacts/ea-646/
+            echo 'Retained verified QR decoding observation and image.'
+          else
+            if ! command -v zbarimg >/dev/null; then
+              timeout 90s sudo apt-get install -y -qq zbar-tools || echo 'Independent decoder installation unavailable.'
+            fi
+            node scripts/final-launch/qr-decode.mjs
+          fi
       - name: Preserve evidence index and outstanding work
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ea-646-closure-${{ github.sha }}-${{ github.run_attempt }}
-          path: artifacts/ea-646/*.json
+          path: |
+            artifacts/ea-646/*.json
+            artifacts/ea-646/qr-decode.png
           if-no-files-found: error
           retention-days: 30

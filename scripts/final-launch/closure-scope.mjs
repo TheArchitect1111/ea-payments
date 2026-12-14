@@ -9,7 +9,7 @@ export const tasks=[
  {id:'connect',inputs:[...['certification-scope','core','repository','preview-db'].map(f=>connect+f+'.mjs'),dir+'check-connect-scope.mjs'],script:dir+'check-connect-scope.mjs'},
  {id:'sign-in',inputs:[client+'sign-in/sign-in-form.tsx',dir+'sign-in-fixtures.mjs'],script:dir+'sign-in-fixtures.mjs'},
  {id:'browser',inputs:[client+'run-client-checks.mjs',client+'client-checks.tsx',client+'delivery/[slug]/[projectId]/page.tsx',dir+'client-browser-fixtures.cjs',dir+'client-acceptance.mjs','config/closure/ea-646.json'],script:dir+'client-browser-fixtures.cjs'},
- {id:'hosted-adapter',inputs:[dir+'hosted-observations.mjs',dir+'protected-preflight.mjs',dir+'test-hosted-observations.mjs','lib/modules/registry.ts','config/closure/ea-646.json'],script:dir+'test-hosted-observations.mjs'},
+ {id:'hosted-adapter',inputs:[dir+'hosted-observations.mjs',dir+'protected-preflight.mjs',dir+'qr-decode.mjs',dir+'test-hosted-observations.mjs','lib/modules/registry.ts','config/closure/ea-646.json'],script:dir+'test-hosted-observations.mjs'},
  {id:'closure',inputs:['lib/ea-principal/closure.mjs','config/closure/ea-646.json',dir+'closure-scope.mjs',dir+'run-closure.mjs',dir+'test-closure.mjs',dir+'verify-operational-evidence.mjs'],script:dir+'test-closure.mjs'}
 ];
 export function requirements(id){
