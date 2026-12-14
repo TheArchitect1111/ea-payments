@@ -8,7 +8,7 @@ const state = db as any;
 const mocks = { ...baseMocks,
   '@/lib/admin-session-guard': `export async function requireAdminActionFromRequest(){globalThis.__chassisTest.authCalls++;return {ok:globalThis.__chassisTest.admin};}export const requireAdminSessionFromRequest=requireAdminActionFromRequest;export function adminAuthJsonError(){return Response.json({error:'Admin required'},{status:401});}`,
   '@/lib/api/portal-route': baseMocks['@/lib/api/portal-route'] + `export async function guardPortalApiCookie(){return {ok:false,status:401,error:'Unauthorized'};}`,
-  '@/lib/memberships': `export async function findMembership(){return globalThis.__chassisTest.member?{status:'active',role:globalThis.__chassisTest.role}:null;}`,
+  '@/lib/memberships': `export async function findMembership(email,org){return globalThis.__chassisTest.member?{organizationId:org,userEmail:email,status:'active',role:globalThis.__chassisTest.role}:null;}`,
   '@/lib/modules/portal-modules': `export async function isModuleEnabled({orgId,moduleId}){return globalThis.__chassisTest.entitlements.some(e=>e.organizationId===orgId&&e.moduleId===moduleId&&e.status==='active');}`,
   '@/lib/ea-auth-email': `export async function sendAuthEmail(message){const d=globalThis.__chassisTest;d.confirmations++;d.mail=message;return {ok:!d.mailFail};}`,
 };

@@ -9,7 +9,7 @@ import {NextRequest} from 'next/server.js';
 
 // This process can never be a hosted runtime or reach any real provider.
 assert(!process.env.VERCEL && !process.env.VERCEL_ENV && !process.env.AIRTABLE_API_KEY && !process.env.RESEND_API_KEY);
-process.env.NODE_ENV='test';
+(process.env as Record<string,string|undefined>).NODE_ENV='test';
 process.env.ADMIN_SESSION_SECRET=randomBytes(48).toString('hex');
 const root=mkdtempSync(join(tmpdir(),'ea-run1-'));
 const disk=join(root,'records.json');
@@ -42,7 +42,7 @@ let api:any;
 try {
  const b=await build({stdin:{contents:"export {signSession,verifySession,EA_PORTAL_COOKIE} from './lib/ea-portal-auth'; export {guardBrick} from './lib/bricks/access'; export {requireAssemblyPlan} from './lib/modules/assembly'; export {persistTenantInstall,loadTenantInstall} from './lib/modules/tenant-install'; export {installAdmittedModules} from './lib/bricks/module-install'; export {GET as getFinal,POST as postFinal} from './app/api/portal/final-bricks/route'; export {GET as getContent,POST as postContent} from './app/api/portal/content/route'; export {POST as upload} from './app/api/portal/content/upload/route'; export {GET as download} from './app/api/portal/content/download/route';",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',packages:'external',plugins:[{name:'isolated-provider-ports',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'js',resolveDir:process.cwd()}));}}]});
  writeFileSync(artifact,b.outputFiles[0].text);
- api=await import('./.run1-local-portal-bundle.mjs');
+ api=await import(new URL('./'+artifact.split('/').at(-1),import.meta.url).href);
 }finally{rmSync(artifact,{force:true})}
 const nativeFetch=globalThis.fetch;
 globalThis.fetch=async()=>{throw Error('External network forbidden in isolated Run 1')};

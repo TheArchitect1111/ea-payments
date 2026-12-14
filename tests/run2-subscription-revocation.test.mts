@@ -8,7 +8,7 @@ import {join} from 'node:path';
 // Real reconciliation, plan catalog, package sync, and portal module resolution.
 // Only provider I/O and unused server/UI dependencies are replaced by local ports.
 assert(!process.env.VERCEL_ENV&&!process.env.STRIPE_SECRET_KEY&&!process.env.AIRTABLE_API_KEY);
-process.env.NODE_ENV='production';
+(process.env as Record<string,string|undefined>).NODE_ENV='production';
 const dir=mkdtempSync(join(tmpdir(),'ea-run2-entitlement-'));
 const disk=join(dir,'rows.json');writeFileSync(disk,'[]');
 const state:any={disk,fail:false,drop:false,billingFail:false,billing:null,sequence:0};
@@ -33,7 +33,7 @@ const artifact='tests/.run2-subscription-revocation-bundle.mjs';
 let api:any;
 try{
  const b=await build({stdin:{contents:"export {applySubscriptionEntitlements,persistSubscriptionBilling,suspendAllSubscriptionEntitlements,handleSubscriptionLifecycle} from './lib/subscription-sync'; export {upsertEntitlement,listEntitlementsForOrg,syncPackageEntitlements} from './lib/entitlements'; export {ensurePackageEntitlements} from './lib/modules/ensure-package-entitlements'; export {resolveEnabledModuleIds} from './lib/modules/portal-modules'; export {getSubscriptionPlan} from './lib/subscription-catalog';",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',packages:'external',plugins:[{name:'local-ports',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path].replaceAll('\\\\','\\'),loader:'js',resolveDir:process.cwd()}));}}]});
- writeFileSync(artifact,b.outputFiles[0].text);api=await import('./.run2-subscription-revocation-bundle.mjs');
+ writeFileSync(artifact,b.outputFiles[0].text);api=await import(new URL('./'+artifact.split('/').at(-1),import.meta.url).href);
 }finally{rmSync(artifact,{force:true})}
 const nativeFetch=globalThis.fetch;globalThis.fetch=async()=>{throw Error('Network forbidden')};
 const org='recRUN2ALPHA',other='recRUN2BETA',slug='run2-alpha';
