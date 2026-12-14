@@ -1,3 +1,4 @@
+import { ClientChecks } from '../../client-checks';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { readFactoryPreviewClientDelivery } from '@/lib/factory-preview-client-delivery';
@@ -24,6 +25,12 @@ export default async function FactoryDeliveryPage({ params }: {
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
+      {process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL && process.env.VERCEL_DEPLOYMENT_ID &&
+        process.env.VERCEL_GIT_COMMIT_SHA && process.env.VERCEL_GIT_COMMIT_REF &&
+        ['ea/final-launch-evidence-20261213', 'ea/final-release-preview-20261205'].includes(process.env.VERCEL_GIT_COMMIT_REF) &&
+        ['alpha','beta'].some(name => slug === 'ea-factory-preview-' + name && projectId === 'proj-syn-' + name + '-bricks-20261212-e886edb4') &&
+        <ClientChecks origin={'https://' + process.env.VERCEL_URL} deployment={process.env.VERCEL_DEPLOYMENT_ID}
+          commit={process.env.VERCEL_GIT_COMMIT_SHA} branch={process.env.VERCEL_GIT_COMMIT_REF} />}
       <h1 className="mb-6 text-3xl font-semibold">{artifact.title}</h1>
       <p className="mb-8 text-sm">{artifact.report.sourceCount} delivered {artifact.report.sourceCount === 1 ? 'document' : 'documents'}</p>
       {artifact.documents.map((document) => (

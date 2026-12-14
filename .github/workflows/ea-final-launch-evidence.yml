@@ -19,3 +19,5 @@ jobs:
       - run: node scripts/final-launch/test-operational-evidence.mjs
       - run: node --check src/bricks/ea-connect-digital-cards/preview-db.mjs
       - run: node scripts/final-launch/check-connect-scope.mjs
+      - run: node scripts/final-launch/client-browser-fixtures.cjs
+      - run: node scripts/final-launch/sign-in-fixtures.mjs
