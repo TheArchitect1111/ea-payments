@@ -11,6 +11,7 @@ on:
       - 'config/module-certification-contract.json'
       - 'config/module-certification-evidence.json'
       - 'scripts/run-lego-certification-evidence.mjs'
+      - 'scripts/rehearse-lego-evidence-ledger.mjs'
       - 'scripts/test-lego-certification-contract.mjs'
       - '.github/workflows/lego-certification-evidence.yml'
   push:
@@ -24,6 +25,7 @@ on:
       - 'config/module-certification-contract.json'
       - 'config/module-certification-evidence.json'
       - 'scripts/run-lego-certification-evidence.mjs'
+      - 'scripts/rehearse-lego-evidence-ledger.mjs'
       - 'scripts/test-lego-certification-contract.mjs'
       - '.github/workflows/lego-certification-evidence.yml'
 
