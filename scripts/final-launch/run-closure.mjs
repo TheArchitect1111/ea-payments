@@ -4,7 +4,7 @@ import {parseArgs} from 'node:util';
 import {resolve} from 'node:path';
 import {digest,loadJson,select,execute,save} from '../../lib/ea-principal/closure.mjs';
 import {close,tasks} from './closure-scope.mjs';
-const {values}=parseArgs({options:{bundle:{type:'string'},'trusted-key':{type:'string'},out:{type:'string'},plan:{type:'boolean'},resume:{type:'boolean'}}});
+const {values}=parseArgs({options:{bundle:{type:'string'},'trusted-key':{type:'string'},out:{type:'string'},plan:{type:'boolean'},resume:{type:'boolean'},'prior-source':{type:'string'}}});
 const contract=loadJson('config/closure/ea-646.json');
 const out=resolve(values.out??'artifacts/ea-646');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
@@ -37,6 +37,36 @@ if(!unknown&&process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY=
    previous[task.id]={key:task.key,status:'PASS',source:'https://github.com/TheArchitect1111/ea-payments/actions/runs/49324553357'};
   }
  }
+}
+// Source-only CI checkpoint. Provenance comes from the current workflow's
+// authenticated GitHub API lookup, not from a local or user-provided bundle.
+// Always execute the closure control test, and fail closed on unknown changes.
+if(values['prior-source']&&process.env.GITHUB_ACTIONS==='true'&&
+ process.env.GITHUB_REPOSITORY==='TheArchitect1111/ea-payments'&&
+ process.env.GITHUB_REF==='refs/heads/ea/final-launch-evidence-20261213'&&
+ git('status','--porcelain','--untracked-files=no')===''){
+ try{
+  const dir=resolve(values['prior-source']);
+  const sha=readFileSync(dir+'/expected-head','utf8').trim(),run=readFileSync(dir+'/expected-run','utf8').trim();
+  if(!/^[a-f0-9]{40}$/.test(sha)||!/^\d+$/.test(run)||sha===head)throw Error('Invalid provenance');
+  git('merge-base','--is-ancestor',sha,head);
+  const delta=git('diff','--name-only','-z',sha,head).split('\0').filter(Boolean);
+  const safeMetadata=new Set(['.github/workflows/ea-final-launch-evidence.yml','config/closure/ea-646-snapshot.json','scripts/final-launch/CLOSURE.md','scripts/final-launch/README.md']);
+  if(delta.some(p=>!known.has(p)&&!safeMetadata.has(p)))throw Error('Unclassified change');
+  // The exact command-selection implementation is part of the source proof.
+  const commandSection=code=>code.slice(code.indexOf(' const cmds='),code.indexOf('\nconst report=close('));
+  if(commandSection(git('show',sha+':scripts/final-launch/run-closure.mjs'))!==commandSection(readFileSync('scripts/final-launch/run-closure.mjs','utf8')))throw Error('Test invocation changed');
+  const old=loadJson(dir+'/checks.json');
+  if(old.head!==sha||!old.checks||typeof old.checks!=='object')throw Error('Receipt release mismatch');
+  const expected=select(tasks,{fingerprint,context:runtime});
+  for(const t of expected){
+   if(t.id==='closure'||t.inputs.some(p=>delta.includes(p)))continue;
+   const row=old.checks[t.id];
+   if(row?.status!=='PASS'||row.key!==t.key||!/^https:\/\/github\.com\/TheArchitect1111\/ea-payments\/actions\/runs\/[1-9][0-9]*$/.test(row.source??''))continue;
+   if(!t.inputs.every(p=>git('rev-parse',sha+':'+p)===git('hash-object',p)))continue;
+   previous[t.id]={key:t.key,status:'PASS',source:row.source,checkpointRun:run};
+  }
+ }catch{console.log('Prior source checkpoint not eligible; executing affected checks.')}
 }
 const plan=select(tasks,{fingerprint,context:runtime,previous});
 const checks=await execute(plan,{previous,checkpoint:checks=>save(receipts,{head,signature,checks}),run:t=>{

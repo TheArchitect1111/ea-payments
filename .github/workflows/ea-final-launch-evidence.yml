@@ -18,6 +18,23 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Recover previous successful source checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Only a successful push audit of an ancestor on this exact branch
+          # is eligible. No operational evidence is reused here.
+          mkdir -p "$RUNNER_TEMP/source-receipt"
+          prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ea-final-launch-evidence.yml/runs?branch=ea%2Ffinal-launch-evidence-20261213&event=push&status=success&per_page=15" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .head_sha != \"$GITHUB_SHA\") | [.id,.head_sha,.run_attempt] | @tsv" | head -n 1) || exit 0
+          [[ -n "$prior" ]] || exit 0
+          read -r id sha attempt <<< "$prior"
+          [[ "$id" =~ ^[1-9][0-9]*$ && "$sha" =~ ^[0-9a-f]{40}$ && "$attempt" =~ ^[1-9][0-9]*$ ]] || exit 0
+          git merge-base --is-ancestor "$sha" "$GITHUB_SHA" || exit 0
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "ea-646-closure-$sha-$attempt" --dir "$RUNNER_TEMP/source-receipt" || exit 0
+          [[ -f "$RUNNER_TEMP/source-receipt/checks.json" ]] || exit 0
+          printf '%s\n' "$sha" > "$RUNNER_TEMP/source-receipt/expected-head"
+          printf '%s\n' "$id" > "$RUNNER_TEMP/source-receipt/expected-run"
       - name: Load independently selected evidence when available
         env:
           RUN_ID: ${{ vars.EA_EVIDENCE_RUN_ID }}
@@ -40,6 +57,9 @@ jobs:
           args=()
           if [[ -f "$RUNNER_TEMP/reviewer.pem" ]]; then
             args=(--bundle "$RUNNER_TEMP/bundle" --trusted-key "$RUNNER_TEMP/reviewer.pem")
+          fi
+          if [[ -f "$RUNNER_TEMP/source-receipt/expected-head" && -f "$RUNNER_TEMP/source-receipt/expected-run" ]]; then
+            args+=(--prior-source "$RUNNER_TEMP/source-receipt")
           fi
           node scripts/final-launch/run-closure.mjs --plan "${args[@]}"
       - name: Preserve evidence index and outstanding work

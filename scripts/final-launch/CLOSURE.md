@@ -19,7 +19,7 @@ The separate production gate still requires the complete independent proof and r
 Only the four isolated, dependency-free Node suites from Actions 49324553357
 can reuse that successful baseline. Git history, exact file contents, repository
 and runtime are checked. Unknown changes cause conservative execution. The
-closure contract is evaluated on every CI run. Local --resume accepts local
+closure contract is evaluated on every CI run. The CI workflow also recovers a successful ancestor audit checkpoint via GitHub Actions, matches source fingerprints and exact tracked inputs, and retains only unchanged passing source groups. It never uses source checkpoints to mark hosted cells. Missing, expired, unknown-change or incompatible receipts cause conservative execution. Local --resume accepts local
 source check results for an unchanged checkout and runtime. Never use a local
 checkpoint to establish a hosted pass. CI starts clean and ignores local checkpoints.
 Missing, altered or untrusted operational proofs never count. The published

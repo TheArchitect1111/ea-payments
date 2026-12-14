@@ -42,5 +42,42 @@
     "Historical source/build, protected workload and candidate fixture results only.",
     "The sandbox snapshot does not certify browser access, current configuration, Stripe mode or provider operation.",
     "Both hosted tenant constraints restricted Connect and QR to the original synthetic tenant. The proposed expansion ran in temporary tables only."
-  ]
+  ],
+  "liveSandboxBoundary": {
+    "checkedAt": "2026-12-14T16:00:43.238732Z",
+    "project": "yhixbqotpdoxiiosvrrs",
+    "scope": "read-only database catalog observation; not authenticated application or module acceptance",
+    "runtimeRoles": [
+      {
+        "role": "ea_factory_preview_app",
+        "superuser": false,
+        "bypassRls": false,
+        "privateAyfSchemaAccess": false,
+        "privateAyfTableAccess": false,
+        "signingKeyReadable": false
+      },
+      {
+        "role": "ea_factory_preview_runtime",
+        "superuser": false,
+        "bypassRls": false,
+        "privateAyfSchemaAccess": false,
+        "privateAyfTableAccess": false,
+        "signingKeyReadable": false
+      }
+    ],
+    "tenantAdmission": {
+      "alpha": "ACTIVE",
+      "beta": "ACTIVE"
+    },
+    "connectQr": {
+      "forcedRls": true,
+      "existingOrganizationConstraint": "org_preview_ea-factory-synthetic",
+      "alphaAdminMemberships": 3,
+      "betaAdminMemberships": 4,
+      "alphaStaffMemberships": 0,
+      "betaStaffMemberships": 0,
+      "applicationRoleProbe": "BLOCKED: SQL connection denied SET ROLE (42501)",
+      "schemaChanges": false
+    }
+  }
 }
