@@ -6,6 +6,7 @@ import {NextRequest} from 'next/server.js';
 const db={role:'staff',slug:'tenant-test',records:new Map<string,any>()};
 (globalThis as any).__finalRoute=db;
 const mock:Record<string,string>={
+ '@/lib/bricks/access':"export async function guardBrick(req,slug){const s=globalThis.__finalRoute;return {ok:true,tenant:{organizationId:slug==='tenant-test'?'recTENANT01':'recOTHER01',portalSlug:slug},session:{slug,role:s.role}};}",
  '@/lib/training-transformation-store':"export async function listPublishedTrainingForTenant(){return [{id:'request-1',title:'Certified Course',status:'published'}];}",
  '@/lib/provision-website-portal':"export async function findPublishedSitePage(){return {id:'published-site',status:'published'};}",
  '@/lib/bricks/durable':"import {createHash} from 'node:crypto';export const brickHash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');",
