@@ -3,16 +3,19 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { CLIENT_CHECKS } from './verify-operational-evidence.mjs';
-import { stat, mkdir, rename, writeFile } from 'node:fs/promises';
+import { stat, mkdir, rename, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const ORIGIN = 'https://ea-payments-ms3ram2zf-the-architects-projects-cc813778.vercel.app';
-const COMMIT = '512dfb8436fc49d94c9a3c4664872cd2ca582d51';
+// Use the same exact-release pins as Run 4, not an obsolete Preview hostname.
+const release=JSON.parse(await readFile(new URL('../../config/closure/ea-646.json',import.meta.url),'utf8')).release;
+const ORIGIN=release.origin, COMMIT=release.commit, deployment=release.deployment;
+assert.match(ORIGIN,/^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/);
+assert.match(COMMIT,/^[a-f0-9]{40}$/);assert.match(deployment,/^dpl_[A-Za-z0-9]+$/);
 const BRANCH = 'ea/final-release-preview-20261205';
 const tenants = [
-  {name:'alpha', organizationId:'recEaFactoryPreviewAlpha', projectId:'proj-syn-alpha-bricks-20261212-e886edb4', sha256:'d49d0df91a6418c8fbb01b47686203acfc2408e4876bd534975795b8e5abdf32'},
-  {name:'beta', organizationId:'recEaFactoryPreviewBeta', projectId:'proj-syn-beta-bricks-20261212-e886edb4', sha256:'d51406d5637cebcd3e20d34812d1c4098d7149d5e45419ade233112e646f532b'},
+  {name:'alpha', organizationId:'recEaFactoryPreviewAlpha', projectId:release.projects.alpha, sha256:release.hashes.alpha},
+  {name:'beta', organizationId:'recEaFactoryPreviewBeta', projectId:release.projects.beta, sha256:release.hashes.beta},
 ].map(t=>({...t, slug:`ea-factory-preview-${t.name}`}));
 const api=(t, id=t.projectId)=>`/api/portal/${t.slug}/factory-projects/${id}/delivery`;
 const pagePath=t=>`/factory-preview/delivery/${t.slug}/${t.projectId}`;
@@ -50,6 +53,10 @@ function selfTest(){
   check(()=>assert.throws(()=>originPath('https://example.invalid/')));
   check(()=>assert.equal(originPath(api(t)),ORIGIN+api(t)));
   check(()=>assert.notEqual(api(t,o.projectId),api(t)));
+  check(()=>assert.equal(t.projectId,release.projects.alpha));
+  check(()=>assert.equal(o.sha256,release.hashes.beta));
+  check(()=>assert.notEqual(t.projectId,o.projectId));
+  check(()=>assert.notEqual(t.sha256,o.sha256));
   console.log(`CLIENT-ONLY LOCAL ASSERTION TESTS: ${count}/${count} PASS (not hosted evidence)`);
 }
 const {values}=parseArgs({options:{'self-test':{type:'boolean'}}});
@@ -63,7 +70,6 @@ const save=async()=>{const dest=join(output,'client-acceptance.json'),tmp=dest+'
 await save();
 let chromium;
 try{({chromium}=await import('playwright'));}catch{console.error('BLOCKED: Playwright is not available in this repository.');process.exit(2);}
-const deployment='dpl_BpMiMYb9N5uK5JduRSYJHiv7GiCm';
 result.deployment=deployment;
 result.cells={};
 async function read(c,path,status,requests){
@@ -83,7 +89,7 @@ async function checkTenant(t){
     const raw=JSON.stringify({trace,tenant:t.name,projectId:t.projectId,commit:COMMIT,deployment,origin:ORIGIN,name,at:new Date().toISOString(),requests:requests.splice(0),observed});
     await writeFile(join(output,path),raw,{flag:'wx'});
     checks[name]={status:'PASS',path,sha256:digest(raw)};
-    e.checks.push(name);await save();
+    e.checks.push(name);e.observedChecks={...checks};await save();
   }
   try{
     const profile=join(root,'EA','FactoryPreviewProfiles',new URL(ORIGIN).hostname,`${t.name}-client`);

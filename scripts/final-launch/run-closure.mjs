@@ -40,7 +40,7 @@ if(!unknown&&process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY=
 }
 const plan=select(tasks,{fingerprint,context:runtime,previous});
 const checks=await execute(plan,{previous,checkpoint:checks=>save(receipts,{head,signature,checks}),run:t=>{
- const cmds=t.id==='connect'?[['--check','src/bricks/ea-connect-digital-cards/preview-db.mjs'],[t.script]]:[[t.script]];
+ const cmds=t.id==='connect'?[['--check','src/bricks/ea-connect-digital-cards/preview-db.mjs'],[t.script]]:t.id==='browser'?[[t.script],['scripts/final-launch/client-acceptance.mjs','--self-test']]:[[t.script]];
  for(const args of cmds){
   const res=spawnSync(process.execPath,args,{stdio:'inherit',timeout:60000});
   if(res.status!==0)return {status:'FAIL',source};

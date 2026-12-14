@@ -8,7 +8,7 @@ export const tasks=[
  {id:'verifier',inputs:[dir+'verify-operational-evidence.mjs',dir+'test-operational-evidence.mjs'],script:dir+'test-operational-evidence.mjs'},
  {id:'connect',inputs:[...['certification-scope','core','repository','preview-db'].map(f=>connect+f+'.mjs'),dir+'check-connect-scope.mjs'],script:dir+'check-connect-scope.mjs'},
  {id:'sign-in',inputs:[client+'sign-in/sign-in-form.tsx',dir+'sign-in-fixtures.mjs'],script:dir+'sign-in-fixtures.mjs'},
- {id:'browser',inputs:[client+'run-client-checks.mjs',client+'client-checks.tsx',client+'delivery/[slug]/[projectId]/page.tsx',dir+'client-browser-fixtures.cjs'],script:dir+'client-browser-fixtures.cjs'},
+ {id:'browser',inputs:[client+'run-client-checks.mjs',client+'client-checks.tsx',client+'delivery/[slug]/[projectId]/page.tsx',dir+'client-browser-fixtures.cjs',dir+'client-acceptance.mjs','config/closure/ea-646.json'],script:dir+'client-browser-fixtures.cjs'},
  {id:'closure',inputs:['lib/ea-principal/closure.mjs','config/closure/ea-646.json',dir+'closure-scope.mjs',dir+'run-closure.mjs',dir+'test-closure.mjs',dir+'verify-operational-evidence.mjs'],script:dir+'test-closure.mjs'}
 ];
 export function requirements(id){
