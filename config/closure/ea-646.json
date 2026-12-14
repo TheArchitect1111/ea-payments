@@ -1,0 +1,123 @@
+{
+  "id": "ea-646",
+  "issue": 646,
+  "baseline": "d9c5eb6a7332d0cbb4e94409e11197f1a3fbe61d",
+  "baselineRun": 49324553357,
+  "release": {
+    "commit": "512dfb8436fc49d94c9a3c4664872cd2ca582d51",
+    "tree": "6416cd02f943dee31c88a6be37c3a96c3b9330b6",
+    "origin": "https://ea-payments-ii6obj364-the-architects-projects-cc813778.vercel.app",
+    "deployment": "dpl_HvkJyvSn45EU62Yq49bR59SfPFQZ",
+    "projects": {
+      "alpha": "proj-syn-alpha-bricks-20261212-e886edb4",
+      "beta": "proj-syn-beta-bricks-20261212-e886edb4"
+    },
+    "hashes": {
+      "alpha": "d49d0df91a6418c8fbb01b47686203acfc2408e4876bd534975795b8e5abdf32",
+      "beta": "d51406d5637cebcd3e20d34812d1c4098d7149d5e45419ade233112e646f532b"
+    }
+  },
+  "modules": {
+    "dashboard": {
+      "exercise": "Change a widget; reload tenant view",
+      "routeRole": "guest"
+    },
+    "amplifi": {
+      "exercise": "Save a draft campaign; prove no publication",
+      "routeRole": "guest"
+    },
+    "update-hub": {
+      "exercise": "Submit update; verify review state",
+      "routeRole": "guest"
+    },
+    "events": {
+      "exercise": "Register synthetic attendee; reject duplicate",
+      "routeRole": "guest"
+    },
+    "billing": {
+      "exercise": "Reconcile test payment and entitlement after replay",
+      "routeRole": "owner"
+    },
+    "documents": {
+      "exercise": "Store and download a synthetic document; compare digest",
+      "routeRole": "guest"
+    },
+    "training": {
+      "exercise": "Resume lesson; verify persisted completion",
+      "routeRole": "guest"
+    },
+    "messaging": {
+      "exercise": "Send to isolated sink; verify one receipt",
+      "routeRole": "guest"
+    },
+    "intake": {
+      "exercise": "Submit and replay intake; no duplication",
+      "routeRole": "guest"
+    },
+    "applications": {
+      "exercise": "Move application to review; verify history",
+      "routeRole": "guest"
+    },
+    "reports": {
+      "exercise": "Reconcile report against seeded records",
+      "routeRole": "guest"
+    },
+    "pulse": {
+      "exercise": "Record monitored event; verify recovery",
+      "routeRole": "guest"
+    },
+    "simplifi": {
+      "exercise": "Save and reopen opportunity",
+      "routeRole": "staff"
+    },
+    "connect": {
+      "exercise": "Decode branded QR and verify destination",
+      "routeRole": "staff"
+    },
+    "landing": {
+      "exercise": "Render staged landing and verify CTA",
+      "routeRole": "owner"
+    },
+    "resources": {
+      "exercise": "Open permitted resource; deny revoked grant",
+      "routeRole": "guest"
+    },
+    "ask": {
+      "exercise": "Use permitted tenant content only",
+      "routeRole": "guest"
+    },
+    "ctp": {
+      "exercise": "Complete registered CTP flow; verify outcome",
+      "routeRole": "guest"
+    },
+    "member": {
+      "exercise": "Verify access before and after membership change",
+      "routeRole": "guest"
+    },
+    "settings": {
+      "exercise": "Change reversible setting; restore it",
+      "routeRole": "guest"
+    },
+    "calendar": {
+      "exercise": "Book test slot; reject conflict",
+      "routeRole": "guest"
+    },
+    "people": {
+      "exercise": "Update synthetic contact; verify deduplication",
+      "routeRole": "staff"
+    },
+    "discovery": {
+      "exercise": "Submit discovery; verify resulting brief",
+      "routeRole": "guest"
+    }
+  },
+  "prerequisites": {
+    "client": "Authenticated client readback, correct role and host, both viewport and denial checks",
+    "module": "Actual tenant-specific application route and role, isolated durable readback, failure, replay, recovery and cleanup",
+    "connect": "Admitted sandbox organizations and signed staff context, QR decoding and isolated cleanup",
+    "commerce": "Sandbox landing page, card, intake consent and durable lead attribution for each tenant",
+    "payment": "Designated test-mode checkout, signed test event, replay, entitlement, refund and revocation",
+    "delivery": "Approved assets, private draft, Welcome Kit, interruption recovery and operating costs",
+    "recovery": "Exact-release restore, rollback, delivered alert, scheduler, maintenance and production test-route denial"
+  }
+}

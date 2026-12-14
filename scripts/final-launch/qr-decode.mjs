@@ -1,0 +1,51 @@
+// Independently decode the actual hosted QR PNG. Fixed synthetic destination only.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {admissible} from './protected-preflight.mjs';
+import {save} from '../../lib/ea-principal/closure.mjs';
+const release=JSON.parse(readFileSync('config/closure/ea-646.json','utf8')).release;
+const out=resolve('artifacts/ea-646/qr-decode.json');
+const image=resolve('artifacts/ea-646/qr-decode.png');
+const destination='https://example.invalid/ea-646';
+const sha256=b=>createHash('sha256').update(b).digest('hex');
+const report={scope:'unsigned-hosted-qr-decode',release,trace:randomUUID(),startedAt:new Date().toISOString(),status:'BLOCKED',certificationCredit:0,tenantLifecycle:false,productionAuthorized:false};
+let phase='authorization';
+try{
+ assert(admissible(release,process.env));
+ const secret=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+ assert(secret);
+ // Retain the verified immutable-build observation instead of re-requesting build-info.
+ phase='exact-release-preflight';
+ const preflight=JSON.parse(readFileSync('artifacts/ea-646/protected-preflight.json','utf8'));
+ assert.deepEqual(preflight.release,release);
+ assert.equal(preflight.productionAuthorized,false);
+ assert(preflight.observations.some(x=>x.name==='exact-preview-build'&&x.outcome==='OBSERVED_PASS'&&x.identityMatched===true));
+ report.preflightTrace=preflight.trace;
+ phase='decoder-availability';
+ const version=spawnSync('zbarimg',['--version'],{encoding:'utf8',timeout:5000});
+ assert.equal(version.status,0);
+ report.decoderVersion=version.stdout.trim().slice(0,80);
+ phase='protected-png-read';
+ const url=new URL('/api/connect/qr',release.origin);
+ url.searchParams.set('url',destination);url.searchParams.set('label','EA 646');url.searchParams.set('format','png');
+ const response=await fetch(url,{method:'GET',headers:{'x-vercel-protection-bypass':secret,accept:'image/png'},redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+ report.httpStatus=response.status;assert.equal(response.status,200);
+ assert.match(response.headers.get('content-type')??'',/^image\/png\b/i);
+ const bytes=Buffer.from(await response.arrayBuffer());
+ assert(bytes.length>=24&&bytes.length<=1048576);
+ assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert.equal(bytes.readUInt32BE(16),720);assert.equal(bytes.readUInt32BE(20),720);
+ mkdirSync(dirname(image),{recursive:true});writeFileSync(image,bytes);
+ report.imageSha256=sha256(bytes);report.imageBytes=bytes.length;
+ phase='independent-decode';
+ const decoded=spawnSync('zbarimg',['--quiet','--raw',image],{encoding:'utf8',timeout:15000,maxBuffer:4096});
+ assert.equal(decoded.status,0);
+ assert.equal(decoded.stdout.trim(),destination);
+ report.decodedDestination=destination;report.status='OBSERVED_PASS';
+}catch{report.reason=phase+'-failed-or-unavailable'}
+report.finishedAt=new Date().toISOString();
+save(out,report);
+console.log(JSON.stringify({scope:report.scope,status:report.status,reason:report.reason??null,httpStatus:report.httpStatus??null,decodedDestination:report.decodedDestination??null,sha256:report.imageSha256??null,certificationCredit:0}));

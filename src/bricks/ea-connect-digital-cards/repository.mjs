@@ -1,7 +1,8 @@
+import {certificationScope} from './certification-scope.mjs';
 // Signed-context adapter. A caller must provide the existing EA Factory transaction runner.
 import {saveCard,publicCard} from './core.mjs';
 const org='org_preview_ea-factory-synthetic';
-function actorCheck(a){if(a?.tenantId!==org||typeof a.ownerId!=='string'||a.ownerId!==a.ownerId.toLowerCase()||!a.active||!a.admitted||!['staff','manager','admin','owner'].includes(a.role))throw Error('Preview actor denied');}
+function actorCheck(a){if(!(certificationScope()?.acceptsTenant(a?.tenantId)??(a?.tenantId===org))||typeof a.ownerId!=='string'||a.ownerId!==a.ownerId.toLowerCase()||!a.active||!a.admitted||!['staff','manager','admin','owner'].includes(a.role))throw Error('Preview actor denied');}
 function fromRow(r){return r?{id:r.id,tenantId:r.organization_id,ownerId:r.owner_email,revision:r.revision,draft:r.draft,published:r.published}:null;}
 function equal(a,b){if(a===b)return true;if(a==null||b==null||typeof a!=='object'||typeof b!=='object')return false;const ka=Object.keys(a).sort(),kb=Object.keys(b).sort();return ka.length===kb.length&&ka.every((k,i)=>k===kb[i]&&equal(a[k],b[k]));}
 export function makeCardRepository(withSignedTransaction){
@@ -10,6 +11,7 @@ export function makeCardRepository(withSignedTransaction){
  const run=(actor,work)=>{actorCheck(actor);return withSignedTransaction(actor,work);};
  async function current(actor){return run(actor,async db=>{const result=await db.query('select '+columns+' from ea_factory_preview.connect_cards where organization_id=$1 and owner_email=$2',[actor.tenantId,actor.ownerId]);return fromRow(result.rows[0]);});}
  async function mutate(actor,id,revision,action,input){
+  if(certificationScope()&&action==='publish')throw Error('Private rehearsal only');
   return run(actor,async db=>{
    const readOwned=async(t,o,k)=>{if(t!==actor.tenantId||o!==actor.ownerId)throw Error('Actor mismatch');const res=await db.query('select '+columns+' from ea_factory_preview.connect_cards where organization_id=$1 and owner_email=$2 and id=$3',[t,o,k]);return fromRow(res.rows[0]);};
    const compareAndSwap=async(t,o,k,expected,next)=>{

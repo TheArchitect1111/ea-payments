@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   discover-preview:
-    if: github.ref_protected && vars.EA_CERTIFICATION_RUN_ENABLED == 'true' && vars.EA_WORKLOAD_ACCEPTANCE_ENABLED == 'true'
+    if: github.ref_protected && vars.EA_CERTIFICATION_RUN_ENABLED == 'true' && vars.EA_WORKLOAD_ACCEPTANCE_ENABLED == 'true' && vars.EA_WORKLOAD_PREPARATION_ENABLED == 'true' && vars.EA_WORKLOAD_READBACK_ENABLED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

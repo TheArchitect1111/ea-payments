@@ -23,7 +23,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       error: workload ? 'Preview workload authentication required.' : 'Preview MFA sign-in required.',
     }, { status: 401 });
   }
-  if (principal.portalSlug !== slug) return NextResponse.json({ error: 'Delivery not found.' }, { status: 404 });
+  if (principal.portalSlug !== slug ||
+      ('readbackProjectId' in principal && principal.readbackProjectId && principal.readbackProjectId !== projectId)) {
+    return NextResponse.json({ error: 'Delivery not found.' }, { status: 404 });
+  }
 
   try {
     const delivery = await readFactoryPreviewClientDelivery(projectId, principal);

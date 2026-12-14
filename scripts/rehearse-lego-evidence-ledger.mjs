@@ -19,16 +19,27 @@ assert.equal(report.source.implementationCommit,sha);
 assert.equal(report.source.gitTree,git('rev-parse','HEAD^{tree}'));
 assert.equal(report.source.dirty,false);
 assert.equal(report.status,'BLOCKED');
-assert.deepEqual(report.failures,['evidence-tests:not-all-passed']);
-assert.deepEqual(report.testSummary,{uniqueFiles:31,passed:30,failed:1,missing:0});
+// A clean source run with stale pins is the normal rebind case. The older,
+ // explicitly bounded certify-blockers bootstrap case remains rehearsal-only.
+const cleanRebind=report.failures.length===0&&
+ JSON.stringify(report.testSummary)===JSON.stringify({uniqueFiles:31,passed:31,failed:0,missing:0});
+if(!cleanRebind){
+ assert.deepEqual(report.failures,['evidence-tests:not-all-passed']);
+ assert.deepEqual(report.testSummary,{uniqueFiles:31,passed:30,failed:1,missing:0});
+}
 assert.equal(report.modules.length,23);
-const permitted=new Set(['source-commit-mismatch','source-fingerprint-mismatch','evidence-fingerprint-mismatch','module-evidence-test-failed','global-evidence-failure']);
+const permitted=new Set(['source-commit-mismatch','source-fingerprint-mismatch','evidence-fingerprint-mismatch',
+ ...(!cleanRebind?['module-evidence-test-failed','global-evidence-failure']:[])]);
+assert.equal(new Set(report.modules.map(m=>m.moduleId)).size,23);
+assert.ok(report.modules.some(m=>m.blockers.length>0));
+assert.ok(report.source.sourceRows.every(row=>typeof row.path==='string'&&/^[a-f0-9]{64}$/.test(row.hash)&&
+ createHash('sha256').update(readFileSync(row.path)).digest('hex')===row.hash));
 const failedTests=new Set();
 for(const module of report.modules){
  assert.ok(module.blockers.every(b=>permitted.has(b)));
  for(const test of module.testResults) if(test.status!=='passed') failedTests.add(test.path);
 }
-assert.deepEqual([...failedTests],['scripts/certify-blockers.mjs']);
+assert.deepEqual([...failedTests],cleanRebind?[]:['scripts/certify-blockers.mjs']);
 const path='config/module-certification-evidence.json';
 const ledger=JSON.parse(readFileSync(path,'utf8'));
 assert.equal(ledger.certificates.length,23);
