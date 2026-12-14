@@ -1,0 +1,46 @@
+{
+  "observations": [
+    {
+      "checked_at": "2026-12-14 15:45:45.693746+00",
+      "project_id": "proj-syn-alpha-bricks-20261212-e886edb4",
+      "project_state": "ACTIVE",
+      "delivery_state": "published",
+      "digest_match": true,
+      "sha256": "d49d0df91a6418c8fbb01b47686203acfc2408e4876bd534975795b8e5abdf32",
+      "distinct_actors": true,
+      "ordered": true,
+      "maintenance": "verified",
+      "receipt_matches": true,
+      "last_completed_at": "2026-12-14 15:38:00.10732+00",
+      "pages": 0,
+      "cards": 0,
+      "active_qr": 0
+    },
+    {
+      "checked_at": "2026-12-14 15:45:45.693746+00",
+      "project_id": "proj-syn-beta-bricks-20261212-e886edb4",
+      "project_state": "ACTIVE",
+      "delivery_state": "published",
+      "digest_match": true,
+      "sha256": "d51406d5637cebcd3e20d34812d1c4098d7149d5e45419ade233112e646f532b",
+      "distinct_actors": true,
+      "ordered": true,
+      "maintenance": "verified",
+      "receipt_matches": true,
+      "last_completed_at": "2026-12-14 15:38:00.110261+00",
+      "pages": 0,
+      "cards": 0,
+      "active_qr": 0
+    }
+  ],
+  "githubRuns": [
+    49039230475,
+    49193332994,
+    49324553357
+  ],
+  "notes": [
+    "Historical source/build, protected workload and candidate fixture results only.",
+    "The sandbox snapshot does not certify browser access, current configuration, Stripe mode or provider operation.",
+    "Both hosted tenant constraints restricted Connect and QR to the original synthetic tenant. The proposed expansion ran in temporary tables only."
+  ]
+}

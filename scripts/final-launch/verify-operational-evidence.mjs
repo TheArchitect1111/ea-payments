@@ -40,7 +40,9 @@ export function expectedCells(){
   ['shared/recovery',GATES.recovery]
  ]);
 }
-export function verifyBundle({directory,publicKey,expectedCommit,expectedOrigin,expectedDeployment,expectedTree,expectedProjects,expectedDeliveryHashes}){
+export function verifyBundle(options){return verifyManifest(false,options)}
+export function verifyCheckpoint(options){return verifyManifest(true,options)}
+function verifyManifest(partial,{directory,publicKey,expectedCommit,expectedOrigin,expectedDeployment,expectedTree,expectedProjects,expectedDeliveryHashes}){
  check(COMMIT.test(expectedCommit)&&COMMIT.test(expectedTree)&&HOST.test(expectedOrigin)&&/^dpl_[A-Za-z0-9]+$/.test(expectedDeployment),'invalid independently provided release pin');
  exactKeys(expectedProjects,['alpha','beta'],'trusted project map');
  exactKeys(expectedDeliveryHashes,['alpha','beta'],'trusted delivery hash map');
@@ -60,9 +62,14 @@ export function verifyBundle({directory,publicKey,expectedCommit,expectedOrigin,
  check(m.branch==='ea/final-release-preview-20261205','wrong branch');
  check(m.projects.alpha===expectedProjects.alpha&&m.projects.beta===expectedProjects.beta,'project pin mismatch');
  const completed=Date.parse(m.completedAt);check(Number.isFinite(completed)&&completed<=Date.now()+60000,'invalid completion time');
- const cells=expectedCells();exactKeys(m.cells,Object.keys(cells),'acceptance cells');
+ const cells=expectedCells();
+ if(partial){
+  check(m.cells&&typeof m.cells==='object'&&!Array.isArray(m.cells)&&Object.keys(m.cells).length>0,'empty checkpoint');
+  for(const id of Object.keys(m.cells))check(Object.hasOwn(cells,id),'unknown cell');
+ }else exactKeys(m.cells,Object.keys(cells),'acceptance cells');
  const traces=new Set(),files=new Set(),digests=new Set();
  for(const [id,checks] of Object.entries(cells)){
+  if(partial&&!Object.hasOwn(m.cells,id))continue;
   const row=m.cells[id];
   check(row?.status==='PASS'&&row.scope==='hosted'&&row.cell===id,'not a hosted PASS: '+id);
   const tenant=id.split('/')[0];
@@ -70,8 +77,10 @@ export function verifyBundle({directory,publicKey,expectedCommit,expectedOrigin,
   check(typeof row.trace==='string'&&/^[A-Za-z0-9._:-]{8,128}$/.test(row.trace)&&!traces.has(row.trace),'missing or reused trace: '+id);traces.add(row.trace);
   const at=Date.parse(row.completedAt);check(Number.isFinite(at)&&at<=completed,'invalid cell completion: '+id);
   if(id.endsWith('/client'))check(row.deliverySha256===expectedDeliveryHashes[tenant],'delivery hash mismatch: '+id);
-  exactKeys(row.checks,checks,id);
-  for(const name of checks){
+  const names=partial?Object.keys(row.checks??{}):checks;
+  check(names.length>0&&names.every(name=>checks.includes(name)),'unknown or empty checks');
+  exactKeys(row.checks,names,id);
+  for(const name of names){
    const ev=row.checks[name];
    check(ev?.status==='PASS'&&SHA.test(ev.sha256)&&typeof ev.path==='string'&&!files.has(ev.path)&&!digests.has(ev.sha256),'missing or reused evidence: '+id+'/'+name);
    const content=strictFile(root,ev.path);check(hash(content)===ev.sha256,'evidence digest mismatch: '+id+'/'+name);
@@ -81,6 +90,8 @@ export function verifyBundle({directory,publicKey,expectedCommit,expectedOrigin,
    files.add(ev.path);digests.add(ev.sha256);
   }
  }
+ if(partial)return {status:'VERIFIED_CHECKPOINT_ONLY',productionAuthorized:false,manifestSha256:hash(manifest),
+  checks:Object.entries(m.cells).flatMap(([id,row])=>Object.keys(row.checks).map(name=>id+'/'+name))};
  return {status:'VERIFIED_SIGNED_PREVIEW_EVIDENCE',sourceCommit:m.commit,tree:m.tree,deployment:m.deployment,origin:m.origin,hostedModuleCells:46,clientCells:2,commercialCells:6,recoveryCells:1,verifiedEvidenceFiles:files.size,manifestSha256:hash(manifest),reviewerKeySha256:hash(key.export({type:'spki',format:'der'})),productionAuthorized:false};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

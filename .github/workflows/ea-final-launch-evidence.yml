@@ -1,23 +1,52 @@
-name: EA final launch evidence verifier (isolated)
+name: EA Principal · Preview closure audit
 on:
   push:
     branches: [ea/final-launch-evidence-20261213]
 permissions:
   contents: read
+  actions: read
 jobs:
-  verifier-fixtures:
+  closure-audit:
+    name: Source verification and Preview backlog (no promotion)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 32
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - run: node --check scripts/final-launch/verify-operational-evidence.mjs
-      - run: node scripts/final-launch/test-operational-evidence.mjs
-      - run: node --check src/bricks/ea-connect-digital-cards/preview-db.mjs
-      - run: node scripts/final-launch/check-connect-scope.mjs
-      - run: node scripts/final-launch/client-browser-fixtures.cjs
-      - run: node scripts/final-launch/sign-in-fixtures.mjs
+      - name: Load independently selected evidence when available
+        env:
+          RUN_ID: ${{ vars.EA_EVIDENCE_RUN_ID }}
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_KEY: ${{ vars.EA_EVIDENCE_PUBLIC_KEY }}
+        run: |
+          set -eu
+          if [[ -z "$RUN_ID" || -z "$REVIEW_KEY" ]]; then
+            echo 'No signed operational bundle selected. Computing remaining work only.'
+            exit 0
+          fi
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          release=$(node -p "require('./config/closure/ea-646.json').release.commit")
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "ea-operational-$release" --dir "$RUNNER_TEMP/bundle"
+          printf '%s\n' "$REVIEW_KEY" > "$RUNNER_TEMP/reviewer.pem"
+      - name: Run 2 and Run 4 · Evaluate and persist the decision
+        if: always()
+        run: |
+          set -eu
+          args=()
+          if [[ -f "$RUNNER_TEMP/reviewer.pem" ]]; then
+            args=(--bundle "$RUNNER_TEMP/bundle" --trusted-key "$RUNNER_TEMP/reviewer.pem")
+          fi
+          node scripts/final-launch/run-closure.mjs --plan "${args[@]}"
+      - name: Preserve evidence index and outstanding work
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ea-646-closure-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/ea-646/*.json
+          if-no-files-found: error
+          retention-days: 30
