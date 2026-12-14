@@ -138,15 +138,14 @@ export function normalizeEsignWebhookPayload(
   );
 
   const statusL = lower(status);
-  const hintL = lower(documentTypeHint);
   const isSigned = ['signed', 'contract-signed', 'contract.signed', 'document.signed', 'msa.signed', 'sow.signed'].includes(statusL);
   const isSent = ['sent', 'delivered', 'contract-sent', 'contract.sent', 'document.sent', 'msa.sent', 'sow.sent'].includes(statusL);
 
   let docFamily: 'msa' | 'sow' | null = null;
   if (templateId && msaTemplateId && templateId === msaTemplateId) docFamily = 'msa';
   else if (templateId && sowTemplateId && templateId === sowTemplateId) docFamily = 'sow';
-  else if (!templateId && (hintL.includes('msa') || hintL.includes('master services'))) docFamily = 'msa';
-  else if (!templateId && (hintL.includes('sow') || hintL.includes('statement of work'))) docFamily = 'sow';
+  if (msaTemplateId && msaTemplateId === sowTemplateId) docFamily = null;
+  if (docFamily && /^(msa|sow)\./.test(statusL) && !statusL.startsWith(docFamily + '.')) docFamily = null;
 
   if (!docFamily) {
     return {
