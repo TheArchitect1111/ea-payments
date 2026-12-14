@@ -100,7 +100,10 @@ export async function resolveEnabledModuleIds(input: {
 
   const stored = await listEntitlementsForOrg(orgId);
   if (stored.length > 0) {
-    return withChassisStandardModules(activeModuleIdsFromEntitlements(stored));
+    const enabled = withChassisStandardModules(activeModuleIdsFromEntitlements(stored));
+    // Explicit persisted denial overrides the convenience chassis defaults.
+    for (const row of stored) if (row.status === 'suspended') enabled.delete(row.moduleId);
+    return enabled;
   }
 
   if (process.env.NODE_ENV === 'production' && !isDemo) {
@@ -402,6 +405,7 @@ if (!access.enabledModuleIds.has(moduleId)) {
         return { session: authorizedSession, client, access };
       }
     }
+    if (moduleId === 'dashboard' || !access.enabledModuleIds.has('dashboard')) notFound();
     redirect(`/portal/${slug}`);
   }
 

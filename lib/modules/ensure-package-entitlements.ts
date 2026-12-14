@@ -11,6 +11,7 @@ import { loadTenantInstall } from './tenant-install';
 import { requireAssemblyPlan } from './assembly';
 import type { ModuleId } from './registry';
 import { defaultModulesForPackage } from '@/lib/modules/registry';
+import { getSubscriptionPlan } from '@/lib/subscription-catalog';
 
 const DEMO_SLUGS = new Set(['demo-client', 'demo-website']);
 
@@ -32,6 +33,9 @@ export async function ensurePackageEntitlements(input: {
   }
 
   const packageKey = resolveEntitlementPackageKey(input);
+  // A purchased subscription is provisioned only by verified billing state.
+  // A login or generic package backfill must not grant paid access.
+  if (getSubscriptionPlan(packageKey) && !input.admittedModuleIds) return;
   const installed = await loadTenantInstall(input.orgId);
   if (installed && installed.portalSlug !== input.slug) throw new Error('Installation tenant mismatch');
   const selected = input.admittedModuleIds ?? installed?.admitted;

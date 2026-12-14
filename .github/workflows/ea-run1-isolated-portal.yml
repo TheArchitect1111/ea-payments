@@ -23,6 +23,12 @@ jobs:
           mkdir -p artifacts/run1-isolated
           git rev-parse HEAD > artifacts/run1-isolated/commit.txt
           node --import tsx --test tests/run1-local-portal.test.mts 2>&1 | tee artifacts/run1-isolated/local-integration.log
+      - name: Run 2 subscription revocation and durable billing regressions
+        if: always()
+        run: |
+          set -eo pipefail
+          mkdir -p artifacts/run1-isolated
+          node --import tsx --test tests/run2-subscription-revocation.test.mts 2>&1 | tee artifacts/run1-isolated/subscription-revocation.log
       - name: Existing affected route regressions
         if: always()
         run: |

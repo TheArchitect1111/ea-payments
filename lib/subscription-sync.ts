@@ -14,7 +14,6 @@ import {
   getOrganizationById,
   updateOrganizationBilling,
 } from '@/lib/organizations';
-import { ensurePackageEntitlements } from '@/lib/modules/portal-modules';
 import { emitPulseEvent } from '@/lib/pulse-bus';
 import {
   getSubscriptionPlan,
@@ -65,50 +64,45 @@ export async function resolveOrganizationIdForSubscription(input: {
   return null;
 }
 
+/** Persist and verify the exact subscription-owned state without altering manual grants.
+ * A downgrade must suspend old subscription modules as well as the current plan.
+ * Any missing, duplicate or mismatched write is retryable failure, not success.
+ */
 export async function applySubscriptionEntitlements(
   organizationId: string,
   planId: SubscriptionPlanId,
   subscriptionStatus: string,
 ): Promise<void> {
   if (organizationId.startsWith('org_')) return;
-
   const plan = getSubscriptionPlan(planId);
   if (!plan) return;
-
   const active = subscriptionStatusIsActive(subscriptionStatus);
-  const entitlementStatus: EntitlementStatus =
-    subscriptionStatus === 'trialing' ? 'trial' : active ? 'active' : 'suspended';
-
-  for (const moduleId of plan.moduleIds) {
-    await upsertEntitlement({
-      organizationId,
-      moduleId,
-      status: entitlementStatus,
-      source: 'subscription',
-    });
-  }
-
-  if (!active) {
-    await suspendSubscriptionOnlyModules(organizationId, plan.moduleIds);
-  }
-}
-
-async function suspendSubscriptionOnlyModules(
-  organizationId: string,
-  planModuleIds: ModuleId[],
-): Promise<void> {
+  const status: EntitlementStatus = subscriptionStatus === 'trialing' ? 'trial' : active ? 'active' : 'suspended';
   const existing = await listEntitlementsForOrg(organizationId);
-  const planSet = new Set(planModuleIds);
-
+  const prior = new Map<ModuleId, (typeof existing)[number]>();
   for (const row of existing) {
-    if (row.source === 'subscription' && planSet.has(row.moduleId)) {
-      await upsertEntitlement({
-        organizationId,
-        moduleId: row.moduleId,
-        status: 'suspended',
-        source: 'subscription',
-      });
-    }
+    if (row.organizationId !== organizationId || prior.has(row.moduleId)) throw new Error('Ambiguous entitlement ownership');
+    prior.set(row.moduleId, row);
+  }
+  const desired = new Map<ModuleId, EntitlementStatus>();
+  for (const moduleId of plan.moduleIds) {
+    if (prior.get(moduleId)?.source !== 'manual') desired.set(moduleId, status);
+  }
+  for (const row of existing) {
+    if (row.source === 'subscription' && !desired.has(row.moduleId)) desired.set(row.moduleId, 'suspended');
+  }
+  for (const [moduleId, next] of desired) {
+    const current = prior.get(moduleId);
+    if (current?.source === 'subscription' && current.status === next) continue;
+    const saved = await upsertEntitlement({ organizationId, moduleId, status: next, source: 'subscription' });
+    if (!saved || saved.organizationId !== organizationId || saved.moduleId !== moduleId ||
+        saved.status !== next || saved.source !== 'subscription') throw new Error('Subscription entitlement write failed');
+  }
+  const actual = await listEntitlementsForOrg(organizationId);
+  for (const [moduleId, next] of desired) {
+    const matches = actual.filter(row => row.moduleId === moduleId && row.organizationId === organizationId);
+    if (matches.length !== 1 || matches[0].source !== 'subscription' || matches[0].status !== next)
+      throw new Error('Subscription entitlement read-back failed');
   }
 }
 
@@ -116,20 +110,15 @@ export async function suspendAllSubscriptionEntitlements(
   organizationId: string,
 ): Promise<void> {
   if (organizationId.startsWith('org_')) return;
-
   const existing = await listEntitlementsForOrg(organizationId);
-  await Promise.all(
-    existing
-      .filter((row) => row.source === 'subscription')
-      .map((row) =>
-        upsertEntitlement({
-          organizationId,
-          moduleId: row.moduleId,
-          status: 'suspended',
-          source: 'subscription',
-        }),
-      ),
-  );
+  for (const row of existing.filter(row => row.source === 'subscription' && row.status !== 'suspended')) {
+    const saved = await upsertEntitlement({organizationId,moduleId:row.moduleId,status:'suspended',source:'subscription'});
+    if (!saved || saved.status !== 'suspended' || saved.source !== 'subscription') throw new Error('Subscription suspension failed');
+  }
+  const actual = await listEntitlementsForOrg(organizationId);
+  if (actual.some(row => row.source === 'subscription' && row.status !== 'suspended') ||
+      existing.some(row => row.source === 'subscription' && !actual.some(next => next.moduleId === row.moduleId && next.source === 'subscription' && next.status === 'suspended')))
+    throw new Error('Subscription suspension read-back failed');
 }
 
 export async function persistSubscriptionBilling(
@@ -143,12 +132,16 @@ export async function persistSubscriptionBilling(
 ): Promise<void> {
   if (organizationId.startsWith('org_')) return;
 
-  await updateOrganizationBilling(organizationId, {
+  const updated = await updateOrganizationBilling(organizationId, {
     stripeCustomerId: input.stripeCustomerId,
     stripeSubscriptionId: input.stripeSubscriptionId,
     subscriptionPlanId: input.planId,
     subscriptionStatus: input.status,
   });
+  if (!updated || updated.id !== organizationId || updated.stripeCustomerId !== input.stripeCustomerId ||
+      updated.stripeSubscriptionId !== input.stripeSubscriptionId ||
+      updated.subscriptionPlanId !== input.planId || updated.subscriptionStatus !== input.status)
+    throw new Error('Subscription billing write failed');
 }
 
 export async function handleSubscriptionLifecycle(
@@ -191,20 +184,8 @@ export async function handleSubscriptionLifecycle(
   const org = await getOrganizationById(organizationId);
   const portalSlug = org?.portalSlug ?? meta.portalSlug;
 
-  if (subscription.status === 'active' || subscription.status === 'trialing') {
-    if (portalSlug) {
-      const plan = getSubscriptionPlan(planId)!;
-      await ensurePackageEntitlements({
-        orgId: organizationId,
-        packagePurchased: plan.airtablePackageName,
-        slug: portalSlug,
-      });
-    }
-  }
-
-  if (subscription.status === 'canceled' || subscription.status === 'unpaid') {
-    await suspendAllSubscriptionEntitlements(organizationId);
-  }
+  // The subscription reconciliation above is authoritative. Package backfill
+  // must not reclassify these rows or replace the specific purchased plan.
 
   const pulseType =
     subscription.status === 'active'
