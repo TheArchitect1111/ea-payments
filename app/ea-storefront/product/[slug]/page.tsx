@@ -1,3 +1,5 @@
+import OfferingIntake from '../OfferingIntake';
+import { resolveOfferingWorkflow } from '@/lib/ea-storefront/workflow';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getStorefrontProduct } from '@/lib/ea-storefront/catalog';
@@ -34,7 +36,8 @@ export default async function ProductPage({
       </ul>
       <h2>What you receive</h2>
       <p>{product.delivery}</p>
-      <button disabled>Not yet available</button>
+      {resolveOfferingWorkflow(slug) &&
+          <OfferingIntake workflow={resolveOfferingWorkflow(slug)!}/>}
       <p>Preview only. Purchasing has not been activated.</p>
     </main>
   );
