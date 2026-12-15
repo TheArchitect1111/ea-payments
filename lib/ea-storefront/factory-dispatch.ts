@@ -44,7 +44,7 @@ export async function dispatchStorefrontFactoryOrder(
         state:{
           storefrontOrderId:order.id,
           storefrontOffering:order.offering,
-          storefrontInputs:order.inputs,
+          storefrontInputReference:order.id,
           storefrontEngine:workflow.engine,
           requiredCapabilities:workflow.capabilities,
           expectedDelivery:workflow.delivery,
@@ -56,7 +56,7 @@ export async function dispatchStorefrontFactoryOrder(
             order.offering,order.inputs
           ),
           productionAuthorized:false,
-          paymentAuthorized:false
+          commercialAuthorized:false
         }
       });
 

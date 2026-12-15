@@ -44,14 +44,16 @@ export function manufactureStorefrontDraft(
     status:'ready',
     createdAt:at,
     acceptanceCriteria:[
-      'Verify all customer requirements',
+      ...workflow.requiredInputs.map(
+        label=>'Verify customer requirement: '+label
+      ),
       'Verify approved brand assets',
       'Verify mobile and desktop presentation',
       'Verify complete customer deliverable'
     ],
     payload:{
       storefrontOrderId:order.id,
-      customerInputs:order.inputs
+      customerInputReference:order.id
     },
     provenance:{
       capabilityId:'planning',
@@ -65,7 +67,22 @@ export function manufactureStorefrontDraft(
     .build(workOrder,{
       projectId,
       seedClient:'Storefront customer',
-      artifacts:[]
+      artifacts:[{
+        id:sourceId,
+        kind:'organization_profile',
+        providerId:'storefront',
+        provenance:{
+          capabilityId:'discovery',
+          sourceType:'customer_intake',
+          sourceArtifactIds:[],
+          collectedAt:at
+        },
+        data:{
+          storefrontOrderId:order.id,
+          offering:order.offering,
+          requirementLabels:workflow.requiredInputs
+        }
+      }]
     },at);
 
   if (!result?.ok || !result.executionContract ||
