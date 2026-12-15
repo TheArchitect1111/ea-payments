@@ -68,19 +68,57 @@ export async function POST(req:NextRequest) {
     if (order.engine !== 'factory')
       return reply({error:'Engine dispatch not enabled'},409);
 
-    const dispatch = await dispatchStorefrontFactoryOrder({
-      actor:{email:session.email,role:'owner'},
-      organizationId:session.orgId,
-      membership:member
-    },session.slug,order);
 
-    return reply({
-      ok:true,
-      ...dispatch,
-      status:'project-created',
-      productionAuthorized:false,
-      fulfillmentComplete:false
-    });
+    await legalQuery(identity,`
+      update ea_storefront.work_orders
+      set status='dispatch_pending',
+          dispatch_attempts=dispatch_attempts+1,
+          dispatch_updated_at=now()
+      where id=$1::uuid
+        and status <> 'dispatched'
+    `,[order.id]);
+
+    try {
+      const dispatch = await dispatchStorefrontFactoryOrder({
+        actor:{email:session.email,role:'owner'},
+        organizationId:session.orgId,
+        membership:member
+      },session.slug,order);
+
+      const saved = await legalQuery(identity,`
+        update ea_storefront.work_orders
+        set status='dispatched',
+            dispatch_reference=$2,
+            dispatched_at=coalesce(dispatched_at,now()),
+            dispatch_updated_at=now()
+        where id=$1::uuid
+        returning id,dispatch_reference,status
+      `,[order.id,dispatch.projectId]);
+
+      if (saved.rows[0]?.dispatch_reference !== dispatch.projectId)
+        throw new Error('Dispatch receipt not verified');
+
+      return reply({
+        ok:true,
+        ...dispatch,
+        status:'project-created',
+        productionAuthorized:false,
+        fulfillmentComplete:false
+      });
+
+    } catch {
+      await legalQuery(identity,`
+        update ea_storefront.work_orders
+        set status='dispatch_failed',
+            dispatch_updated_at=now()
+        where id=$1::uuid
+          and status <> 'dispatched'
+      `,[order.id]);
+
+      return reply({
+        error:'Dispatch incomplete; request preserved for retry'
+      },503);
+    }
 
   } catch {
     return reply({error:'Dispatch unavailable; request preserved'},503);

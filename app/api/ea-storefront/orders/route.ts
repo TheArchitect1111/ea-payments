@@ -136,7 +136,8 @@ export async function GET(req:NextRequest) {
     if (!actor) return reply({error:'Sign in required'},401);
 
     const result = await legalQuery(actor,`
-      select id,offering,engine,status,created_at
+      select id,offering,engine,status,created_at,
+        dispatch_reference,dispatch_attempts,dispatched_at
       from ea_storefront.work_orders
       order by created_at desc
       limit 100
