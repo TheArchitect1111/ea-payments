@@ -1,0 +1,88 @@
+import {NextRequest} from 'next/server';
+import {requirePortalSessionFromRequest}
+  from '@/lib/auth/resolve-portal-session';
+import {findMembership} from '@/lib/memberships';
+import {findOrganizationByPortalSlug} from '@/lib/organizations';
+import {legalQuery} from '@/lib/trust-engine/native-agreement-store';
+import {dispatchStorefrontFactoryOrder}
+  from '@/lib/ea-storefront/factory-dispatch';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+function reply(body:unknown,status=200) {
+  return Response.json(body,{
+    status,headers:{'Cache-Control':'no-store'}
+  });
+}
+
+export async function POST(req:NextRequest) {
+  if (process.env.VERCEL_ENV !== 'preview' ||
+      process.env.EA_FACTORY_PREVIEW_STORAGE !== '1')
+    return reply({error:'Not found'},404);
+
+  if (req.headers.get('origin') !== req.nextUrl.origin)
+    return reply({error:'Origin rejected'},403);
+
+  try {
+    const session = await requirePortalSessionFromRequest(
+      req,{realm:'portal'}
+    );
+
+    if (!session?.orgId || !session.sub || !session.email ||
+        !session.slug || session.role !== 'owner')
+      return reply({error:'Unauthorized'},401);
+
+    const member = await findMembership(session.email,session.orgId);
+    const org = await findOrganizationByPortalSlug(session.slug);
+
+    if (!org || org.id !== session.orgId ||
+        org.status !== 'Active' ||
+        !member || member.status !== 'active' ||
+        member.role !== 'owner')
+      return reply({error:'Forbidden'},403);
+
+    const body = await req.json().catch(()=>null);
+
+    if (typeof body?.orderId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.orderId))
+      return reply({error:'Invalid order'},400);
+
+    const identity = {
+      organizationId:session.orgId,
+      clientId:'portal_'+session.slug,
+      subject:session.sub,
+      email:session.email
+    };
+
+    const result = await legalQuery(identity,`
+      select id,offering,engine,inputs
+      from ea_storefront.work_orders
+      where id=$1::uuid
+    `,[body.orderId]);
+
+    const order = result.rows[0];
+
+    if (!order) return reply({error:'Not found'},404);
+
+    if (order.engine !== 'factory')
+      return reply({error:'Engine dispatch not enabled'},409);
+
+    const dispatch = await dispatchStorefrontFactoryOrder({
+      actor:{email:session.email,role:'owner'},
+      organizationId:session.orgId,
+      membership:member
+    },session.slug,order);
+
+    return reply({
+      ok:true,
+      ...dispatch,
+      status:'project-created',
+      productionAuthorized:false,
+      fulfillmentComplete:false
+    });
+
+  } catch {
+    return reply({error:'Dispatch unavailable; request preserved'},503);
+  }
+}

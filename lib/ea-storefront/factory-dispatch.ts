@@ -1,0 +1,79 @@
+import {createFactoryProjectWorkflowProfile}
+  from '@/src/chassis/factoryProjectProfile';
+import type {FactoryProjectAccessContext}
+  from '@/src/chassis/FactoryProjectInterface';
+import {resolveOfferingWorkflow} from './workflow';
+
+export async function dispatchStorefrontFactoryOrder(
+  context:FactoryProjectAccessContext,
+  portalSlug:string,
+  order:{
+    id:string;
+    offering:string;
+    inputs:unknown;
+  }
+) {
+  const workflow = resolveOfferingWorkflow(order.offering);
+
+  if (!workflow || workflow.engine !== 'factory')
+    throw new Error('Unsupported Factory offering');
+
+  if (!/^[a-f0-9-]{36}$/i.test(order.id))
+    throw new Error('Invalid order identity');
+
+  const projectId = 'proj-syn-'+order.id;
+  const profile = await createFactoryProjectWorkflowProfile();
+
+  try {
+    const existing = await profile.projects.get(context,projectId);
+
+    if (existing) {
+      if (existing.portalSlug !== portalSlug ||
+          existing.state.storefrontOrderId !== order.id)
+        throw new Error('Project identity conflict');
+
+      return {projectId,replayed:true};
+    }
+
+    try {
+      const project = await profile.projects.create(context,{
+        projectId,
+        portalSlug,
+        state:{
+          storefrontOrderId:order.id,
+          storefrontOffering:order.offering,
+          storefrontInputs:order.inputs,
+          storefrontEngine:'factory',
+          productionAuthorized:false,
+          paymentAuthorized:false
+        }
+      });
+
+      if (project.projectId !== projectId ||
+          project.organizationId !== context.organizationId ||
+          project.portalSlug !== portalSlug)
+        throw new Error('Project identity mismatch');
+
+    } catch (error) {
+      const recovered = await profile.projects.get(context,projectId);
+
+      if (!recovered ||
+          recovered.portalSlug !== portalSlug ||
+          recovered.state.storefrontOrderId !== order.id)
+        throw error;
+    }
+
+    const confirmed = await profile.projects.get(context,projectId);
+
+    if (!confirmed ||
+        confirmed.organizationId !== context.organizationId ||
+        confirmed.portalSlug !== portalSlug ||
+        confirmed.state.storefrontOrderId !== order.id)
+      throw new Error('Project persistence not verified');
+
+    return {projectId,replayed:false};
+
+  } finally {
+    await profile.close();
+  }
+}

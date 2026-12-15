@@ -48,6 +48,29 @@ export default function OfferingIntake({
       }
 
       setMessage('Request received. Reference: '+data.order.id);
+
+      if (workflow.engine === 'factory') {
+        const dispatched = await fetch(
+          '/api/ea-storefront/orders/dispatch',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({orderId:data.order.id})
+          }
+        );
+
+        const result = await dispatched.json();
+
+        if (dispatched.ok && result.ok) {
+          setMessage(
+            'Request received. Factory project created: '+result.projectId
+          );
+        } else {
+          setMessage(
+            'Request saved. Factory dispatch pending. Reference: '+data.order.id
+          );
+        }
+      }
+
     } catch {
       setMessage('Submission not confirmed. You may safely retry.');
     } finally {
