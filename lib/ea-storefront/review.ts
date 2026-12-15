@@ -49,12 +49,17 @@ export async function reviewPackage(project: Project, scope: Scope) {
   const result = unseal(tenant, project.projectId, data);
   if (result.sha256 !== packageDigest) throw Error('Package mismatch');
   const studio = project.state.studioPlan as { status?: string } | null;
-  return { ...result, slug, studioBlocked: !!studio && studio.status !== 'READY_TO_RENDER' };
+  return { ...result, slug, studioBlocked: !!studio && studio.status !== 'REVIEW_REQUIRED' };
 }
 // These files can be reviewed as standalone downloads. Service activations,
 // identity work and products with outstanding Studio gates cannot be auto-released.
 export const downloadable = (slug: string) =>
   [
+    'business-launch-kit',
+    'media-kit',
+    'career-kit',
+    'invitations',
+    'celebration-kit',
     'planners',
     'resources',
     'greeting-cards',

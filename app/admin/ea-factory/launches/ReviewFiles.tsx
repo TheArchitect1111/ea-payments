@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Files, { type Output } from '@/app/ea-storefront/product/Files';
 export default function ReviewFiles({ id }: { id: string }) {
   const [pack, setPack] = useState<{ files: Output[]; sha256: string; status: string; welcome: string }>();
+  const [checked, setChecked] = useState('');
   const [message, setMessage] = useState('');
   async function review(approve = false) {
     try {
@@ -11,7 +12,7 @@ export default function ReviewFiles({ id }: { id: string }) {
         approve
           ? {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', 'x-ea-reviewed-files': checked },
               body: JSON.stringify({ action: 'approve', sha256: pack?.sha256 }),
             }
           : { cache: 'no-store' },
@@ -45,10 +46,23 @@ export default function ReviewFiles({ id }: { id: string }) {
       <p role="status">{message}</p>
       {pack && (
         <>
-          <Files files={pack.files} />
+          <Files files={pack.files} released />
           <p>{pack.welcome}</p>
           {pack.status !== 'published' && (
-            <button onClick={() => review(true)}>Approve these files and deliver in Preview</button>
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={checked === pack.sha256}
+                  onChange={(e) => setChecked(e.target.checked ? pack.sha256 : '')}
+                />{' '}
+                I independently checked every file against the approved content, artwork, mobile, desktop and
+                applicable print requirements.
+              </label>
+              <button disabled={checked !== pack.sha256} onClick={() => review(true)}>
+                Approve these files and deliver in Preview
+              </button>
+            </>
           )}
         </>
       )}

@@ -30,7 +30,7 @@ export async function dispatchStorefrontFactoryOrder(
     process.env.VERCEL_ENV === 'preview'
       ? resolveFactoryPreviewOrganizationId(context.organizationId)
       : context.organizationId;
-  const { bundle } = await renderOrder(tenant, projectId, order);
+  const { bundle, files } = await renderOrder(tenant, projectId, order);
   const sealedPackage =
     process.env.VERCEL_ENV === 'preview' ? seal(tenant, projectId, bundle.artifact) : undefined;
   let eacpLaunchId: string | undefined;
@@ -103,7 +103,11 @@ export async function dispatchStorefrontFactoryOrder(
           expectedDelivery: workflow.delivery,
           manufacturingStatus: 'rendered-for-review',
           manufacturingDraft: manufactureStorefrontDraft(projectId, order),
-          studioPlan: prepareStorefrontStudioPlan(order.offering, order.inputs),
+          studioPlan: prepareStorefrontStudioPlan(
+            order.offering,
+            order.inputs,
+            files.map((file) => file.name),
+          ),
           productionAuthorized: false,
           commercialAuthorized: false,
         },

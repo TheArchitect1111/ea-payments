@@ -32,6 +32,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const project=await store.getProject(projectId,context);
     if(!project)return NextResponse.json({error:'Missing project'},{status:404});
     const pack=project.state.storefrontOrderId?await reviewPackage(project,auth.scope):null;
+    if(pack&&input.action==='approve'&&request.headers.get('x-ea-reviewed-files')!==pack.sha256)
+      return NextResponse.json({error:'Independent file review is required.'},{status:409});
     if(pack&&(pack.studioBlocked||input.action==='prepare'||input.sha256!==pack.sha256||!downloadable(pack.slug)))
       return NextResponse.json({error:'Use the approved project package. Outstanding checks block release.'},{status:409});
     let delivery = await store.changeDelivery(projectId, {

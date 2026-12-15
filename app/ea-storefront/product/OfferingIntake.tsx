@@ -103,7 +103,10 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
   const upload = (
     <div>
       <label>
-        {workflow.mode === 'instant' ? 'Add your logo' : 'Add an image for review'}{' '}
+        {workflow.mode === 'instant' ||
+        ['presentations', 'invitations', 'celebration-kit'].includes(workflow.slug)
+          ? 'Add your logo'
+          : 'Add an image for review'}{' '}
         <input type="file" accept="image/png,image/jpeg" onChange={(e) => pick(e.target.files?.[0])} />
       </label>
       {artwork && (
@@ -154,6 +157,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
           slug: workflow.slug,
           requestId: id,
           artwork,
+          eventUrl: ['invitations', 'celebration-kit'].includes(workflow.slug) ? url : undefined,
           authorized,
           answers: workflow.requiredInputs.map((_, index) => answers[String(index)] || ''),
         }),
@@ -275,6 +279,20 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
       <p>Provide the information needed for your selected offering.</p>
 
       {upload}
+      {['invitations', 'celebration-kit'].includes(workflow.slug) && (
+        <label>
+          Event details link for your QR code
+          <input
+            type="url"
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setRequestId('');
+            }}
+            placeholder="https://"
+          />
+        </label>
+      )}
       {workflow.slug === 'digital-card' && (
         <p>Enter your name first, then email and phone on separate lines.</p>
       )}

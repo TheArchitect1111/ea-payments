@@ -1,7 +1,7 @@
 import { after } from 'next/server';
 import { processWithRetries } from '@/lib/ea-storefront/process-order';
 import { findOrganizationByPortalSlug } from '@/lib/organizations';
-import { normalizeArtwork } from '@/lib/ea-storefront/render';
+import { normalizeArtwork, renderOrder } from '@/lib/ea-storefront/render';
 import { allowed } from '@/lib/ea-storefront/access';
 import { NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
@@ -71,21 +71,42 @@ export async function POST(req: NextRequest) {
     )
       return reply({ error: 'Complete all required fields' }, 400);
 
-    const inputs: Array<{ label: string; value: string; authorized?: boolean }> = workflow.requiredInputs.map(
-      (label, index) => ({
-        label,
-        value: body.answers[index].trim(),
-      }),
-    );
+    const inputs: Array<{
+      label: string;
+      value: string;
+      authorized?: boolean;
+      kind?: string;
+      eventUrl?: string;
+    }> = workflow.requiredInputs.map((label, index) => ({
+      label,
+      value: body.answers[index].trim(),
+    }));
 
     if (!(await allowed(actor.organizationId, actor.clientId.slice(7), workflow.slug)))
       return reply({ error: 'Offering access required' }, 403);
+    if (['invitations', 'celebration-kit', 'presentations'].includes(workflow.slug) && !body.artwork)
+      return reply({ error: 'Add an authorized logo for this design.' }, 400);
     if (body.artwork !== undefined) {
       if (body.authorized !== true || typeof body.artwork !== 'string')
         return reply({ error: 'Image permission required' }, 400);
       try {
         const value = await normalizeArtwork(body.artwork);
-        inputs.push({ label: 'Authorized image', value, authorized: true });
+        const event = ['invitations', 'celebration-kit'].includes(workflow.slug);
+        const logo = event || workflow.slug === 'presentations';
+        if (
+          event &&
+          (typeof body.eventUrl !== 'string' ||
+            !body.eventUrl.startsWith('https://') ||
+            body.eventUrl.length > 200)
+        )
+          return reply({ error: 'Add a secure event link of at most 200 characters.' }, 400);
+        inputs.push({
+          label: 'Authorized image',
+          value,
+          authorized: true,
+          kind: logo ? 'logo' : 'photo',
+          ...(event ? { eventUrl: body.eventUrl } : {}),
+        });
       } catch {
         return reply({ error: 'Use a smaller PNG or JPEG.' }, 400);
       }
@@ -93,6 +114,29 @@ export async function POST(req: NextRequest) {
     const serialized = JSON.stringify(inputs);
 
     if (Buffer.byteLength(serialized, 'utf8') > 48000) return reply({ error: 'Submission too large' }, 400);
+
+    try {
+      await renderOrder(actor.organizationId, 'proj-syn-' + body.requestId, {
+        id: body.requestId,
+        offering: workflow.slug,
+        inputs,
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : '';
+      return reply(
+        {
+          error: [
+            'Photo required',
+            'Resource unavailable',
+            'Shorter display copy required',
+            'Package too large',
+          ].includes(reason)
+            ? reason
+            : 'Check your artwork, text length and supported characters.',
+        },
+        422,
+      );
+    }
 
     const hash = createHash('sha256')
       .update(JSON.stringify([workflow.slug, inputs]))

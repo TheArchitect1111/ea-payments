@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { prepareStorefrontDelivery } from './delivery';
 import { resolveOfferingWorkflow } from './workflow';
-import { createBrandedQrSvg } from '../bricks/ea-branded-qr';
+import { createBrandedQrSvg, createQrArtwork } from '../bricks/ea-branded-qr';
 import { chooseDirection } from '../studio/production';
 
 export type Order = { id: string; offering: string; inputs: unknown };
@@ -50,6 +50,10 @@ export async function renderOrder(tenant: string, project: string, order: Order)
   )
     throw Error('Artwork permission required');
   const photo = asset ? await normalizeArtwork(asset.value) : '';
+  const event =
+    asset?.eventUrl && ['invitations', 'celebration-kit'].includes(slug)
+      ? await createQrArtwork(asset.eventUrl)
+      : null;
   const [a, b, c = ''] = values.map(esc);
   const direction = chooseDirection({
     title: w.title,
@@ -81,7 +85,7 @@ export async function renderOrder(tenant: string, project: string, order: Order)
     const top = lines(title, 21),
       bottom = lines(copy, 35);
     if (
-      top.length * 82 + bottom.length * 50 > size - 300 ||
+      top.length * 82 + bottom.length * 50 > size - (event ? 600 : 300) ||
       top.some((s) => s.length > 21) ||
       bottom.some((s) => s.length > 35)
     )
@@ -95,7 +99,7 @@ export async function renderOrder(tenant: string, project: string, order: Order)
         .join('');
     add(
       name + '.svg',
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${size}" width="1080" height="${size}"><rect width="1080" height="${size}" fill="#12243c"/><circle cx="940" cy="60" r="260" fill="${tint}"/><path d="M80 112H310" stroke="#ffdd94" stroke-width="12"/>${text(top, 300, 82)}${text(bottom, 345 + top.length * 82, 50)}${photo ? '<image href="' + photo + '" x="810" y="24" width="190" height="190"/>' : ''}</svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 ${size}" width="1080" height="${size}"><rect width="1080" height="${size}" fill="#12243c"/><circle cx="940" cy="60" r="260" fill="${tint}"/><path d="M80 112H310" stroke="#ffdd94" stroke-width="12"/>${text(top, 300, 82)}${text(bottom, 345 + top.length * 82, 50)}${event ? '<image xlink:href="' + event.png + '" x="80" y="' + (size - 300) + '" width="264" height="264"/>' : ''}${photo ? '<image xlink:href="' + photo + '" x="810" y="24" width="190" height="190"/>' : ''}</svg>`,
     );
   }
   const list = (s: string) =>
@@ -303,6 +307,7 @@ export async function renderOrder(tenant: string, project: string, order: Order)
     default:
       throw Error('No renderer');
   }
+  if (event) add('event-qr.svg', event.svg);
   const pdf = await printFile(slug, values, photo);
   if (pdf) add(slug + '.pdf', pdf);
   const welcome =

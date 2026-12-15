@@ -1,3 +1,4 @@
+import OrderLinks from '@/app/ea-storefront/product/OrderLinks';
 import { requirePortalModule } from '@/lib/modules/portal-modules';
 import { portalContentDefault } from '@/lib/bricks/content-portal';
 import { listContent } from '@/lib/bricks/content-family';
@@ -18,6 +19,7 @@ export default async function AmandaDeliveriesPage({ params }: { params: Promise
     const documents=tenantDefault?await listContent({organizationId:tenantDefault.organizationId,portalSlug:slug},'documents',staff?'staff':'member'):[];
     return <PortalSubpage slug={slug} active="documents" kicker="Deliveries"
       title="Your private deliveries" lede="Tenant-only documents and completed work">
+      {process.env.VERCEL_ENV==='preview'&&session.role==='owner'&&<OrderLinks slug={slug}/>}
       <ul className="ep-module-list">
         {documents.filter(item=>Boolean(item.body)).map(item=>(
           <li className="ep-module-card" key={item.id}>

@@ -1,3 +1,4 @@
+import { proofCopies } from './proof';
 import { renderOrder } from './render';
 import { previewProjectIdForStorefrontOrder } from '../eacp-preview-project';
 import { resolveFactoryPreviewOrganizationId } from '../factory-synthetic-project-access.mjs';
@@ -80,7 +81,7 @@ export async function processOrder(req: NextRequest, orderId: string, preview = 
       const { files } = await renderOrder(tenant, projectId, order);
       return reply({
         ok: true,
-        files,
+        files: await proofCopies(files),
         status: order.status,
         attempts: order.dispatch_attempts,
         deliveryPath: '/factory-preview/delivery/' + encodeURIComponent(session.slug) + '/' + projectId,
