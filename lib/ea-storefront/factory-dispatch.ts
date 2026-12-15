@@ -1,3 +1,4 @@
+import {prepareStorefrontStudioPlan} from './studio-plan';
 import {createFactoryProjectWorkflowProfile}
   from '@/src/chassis/factoryProjectProfile';
 import type {FactoryProjectAccessContext}
@@ -47,6 +48,9 @@ export async function dispatchStorefrontFactoryOrder(
           requiredCapabilities:workflow.capabilities,
           expectedDelivery:workflow.delivery,
           manufacturingStatus:'awaiting-production',
+          studioPlan:prepareStorefrontStudioPlan(
+            order.offering,order.inputs
+          ),
           productionAuthorized:false,
           paymentAuthorized:false
         }
