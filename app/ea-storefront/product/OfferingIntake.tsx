@@ -17,6 +17,43 @@ export default function OfferingIntake({
     useState<Record<string,string>>({});
   const [url,setUrl] = useState('');
   const [message,setMessage] = useState('');
+  const [requestId,setRequestId] = useState('');
+  const [busy,setBusy] = useState(false);
+
+  async function submit() {
+    if (busy) return;
+    setBusy(true);
+
+    const id = requestId || crypto.randomUUID();
+    setRequestId(id);
+
+    try {
+      const response = await fetch('/api/ea-storefront/orders',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          slug:workflow.slug,
+          requestId:id,
+          answers:workflow.requiredInputs.map(
+            (_,index)=>answers[String(index)]||''
+          )
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        setMessage(data.error || 'Submission unavailable.');
+        return;
+      }
+
+      setMessage('Request received. Reference: '+data.order.id);
+    } catch {
+      setMessage('Submission not confirmed. You may safely retry.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function downloadBrief() {
     const brief = {
@@ -106,7 +143,13 @@ export default function OfferingIntake({
       </button>
 
       <p role="status">{message}</p>
-      <p>Preview intake. No order or payment will be submitted.</p>
+      <button onClick={submit}
+        disabled={busy || workflow.requiredInputs.some(
+          (_,index)=>!(answers[String(index)]||'').trim()
+        )}>
+        {busy?'Submitting...':'Submit project request'}
+      </button>
+      <p>Preview request submission. No payment will be collected.</p>
     </section>
   );
 }
