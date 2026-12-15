@@ -66,7 +66,7 @@ export async function POST(req:NextRequest) {
 
     if (!order) return reply({error:'Not found'},404);
 
-    if (order.engine !== 'factory')
+    if (!['factory','design-studio'].includes(order.engine))
       return reply({error:'Engine dispatch not enabled'},409);
 
 
@@ -124,6 +124,7 @@ export async function POST(req:NextRequest) {
         ok:true,
         ...dispatch,
         status:'project-created',
+        engine:order.engine,
         productionAuthorized:false,
         fulfillmentComplete:false
       });

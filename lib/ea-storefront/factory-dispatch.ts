@@ -15,8 +15,8 @@ export async function dispatchStorefrontFactoryOrder(
 ) {
   const workflow = resolveOfferingWorkflow(order.offering);
 
-  if (!workflow || workflow.engine !== 'factory')
-    throw new Error('Unsupported Factory offering');
+  if (!workflow || !['factory','design-studio'].includes(workflow.engine))
+    throw new Error('Unsupported manufacturing offering');
 
   if (!/^[a-f0-9-]{36}$/i.test(order.id))
     throw new Error('Invalid order identity');
@@ -43,7 +43,10 @@ export async function dispatchStorefrontFactoryOrder(
           storefrontOrderId:order.id,
           storefrontOffering:order.offering,
           storefrontInputs:order.inputs,
-          storefrontEngine:'factory',
+          storefrontEngine:workflow.engine,
+          requiredCapabilities:workflow.capabilities,
+          expectedDelivery:workflow.delivery,
+          manufacturingStatus:'awaiting-production',
           productionAuthorized:false,
           paymentAuthorized:false
         }

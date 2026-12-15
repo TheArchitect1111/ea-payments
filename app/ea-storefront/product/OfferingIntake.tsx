@@ -49,7 +49,7 @@ export default function OfferingIntake({
 
       setMessage('Request received. Reference: '+data.order.id);
 
-      if (workflow.engine === 'factory') {
+      if (['factory','design-studio'].includes(workflow.engine)) {
         const dispatched = await fetch(
           '/api/ea-storefront/orders/dispatch',{
             method:'POST',
@@ -62,11 +62,11 @@ export default function OfferingIntake({
 
         if (dispatched.ok && result.ok) {
           setMessage(
-            'Request received. Factory project created: '+result.projectId
+            'Request received. Production project created: '+result.projectId
           );
         } else {
           setMessage(
-            'Request saved. Factory dispatch pending. Reference: '+data.order.id
+            'Request saved. Production dispatch pending. Reference: '+data.order.id
           );
         }
       }
