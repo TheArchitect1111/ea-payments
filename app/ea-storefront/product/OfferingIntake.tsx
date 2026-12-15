@@ -55,6 +55,29 @@ export default function OfferingIntake({
     }
   }
 
+  async function openWorkspace() {
+    try {
+      const response = await fetch(
+        '/api/ea-storefront/workspace',{cache:'no-store'}
+      );
+      const data = await response.json();
+
+      const destination = workflow.slug === 'digital-card'
+        ? data.digitalCard :
+        workflow.slug === 'customer-acquisition'
+          ? data.amplifi : data.resources;
+
+      if (!response.ok || !destination) {
+        setMessage(data.error || 'Workspace is not enabled.');
+        return;
+      }
+
+      window.location.assign(destination);
+    } catch {
+      setMessage('Workspace unavailable.');
+    }
+  }
+
   function downloadBrief() {
     const brief = {
       offering:workflow.slug,
@@ -119,6 +142,11 @@ export default function OfferingIntake({
       borderRadius:20,marginTop:24
     }}>
       <h2>Prepare your project</h2>
+      {['digital-card','customer-acquisition','resources'].includes(workflow.slug) &&
+        <button onClick={openWorkspace}>
+          Open existing EA workspace
+        </button>
+      }
       <p>Provide the information needed for your selected offering.</p>
 
       {workflow.requiredInputs.map((label,index)=>(
