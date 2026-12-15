@@ -4,6 +4,8 @@ import { requirePortalModule } from '@/lib/modules/portal-modules';
 import { PortalSubpage } from '@/app/portal/components/PortalSubpage';
 import { listPublishedTrainingForTenant } from '@/lib/training-transformation-store';
 import AmandaLearningCenter from './AmandaLearningCenter';
+import MasteryPanel from './MasteryPanel';
+import { pilotEnabled } from '@/lib/bricks/mastery/pilot.mjs';
 import { roleAtLeast } from '@/lib/rbac';
 import { resolveAmandaAudience } from '@/lib/amanda-catherine/audience';
 import { getAmandaAssignedCourseIds } from '@/lib/amanda-catherine/client-access';
@@ -51,6 +53,7 @@ export default async function LearningPage({ params }: { params: Promise<{ slug:
       title="Training & learning"
       lede="Guides, modules, and resources to support adoption — starting with the essentials below."
     >
+      {pilotEnabled(process.env, slug, session.orgId) ? <MasteryPanel key={slug} slug={slug} /> : null}
       {isAmanda && audience ? <AmandaLearningCenter audience={audience} assignedCourseIds={assignedCourseIds} isAdmin={canAdministerAmandaLearning} /> : null}
       {publishedTraining.length ? (
         <section className="mb-8">
