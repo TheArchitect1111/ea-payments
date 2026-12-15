@@ -25,6 +25,10 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
   const env = process.env;
   const readOnly=env.VERCEL_GIT_COMMIT_REF===integrationBranch;
   const expectedRef=readOnly?'refs/heads/'+integrationBranch:ref;
+  const reject = (stage: string) => {
+    if (readOnly) console.warn('[ea-run5-readback] ' + stage);
+    return null;
+  };
   const readbackWorkflow=`${repository}/.github/workflows/ea-factory-preview-readback.yml@${expectedRef}`;
   const token = request.headers.get(FACTORY_PREVIEW_WORKLOAD_HEADER);
   const deploymentHost = env.VERCEL_URL;
@@ -36,7 +40,7 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
     !deploymentHost || !/^[a-z0-9][a-z0-9-]+\.vercel\.app$/.test(deploymentHost) ||
     !revision || !/^[0-9a-f]{40}$/.test(revision) ||
     new URL(request.url).origin !== `https://${deploymentHost}`
-  ) return null;
+  ) return reject('request-preconditions');
 
   try {
     const response = await fetch(`${issuer}/.well-known/jwks`, {
@@ -44,7 +48,7 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
       signal: AbortSignal.timeout(3000),
       next: { revalidate: 60 },
     });
-    if (!response.ok) return null;
+    if (!response.ok) return reject('issuer-key-response');
     const keys = createLocalJWKSet(await response.json());
     const audience = `https://${deploymentHost}/factory-preview/workload/${revision}`;
     const readbackAudience = `https://${deploymentHost}/factory-preview/readback/${revision}`;
@@ -66,17 +70,17 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
       typeof payload.jti !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(payload.jti) ||
       typeof payload.iat !== 'number' || typeof payload.exp !== 'number' ||
       payload.exp <= payload.iat || payload.exp - payload.iat > maximumLifetimeSeconds
-    ) return null;
+    ) return reject('signed-claim-mismatch');
 
     const selected = Object.entries(FACTORY_PREVIEW_CERTIFICATION_TENANTS).find(([name]) => (
       payload.environment === `ea-factory-preview-${name}` &&
       payload.sub === `repo:${repository}:environment:ea-factory-preview-${name}`
     ));
-    if (!selected) return null;
+    if (!selected) return reject('tenant-claim-mismatch');
     const [name, tenant] = selected;
     const admitted = readback ? env.EA_FACTORY_PREVIEW_READBACK_CLIENTS : env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS;
-    if (!admitted?.split(',').includes(name)) return null;
-    if (resolveFactoryPreviewOrganizationId(tenant.organizationId, env) !== tenant.previewOrganizationId) return null;
+    if (!admitted?.split(',').includes(name)) return reject('tenant-not-admitted');
+    if (resolveFactoryPreviewOrganizationId(tenant.organizationId, env) !== tenant.previewOrganizationId) return reject('tenant-mapping-mismatch');
 
     // Distinct least-privilege identities. The store independently requires an active
     // viewer membership for readback and a preparer membership for preparation.
@@ -92,6 +96,6 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
       workloadReceipt: { digest: createHash('sha256').update(`${issuer}\n${payload.jti}`).digest('hex'), expiresAt: payload.exp },
     };
   } catch {
-    return null;
+    return reject('token-verification-or-issuer-error');
   }
 }

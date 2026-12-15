@@ -33,6 +33,7 @@ export async function runReadback({env=process.env,fetcher=fetch,checkpoint=()=>
   const read=async(p,token)=>fetcher(origin+p,{method:'GET',headers:{'x-vercel-protection-bypass':secret,...(token?{'x-ea-factory-workload-token':token}:{})},redirect:'manual',signal:AbortSignal.timeout(20000)});
   async function response(p,token,status){
    const res=await read(p,token);
+   if(res.status!==status){report.failureHttp={phase,expected:status,actual:res.status};checkpoint(report);}
    assert.equal(res.status,status);
    assert.match(res.headers.get('content-type')??'',/^application\/json\b/);
    return {body:await res.json(),status:res.status};
@@ -70,6 +71,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
  if(!Object.hasOwn(project,tenant))throw Error('Unexpected tenant');
  const out='artifacts/ea-workload-readback/'+tenant+'.json';
  const report=await runReadback({checkpoint:r=>save(out,r)});
- console.log(JSON.stringify({tenant,status:report.status,reason:report.reason??null,observations:report.observations.map(x=>({name:x.name,status:x.status})),certificationCredit:0}));
+ console.log(JSON.stringify({tenant,status:report.status,reason:report.reason??null,failureHttp:report.failureHttp??null,observations:report.observations.map(x=>({name:x.name,status:x.status})),certificationCredit:0}));
  if(report.status!=='OBSERVED')process.exitCode=2;
 }
