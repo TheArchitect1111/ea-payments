@@ -1,3 +1,4 @@
+import {reviewPackage,downloadable} from '@/lib/ea-storefront/review';
 import { NextRequest, NextResponse } from 'next/server';
 import { buildFactoryDeliveryArtifact, FactoryDeliveryAction } from '@/lib/factory-preview-delivery-artifact';
 import { resolveFactoryProjectAdminScope } from '@/lib/factory-project-admin-scope';
@@ -27,7 +28,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let store;
   try {
     store = await factoryPreviewStoreFromEnvironment();
-    const delivery = await store.changeDelivery(projectId, {
+    const context={actor:auth.scope.actor,organizationId:auth.scope.previewOrganizationId};
+    const project=await store.getProject(projectId,context);
+    if(!project)return NextResponse.json({error:'Missing project'},{status:404});
+    const pack=project.state.storefrontOrderId?await reviewPackage(project,auth.scope):null;
+    if(pack&&(pack.studioBlocked||input.action==='prepare'||input.sha256!==pack.sha256||!downloadable(pack.slug)))
+      return NextResponse.json({error:'Use the approved project package. Outstanding checks block release.'},{status:409});
+    let delivery = await store.changeDelivery(projectId, {
       actor: auth.scope.actor,
       organizationId: auth.scope.previewOrganizationId,
     }, {
@@ -39,6 +46,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (delivery.error) {
       const status = delivery.error === 'not-found' ? 404 : delivery.error === 'invalid-artifact' ? 400 : 409;
       return NextResponse.json({ error: delivery.error }, { status });
+    }
+    if(pack&&input.action==='approve'&&delivery.status==='approved'&&delivery.sha256===pack.sha256){
+      await reviewPackage(project,auth.scope);
+      delivery=await store.changeDelivery(projectId,context,{action:'publish',sha256:pack.sha256});
+      if(delivery?.status!=='published'||delivery.sha256!==pack.sha256)throw Error('Publication not confirmed');
     }
     return NextResponse.json({ delivery }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

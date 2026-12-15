@@ -1,5 +1,6 @@
 'use client';
 
+import ReviewFiles from './ReviewFiles';
 import { NAVY, GOLD } from '@/lib/design-system';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -269,14 +270,14 @@ export default function LaunchesClient({
                                 <p className="font-mono text-[11px] text-neutral-500">
                                   {previewProjects[launch.id].projectId}
                                 </p>
-                                <button
+                                {launch.storefrontOrderId?<ReviewFiles id={previewProjects[launch.id].projectId}/>:(<button
                                   type="button"
                                   onClick={() => publishPreviewWebsite(launch)}
                                   disabled={previewPending === launch.id}
                                   className="rounded bg-[#C9A844] px-3 py-2 text-xs font-bold text-[#1B2B4D] disabled:opacity-50"
                                 >
                                   Publish through Director gate
-                                </button>
+                                </button>)}
                                 {previewProjects[launch.id].siteUrl ? (
                                   <div className="flex flex-col gap-1 text-xs font-bold">
                                     <a href={previewProjects[launch.id].siteUrl} target="_blank" rel="noreferrer" className="underline">

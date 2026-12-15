@@ -1,3 +1,5 @@
+import {reviewPackage} from '@/lib/ea-storefront/review';
+import {factoryPreviewStoreFromEnvironment} from '@/lib/factory-synthetic-project-store-loader.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 import { getEACPLaunch } from '@/lib/eacp-launch';
 import { previewProjectIdForLaunch, previewProjectStateForLaunch, previewProjectIdForStorefrontOrder } from '@/lib/eacp-preview-project';
@@ -53,17 +55,24 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       if (existing.state.eacpLaunchId !== launch.id) {
         return NextResponse.json({ error: 'Preview project ID is already bound to another launch.' }, { status: 409 });
       }
+      if(launch.storefrontOrderId){
+        const store=await factoryPreviewStoreFromEnvironment();
+        try{
+          const raw=await store.getProject(projectId,eacpContext);
+          const pack=await reviewPackage(raw,auth.scope);
+          const delivery=await store.changeDelivery(projectId,eacpContext,{action:'prepare',artifact:pack.artifact});
+          if(delivery?.sha256!==pack.sha256)throw Error('Delivery preparation not confirmed');
+        }finally{await store.close()}
+      }
       return NextResponse.json({ ok: true, project: existing }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
+    if(launch.storefrontOrderId)return NextResponse.json({error:'Storefront dispatch must finish first.'},{status:409});
     const project = await profile.projects.create(context, {
       projectId,
       portalSlug: auth.scope.portalSlug,
       state: {
-        ...previewProjectStateForLaunch(launch),
-        ...(launch.storefrontOrderId ? {
-          storefrontOrderId:launch.storefrontOrderId
-        } : {})
+        ...previewProjectStateForLaunch(launch)
       },
     });
     return NextResponse.json({ ok: true, project }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
