@@ -31,6 +31,28 @@ export function manufactureStorefrontDraft(
   if (!Array.isArray(order.inputs))
     throw new Error('Invalid manufacturing inputs');
 
+
+  const requirements = workflow.requiredInputs.map(
+    (label,index)=>{
+      const input = (order.inputs as unknown[])[index];
+
+      if (!input || typeof input !== 'object')
+        throw new Error('Missing customer requirement');
+
+      const item = input as Record<string,unknown>;
+
+      if (item.label !== label ||
+          typeof item.value !== 'string' ||
+          !item.value.trim())
+        throw new Error('Invalid customer requirement');
+
+      return {
+        label,
+        value:item.value.trim()
+      };
+    }
+  );
+
   const at = new Date().toISOString();
 
   const sourceId = 'storefront-intake-'+order.id;
@@ -53,7 +75,8 @@ export function manufactureStorefrontDraft(
     ],
     payload:{
       storefrontOrderId:order.id,
-      customerInputReference:order.id
+      customerInputReference:order.id,
+      requirementCount:requirements.length
     },
     provenance:{
       capabilityId:'planning',
@@ -80,7 +103,8 @@ export function manufactureStorefrontDraft(
         data:{
           storefrontOrderId:order.id,
           offering:order.offering,
-          requirementLabels:workflow.requiredInputs
+          requirementLabels:requirements.map(r=>r.label),
+          requirementCount:requirements.length
         }
       }]
     },at);
@@ -93,6 +117,8 @@ export function manufactureStorefrontDraft(
     status:'structured-draft-generated',
     builder:builder.id,
     sourceId,
+    inputReference:order.id,
+    requirementCount:requirements.length,
     artifacts:result.drafts,
     executionContract:result.executionContract,
     deliveryBlocked:true,
