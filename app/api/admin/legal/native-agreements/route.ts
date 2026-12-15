@@ -4,7 +4,10 @@ import { getClientLegalProfile } from '@/lib/trust-engine/client-store';
 import { legalQuery } from '@/lib/trust-engine/native-agreement-store';
 import { hashAgreement } from '@/lib/trust-engine/native-agreement-contract';
 import { loadLegalMarkdown } from '@/lib/legal/load-legal-source';
-import { getLegalDocument } from '@/lib/trust-engine/legal-pack';
+import { getEffectiveLegalDocument as getLegalDocument } from '@/lib/trust-engine/version-overlay';
+import { findMembership } from '@/lib/memberships';
+import { findOrganizationByPortalSlug } from '@/lib/organizations';
+import { createFactoryProjectWorkflowProfile } from '@/src/chassis/factoryProjectProfile';
 import { EA_INTERNAL_ORG_ID } from '@/lib/platform-store';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +54,44 @@ export async function POST(req: NextRequest) {
         !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(profile.userId))
       return reply({error:'Recipient not verified'},404);
 
+
+    const portalSlug = body.clientId.slice(7);
+    const organization = await findOrganizationByPortalSlug(portalSlug);
+    const signer = await findMembership(profile.userId,profile.organizationId);
+
+    if (!organization ||
+        organization.id !== profile.organizationId ||
+        organization.status !== 'Active' ||
+        !signer || signer.status !== 'active' ||
+        signer.role !== 'owner')
+      return reply({error:'Signer authority not verified'},403);
+
+    const issuerMembership = await findMembership(
+      admin.user.email,profile.organizationId
+    );
+
+    if (!issuerMembership ||
+        issuerMembership.status !== 'active' ||
+        !['admin','owner'].includes(issuerMembership.role))
+      return reply({error:'Issuer project authority not verified'},403);
+
+    const factory = await createFactoryProjectWorkflowProfile();
+
+    try {
+      const project = await factory.projects.get({
+        actor:{email:admin.user.email,role:issuerMembership.role},
+        organizationId:profile.organizationId,
+        membership:issuerMembership
+      },body.projectId);
+
+      if (!project ||
+          project.organizationId !== profile.organizationId ||
+          project.portalSlug !== portalSlug)
+        return reply({error:'Project not found'},404);
+    } finally {
+      await factory.close();
+    }
+
     const doc = getLegalDocument(body.documentType);
 
     if (!doc || doc.status !== 'active' || doc.version !== '1.0')
@@ -63,42 +104,9 @@ export async function POST(req: NextRequest) {
         profile.organizationName + '\n' +
         profile.userId + '\nProject: ' + body.projectId;
     } else {
-      const fields = [
-        'legalName','primaryContact','projectName','offer',
-        'objectives','scope','exclusions','timeline',
-        'acceptance','fees','paymentSchedule','expenses'
-      ];
-
-      if (fields.some(key =>
-        typeof body.details?.[key] !== 'string' ||
-        !body.details[key].trim() ||
-        body.details[key].length > 8000
-      )) return reply({error:'Completed SOW details required'},400);
-
-      const details = body.details;
-
-      documentText = [
-        '# Statement of Work',
-        'Ascension Systems',
-        'Version: ' + doc.version,
-        'Client: ' + details.legalName,
-        'Contact: ' + details.primaryContact,
-        'Email: ' + profile.userId,
-        'Project ID: ' + body.projectId,
-        'Project: ' + details.projectName,
-        'Offering: ' + details.offer,
-        'Objectives: ' + details.objectives,
-        'Scope: ' + details.scope,
-        'Exclusions: ' + details.exclusions,
-        'Timeline: ' + details.timeline,
-        'Acceptance: ' + details.acceptance,
-        'Fees: ' + details.fees,
-        'Payment schedule: ' + details.paymentSchedule,
-        'Expenses: ' + details.expenses,
-        'Client responsibilities: Provide approved content, assets, access and timely decisions.',
-        'Material scope changes require a written change order.',
-        'This SOW incorporates the applicable Master Services Agreement.'
-      ].join('\n\n');
+      return reply({
+        error:'Completed canonical SOW requires approved document review'
+      },409);
     }
 
     if (Buffer.byteLength(documentText,'utf8') > 100000)
@@ -118,6 +126,10 @@ export async function POST(req: NextRequest) {
         document_type,document_version,
         document_text,document_hash,issued_by
       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      on conflict (
+        organization_id,client_id,project_id,
+        signer_subject,document_type,document_version,document_hash
+      ) do nothing
       returning id,document_hash,issued_at
     `, [
       profile.organizationId,
@@ -134,7 +146,8 @@ export async function POST(req: NextRequest) {
 
     const issued = result.rows[0];
 
-    if (!issued) return reply({error:'Issuance not confirmed'},503);
+    if (!issued)
+      return reply({error:'Identical agreement already issued'},409);
 
     return reply({
       ok:true,

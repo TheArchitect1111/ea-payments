@@ -56,7 +56,8 @@ export async function POST(req:NextRequest) {
     };
 
     const result = await legalQuery(identity,`
-      select id,offering,engine,inputs
+      select id,offering,engine,inputs,status,
+        dispatch_attempts,dispatch_reference
       from ea_storefront.work_orders
       where id=$1::uuid
     `,[body.orderId]);
@@ -69,14 +70,35 @@ export async function POST(req:NextRequest) {
       return reply({error:'Engine dispatch not enabled'},409);
 
 
-    await legalQuery(identity,`
+    if (order.status === 'dispatched' && order.dispatch_reference)
+      return reply({
+        ok:true,
+        projectId:order.dispatch_reference,
+        replayed:true,
+        fulfillmentComplete:false
+      });
+
+    const claimed = await legalQuery(identity,`
       update ea_storefront.work_orders
       set status='dispatch_pending',
           dispatch_attempts=dispatch_attempts+1,
           dispatch_updated_at=now()
       where id=$1::uuid
-        and status <> 'dispatched'
+        and dispatch_attempts < 5
+        and (
+          status in ('received','dispatch_failed')
+          or (
+            status='dispatch_pending'
+            and dispatch_updated_at < now()-interval '10 minutes'
+          )
+        )
+      returning id
     `,[order.id]);
+
+    if (!claimed.rows[0])
+      return reply({
+        error:'Dispatch already active or retry limit reached'
+      },409);
 
     try {
       const dispatch = await dispatchStorefrontFactoryOrder({

@@ -1,3 +1,5 @@
+import {findMembership} from '@/lib/memberships';
+import {getEffectiveLegalDocument} from '@/lib/trust-engine/version-overlay';
 import { NextRequest } from 'next/server';
 import {
   requirePortalSessionFromRequest
@@ -23,6 +25,13 @@ async function authorize(req: NextRequest) {
   if (!session?.orgId || !session.sub ||
       !session.email || !session.slug ||
       session.role !== 'owner') return null;
+
+  const member = await findMembership(
+    session.email,session.orgId
+  );
+
+  if (!member || member.status !== 'active' ||
+      member.role !== 'owner') return null;
 
   return {
     organizationId: session.orgId,
@@ -109,6 +118,26 @@ export async function POST(
 
   try {
 
+
+
+    const current = await legalQuery(identity,`
+      select document_type,document_version
+      from ea_legal.agreements
+      where id=$1::uuid
+    `,[id]);
+
+    const document = current.rows[0];
+
+    if (!document)
+      return reply({error:'Not found'},404);
+
+    const effective = getEffectiveLegalDocument(
+      document.document_type
+    );
+
+    if (!effective ||
+        effective.version !== document.document_version)
+      return reply({error:'Agreement version superseded'},409);
 
     const result = await legalQuery(identity, `
       select * from ea_legal.execute_agreement(
