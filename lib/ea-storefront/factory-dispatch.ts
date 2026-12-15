@@ -1,3 +1,4 @@
+import {manufactureStorefrontDraft} from './manufacturing';
 import {prepareStorefrontStudioPlan} from './studio-plan';
 import {createFactoryProjectWorkflowProfile}
   from '@/src/chassis/factoryProjectProfile';
@@ -48,6 +49,9 @@ export async function dispatchStorefrontFactoryOrder(
           requiredCapabilities:workflow.capabilities,
           expectedDelivery:workflow.delivery,
           manufacturingStatus:'awaiting-production',
+          manufacturingDraft:manufactureStorefrontDraft(
+            projectId,order
+          ),
           studioPlan:prepareStorefrontStudioPlan(
             order.offering,order.inputs
           ),
