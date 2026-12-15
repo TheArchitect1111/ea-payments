@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { guardAdminApi } from '@/lib/api/admin-route';
 import { getClientLegalProfile } from '@/lib/trust-engine/client-store';
-import { legalDatabase } from '@/lib/trust-engine/native-agreement-store';
+import { legalQuery } from '@/lib/trust-engine/native-agreement-store';
 import { hashAgreement } from '@/lib/trust-engine/native-agreement-contract';
 import { loadLegalMarkdown } from '@/lib/legal/load-legal-source';
 import { getLegalDocument } from '@/lib/trust-engine/legal-pack';
@@ -104,9 +104,14 @@ export async function POST(req: NextRequest) {
     if (Buffer.byteLength(documentText,'utf8') > 100000)
       return reply({error:'Document too large'},400);
 
-    const db = await legalDatabase();
 
-    const result = await db.query(`
+
+    const result = await legalQuery({
+        organizationId:profile.organizationId,
+        clientId:profile.clientId,
+        subject:profile.userId,
+        email:profile.userId
+      }, `
       insert into ea_legal.agreements (
         organization_id,client_id,project_id,
         signer_subject,signer_email,

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { requirePortalSessionFromRequest } from '@/lib/auth/resolve-portal-session';
-import { legalDatabase } from '@/lib/trust-engine/native-agreement-store';
+import { legalQuery } from '@/lib/trust-engine/native-agreement-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,9 +19,14 @@ export async function GET(req:NextRequest) {
     return Response.json({error:'Unauthorized'},{status:401,headers});
 
   try {
-    const db = await legalDatabase();
 
-    const result = await db.query(`
+
+    const result = await legalQuery({
+        organizationId:session.orgId,
+        clientId:'portal_'+session.slug,
+        subject:session.sub,
+        email:session.email
+      }, `
       select a.id,a.project_id,a.document_type,
         a.document_version,a.issued_at,r.signed_at
       from ea_legal.agreements a

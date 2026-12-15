@@ -25,15 +25,30 @@ to ea_legal_runtime;
 
 create policy legal_runtime_read_agreements
 on ea_legal.agreements for select
-to ea_legal_runtime using (true);
+to ea_legal_runtime using (
+        organization_id = current_setting('ea_legal.organization_id', true)
+        and client_id = current_setting('ea_legal.client_id', true)
+        and signer_subject = current_setting('ea_legal.subject', true)
+        and lower(signer_email) = lower(current_setting('ea_legal.email', true))
+    );
 
 create policy legal_runtime_issue_agreements
 on ea_legal.agreements for insert
-to ea_legal_runtime with check (true);
+to ea_legal_runtime with check (
+        organization_id = current_setting('ea_legal.organization_id', true)
+        and client_id = current_setting('ea_legal.client_id', true)
+        and signer_subject = current_setting('ea_legal.subject', true)
+        and lower(signer_email) = lower(current_setting('ea_legal.email', true))
+    );
 
 create policy legal_runtime_read_receipts
 on ea_legal.signature_receipts for select
-to ea_legal_runtime using (true);
+to ea_legal_runtime using (
+        exists (
+            select 1 from ea_legal.agreements a
+            where a.id = agreement_id
+        )
+    );
 
 -- Receipt inserts occur exclusively through the validated function.
 alter function ea_legal.execute_agreement(

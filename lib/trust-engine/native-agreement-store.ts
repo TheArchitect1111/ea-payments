@@ -58,3 +58,53 @@ export async function legalDatabase() {
 
   return pool;
 }
+
+
+export type LegalIdentity = {
+  organizationId: string;
+  clientId: string;
+  subject: string;
+  email: string;
+};
+
+export async function legalQuery(
+  identity: LegalIdentity,
+  query: string,
+  values: unknown[]
+) {
+  if (!identity.organizationId || !identity.clientId ||
+      !identity.subject || !identity.email) {
+    throw new Error('Legal identity required');
+  }
+
+  const pool = await legalDatabase();
+  const client = await pool.connect();
+
+  try {
+    await client.query('begin');
+
+    await client.query(`
+      select
+        set_config('ea_legal.organization_id',$1,true),
+        set_config('ea_legal.client_id',$2,true),
+        set_config('ea_legal.subject',$3,true),
+        set_config('ea_legal.email',$4,true)
+    `,[
+      identity.organizationId,
+      identity.clientId,
+      identity.subject,
+      identity.email
+    ]);
+
+    const result = await client.query(query,values);
+
+    await client.query('commit');
+
+    return result;
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

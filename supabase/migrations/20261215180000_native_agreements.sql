@@ -51,6 +51,14 @@ declare
     a ea_legal.agreements%rowtype;
     r ea_legal.signature_receipts%rowtype;
 begin
+
+    if p_organization_id is distinct from current_setting('ea_legal.organization_id', true)
+       or p_client_id is distinct from current_setting('ea_legal.client_id', true)
+       or p_signer_subject is distinct from current_setting('ea_legal.subject', true)
+       or lower(p_signer_email) is distinct from lower(current_setting('ea_legal.email', true)) then
+        raise exception 'Agreement execution rejected';
+    end if;
+
     select * into a
     from ea_legal.agreements
     where id = p_agreement_id

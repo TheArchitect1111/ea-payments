@@ -3,7 +3,7 @@ import {
   requirePortalSessionFromRequest
 } from '@/lib/auth/resolve-portal-session';
 import {
-  legalDatabase
+  legalQuery
 } from '@/lib/trust-engine/native-agreement-store';
 
 export const dynamic = 'force-dynamic';
@@ -49,9 +49,9 @@ export async function GET(
   if (!validId(id)) return reply({error:'Not found'},404);
 
   try {
-    const db = await legalDatabase();
 
-    const result = await db.query(`
+
+    const result = await legalQuery(identity, `
       select a.id, a.document_type, a.document_version,
         a.document_text, a.document_hash,
         r.signed_at, r.signer_name
@@ -108,9 +108,9 @@ export async function POST(
   }
 
   try {
-    const db = await legalDatabase();
 
-    const result = await db.query(`
+
+    const result = await legalQuery(identity, `
       select * from ea_legal.execute_agreement(
         $1::uuid,$2,$3,$4,$5,$6,$7,$8
       )
