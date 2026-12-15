@@ -92,7 +92,7 @@ export async function POST(req:NextRequest) {
             and dispatch_updated_at < now()-interval '10 minutes'
           )
         )
-      returning id
+      returning id,dispatch_attempts
     `,[order.id]);
 
     if (!claimed.rows[0])
@@ -114,8 +114,10 @@ export async function POST(req:NextRequest) {
             dispatched_at=coalesce(dispatched_at,now()),
             dispatch_updated_at=now()
         where id=$1::uuid
+          and status='dispatch_pending'
+          and dispatch_attempts=$3
         returning id,dispatch_reference,status
-      `,[order.id,dispatch.projectId]);
+      `,[order.id,dispatch.projectId,claimed.rows[0].dispatch_attempts]);
 
       if (saved.rows[0]?.dispatch_reference !== dispatch.projectId)
         throw new Error('Dispatch receipt not verified');
@@ -135,8 +137,9 @@ export async function POST(req:NextRequest) {
         set status='dispatch_failed',
             dispatch_updated_at=now()
         where id=$1::uuid
-          and status <> 'dispatched'
-      `,[order.id]);
+          and status='dispatch_pending'
+          and dispatch_attempts=$2
+      `,[order.id,claimed.rows[0].dispatch_attempts]);
 
       return reply({
         error:'Dispatch incomplete; request preserved for retry'
