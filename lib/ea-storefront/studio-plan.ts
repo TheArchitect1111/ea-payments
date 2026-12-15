@@ -18,6 +18,7 @@ export function prepareStorefrontStudioPlan(slug: string, inputs: unknown, outpu
 
   if (!projectType) {
     const contracts: Record<string, string[]> = {
+      headshots: ['portrait.jpg'],
       'business-launch-kit': ['wordmark.svg', 'launch.svg', 'business-card.svg', 'brand-guide.html'],
       'career-kit': ['resume.html', 'experience.txt', 'cover-letter.txt', 'profile.txt', 'career-kit.pdf'],
       'media-kit': ['press.html', 'media-kit.pdf'],
@@ -33,7 +34,10 @@ export function prepareStorefrontStudioPlan(slug: string, inputs: unknown, outpu
     const blockers: string[] = [];
     if (!required) blockers.push('Specialist acceptance required');
     else for (const name of required) if (!outputs.includes(name)) blockers.push('Missing ' + name);
-    if (['memory-book', 'media-kit'].includes(slug) && !inputs.some((i) => i.authorized === true))
+    if (
+      ['memory-book', 'media-kit', 'headshots'].includes(slug) &&
+      !inputs.some((i) => i.authorized === true)
+    )
       blockers.push('Photo authorization required');
     return {
       status: blockers.length ? 'BLOCKED' : 'REVIEW_REQUIRED',

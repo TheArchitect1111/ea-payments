@@ -38,7 +38,7 @@ const context = {
 const image =
   'data:image/png;base64,' +
   (
-    await sharp({ create: { width: 96, height: 96, channels: 3, background: '#cb542e' } })
+    await sharp({ create: { width: 480, height: 600, channels: 3, background: '#cb542e' } })
       .png()
       .toBuffer()
   ).toString('base64');

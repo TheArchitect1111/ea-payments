@@ -84,8 +84,21 @@ export async function POST(req: NextRequest) {
 
     if (!(await allowed(actor.organizationId, actor.clientId.slice(7), workflow.slug)))
       return reply({ error: 'Offering access required' }, 403);
+    if (workflow.slug === 'websites') {
+      const lines = inputs[1].value.split('\n');
+      if (lines.length !== 5 || lines.some((s, i) => s.trim().length < (i < 2 ? 12 : 8)))
+        return reply({ error: 'Complete each homepage answer with a descriptive phrase.' }, 400);
+    }
     if (['invitations', 'celebration-kit', 'presentations'].includes(workflow.slug) && !body.artwork)
       return reply({ error: 'Add an authorized logo for this design.' }, 400);
+    if (['headshots', 'media-kit', 'memory-book'].includes(workflow.slug) && !body.artwork)
+      return reply({ error: 'An authorized photograph is required.' }, 400);
+    if (
+      workflow.slug === 'customer-acquisition' &&
+      (!inputs[1].value.split('\n').some((x) => x.startsWith('https://')) ||
+        !/(^|[^a-z])(facebook|instagram|linkedin|x)([^a-z]|$)/i.test(inputs[2].value))
+    )
+      return reply({ error: 'Include an HTTPS campaign link and a channel such as LinkedIn.' }, 400);
     if (body.artwork !== undefined) {
       if (body.authorized !== true || typeof body.artwork !== 'string')
         return reply({ error: 'Image permission required' }, 400);
@@ -127,6 +140,7 @@ export async function POST(req: NextRequest) {
         {
           error: [
             'Photo required',
+            'A portrait of at least 480 by 600 pixels is required',
             'Resource unavailable',
             'Shorter display copy required',
             'Package too large',

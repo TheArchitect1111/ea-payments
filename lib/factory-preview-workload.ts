@@ -11,9 +11,10 @@ export const FACTORY_PREVIEW_WORKLOAD_HEADER = 'x-ea-factory-workload-token';
 const issuer = 'https://token.actions.githubusercontent.com';
 const repository = 'TheArchitect1111/ea-payments';
 const branch = 'ea/final-release-preview-20261205';
+const integrationBranch = 'ea/dual-launch-integration-20261215';
 const ref = `refs/heads/${branch}`;
 const workflow = `${repository}/.github/workflows/ea-factory-preview-acceptance.yml@${ref}`;
-const readbackWorkflow = `${repository}/.github/workflows/ea-factory-preview-readback.yml@${ref}`;
+
 const readbackProjects = {
   alpha: 'proj-syn-alpha-bricks-20261212-e886edb4',
   beta: 'proj-syn-beta-bricks-20261212-e886edb4',
@@ -22,12 +23,15 @@ const maximumLifetimeSeconds = 300;
 
 export async function resolveFactoryPreviewClientWorkload(request: Request) {
   const env = process.env;
+  const readOnly=env.VERCEL_GIT_COMMIT_REF===integrationBranch;
+  const expectedRef=readOnly?'refs/heads/'+integrationBranch:ref;
+  const readbackWorkflow=`${repository}/.github/workflows/ea-factory-preview-readback.yml@${expectedRef}`;
   const token = request.headers.get(FACTORY_PREVIEW_WORKLOAD_HEADER);
   const deploymentHost = env.VERCEL_URL;
   const revision = env.VERCEL_GIT_COMMIT_SHA;
   if (
     !token || token.length > 8192 || !['GET', 'POST'].includes(request.method) ||
-    !isFactoryPreviewStorageEnabled(env) || env.VERCEL_GIT_COMMIT_REF !== branch ||
+    !isFactoryPreviewStorageEnabled(env) || (!readOnly && env.VERCEL_GIT_COMMIT_REF !== branch) || (readOnly && request.method!=='GET') ||
     (!env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS && !env.EA_FACTORY_PREVIEW_READBACK_CLIENTS) ||
     !deploymentHost || !/^[a-z0-9][a-z0-9-]+\.vercel\.app$/.test(deploymentHost) ||
     !revision || !/^[0-9a-f]{40}$/.test(revision) ||
@@ -52,12 +56,12 @@ export async function resolveFactoryPreviewClientWorkload(request: Request) {
       maxTokenAge: maximumLifetimeSeconds,
     });
     const readback = payload.aud === readbackAudience && payload.workflow_ref === readbackWorkflow;
-    const preparation = payload.aud === audience && payload.workflow_ref === workflow;
+    const preparation = !readOnly && payload.aud === audience && payload.workflow_ref === workflow;
     if (
       (!readback && !preparation) || (readback && request.method !== 'GET') ||
       payload.repository !== repository || payload.repository_id !== '1270398262' ||
       payload.repository_owner_id !== '282250447' ||
-      payload.ref !== ref || payload.ref_protected !== 'true' ||
+      payload.ref !== expectedRef || payload.ref_protected !== 'true' ||
       payload.sha !== revision || payload.event_name !== 'push' ||
       typeof payload.jti !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(payload.jti) ||
       typeof payload.iat !== 'number' || typeof payload.exp !== 'number' ||

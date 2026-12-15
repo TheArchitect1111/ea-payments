@@ -8,7 +8,7 @@ import { prepareStorefrontStudioPlan } from '../lib/ea-storefront/studio-plan';
 const artwork =
   'data:image/png;base64,' +
   (
-    await sharp({ create: { width: 40, height: 40, channels: 3, background: '#123456' } })
+    await sharp({ create: { width: 480, height: 600, channels: 3, background: '#123456' } })
       .png()
       .toBuffer()
   ).toString('base64');

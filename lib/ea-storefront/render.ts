@@ -1,5 +1,6 @@
 import { printFile } from './print';
-import { cleanFields, makeVcard } from '@/src/bricks/ea-connect-digital-cards/core.mjs';
+import { siteDetails, privateContact, campaign } from './services';
+import { makeVcard } from '@/src/bricks/ea-connect-digital-cards/core.mjs';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { prepareStorefrontDelivery } from './delivery';
@@ -123,6 +124,7 @@ export async function renderOrder(tenant: string, project: string, order: Order)
   const [first, second, third] = values;
   switch (slug) {
     case 'websites':
+      add('site-copy.txt', JSON.stringify(siteDetails(values, tint), null, 2));
       page(
         'index',
         a,
@@ -134,6 +136,8 @@ export async function renderOrder(tenant: string, project: string, order: Order)
       );
       break;
     case 'portals':
+      add('member-tasks.txt', second);
+      add('privacy.txt', third);
       page(
         'workspace',
         a,
@@ -176,6 +180,9 @@ export async function renderOrder(tenant: string, project: string, order: Order)
       break;
     case 'headshots':
       if (!photo) throw Error('Photo required');
+      const source = await sharp(Buffer.from(photo.split(',')[1], 'base64')).metadata();
+      if (source.width < 480 || source.height < 600)
+        throw Error('A portrait of at least 480 by 600 pixels is required');
       add(
         'portrait.jpg',
         (
@@ -259,15 +266,8 @@ export async function renderOrder(tenant: string, project: string, order: Order)
       break;
     case 'digital-card': {
       const [name, ...contact] = first.split(/\r?\n/);
-      const fields = cleanFields({
-        name,
-        email: contact.find((x) => x.includes('@')),
-        phone: contact.find((x) => /^[+0-9 ()-]+$/.test(x)),
-        website: contact.find((x) => x.startsWith('https://')),
-        showPhone: false,
-        showEmail: false,
-        showWebsite: false,
-      });
+      const fields = privateContact(first);
+      add('private-contact.txt', JSON.stringify(fields, null, 2));
       add('contact.vcf', makeVcard(fields));
       page('card', esc(name), '<section>' + esc(contact.join('\n')) + '</section>');
       break;
@@ -290,6 +290,10 @@ export async function renderOrder(tenant: string, project: string, order: Order)
       );
       break;
     case 'automation':
+      if (!first.split(/[;\n]/).some((s) => s.trim())) throw Error('Enter process steps');
+      add('process-steps.txt', first);
+      add('approval-rules.txt', third);
+      add('systems.txt', second);
       page(
         'workflow',
         'Process checklist',
@@ -302,6 +306,28 @@ export async function renderOrder(tenant: string, project: string, order: Order)
       );
       break;
     case 'customer-acquisition':
+      {
+        const { posts, channels, plan } = campaign(values);
+        add('campaign-copy.txt', posts.join('\n\n---\n\n'));
+        add('campaign-plan.txt', JSON.stringify(plan, null, 2));
+        add('channel-review.txt', third);
+        page(
+          'posts',
+          'Campaign review',
+          posts
+            .map(
+              (post, index) =>
+                '<article><h2>Post ' +
+                (index + 1) +
+                '</h2><p>' +
+                esc(post) +
+                '</p><p>' +
+                esc(channels.join(' · ')) +
+                '</p></article>',
+            )
+            .join(''),
+        );
+      }
       page('campaign', b, '<h2>Audience</h2><section>' + a + '</section><h2>Channel review</h2>' + list(c));
       break;
     default:
@@ -310,7 +336,17 @@ export async function renderOrder(tenant: string, project: string, order: Order)
   if (event) add('event-qr.svg', event.svg);
   const pdf = await printFile(slug, values, photo);
   if (pdf) add(slug + '.pdf', pdf);
+  const instructions: Record<string, string> = {
+    websites: 'Open your site from this delivery. Your call to action leads to private client access. ',
+    portals: 'Use My tasks to mark work complete. Progress stays on this device. ',
+    automation:
+      'Paste one case per line. Advance cases in order and export a review list. External actions remain manual. ',
+    'digital-card': 'Import the private contact in Contacts. Public sharing is disabled in this rehearsal. ',
+    'customer-acquisition': 'Review each campaign post before use. No posts have been sent or scheduled. ',
+    headshots: 'Check the crop and identity before use. The source photograph remains unchanged. ',
+  };
   const welcome =
+    (instructions[slug] || '') +
     'Sign in to your EA portal and open this project in Deliveries. Files: ' +
     files.map((f) => f.name).join(', ') +
     '. Open HTML in a browser. Use Print to save a PDF before closing edited pages. Import VCF in Contacts. Open SVG in a browser or vector editor. Keep private files in your account. For corrections, contact support with reference ' +

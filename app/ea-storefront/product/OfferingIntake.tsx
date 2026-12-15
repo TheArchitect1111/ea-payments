@@ -14,6 +14,7 @@ type Workflow = {
 
 export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [story, setStory] = useState(['', '', '', '', '']);
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
   const [requestId, setRequestId] = useState('');
@@ -77,7 +78,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
       if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 5000000) throw Error();
       const img = await createImageBitmap(file);
       try {
-        for (const size of [720, 540, 360, 240]) {
+        for (const size of workflow.slug === 'headshots' ? [720, 680, 640, 600] : [720, 540, 360, 240]) {
           const canvas = document.createElement('canvas'),
             scale = Math.min(1, size / Math.max(img.width, img.height));
           canvas.width = Math.max(1, Math.round(img.width * scale));
@@ -86,7 +87,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
           ctx.fillStyle = 'white';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const data = canvas.toDataURL('image/jpeg', 0.8);
+          const data = canvas.toDataURL('image/jpeg', workflow.slug === 'headshots' ? 0.56 : 0.8);
           if (data.length < 25000) {
             setArtwork(data);
             return;
@@ -293,30 +294,98 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
           />
         </label>
       )}
+      {workflow.slug === 'headshots' && (
+        <p>
+          Choose a vertical portrait at least 480 by 600 pixels. Cropping and light correction preserve the
+          source face. An independent reviewer must confirm identity.
+        </p>
+      )}
+      {workflow.slug === 'websites' && (
+        <p>
+          Use public copy only. Enter the business name and headline on separate lines, then the approved
+          story and a short button label for client access.
+        </p>
+      )}
+      {workflow.slug === 'portals' && (
+        <p>
+          Enter one member task per line in Required features. Roles and access remain controlled by your EA
+          account.
+        </p>
+      )}
+      {workflow.slug === 'automation' && (
+        <p>
+          Enter the steps in order, one per line. This private workspace routes cases for review without
+          connecting external systems.
+        </p>
+      )}
+      {workflow.slug === 'customer-acquisition' && (
+        <p>
+          Enter the offer first, then one approved detail per line and your HTTPS link. Name the approved
+          channels in the final field.
+        </p>
+      )}
       {workflow.slug === 'digital-card' && (
         <p>Enter your name first, then email and phone on separate lines.</p>
       )}
       {workflow.slug === 'resources' && <p>Available in Preview — Weekly planner</p>}
-      {workflow.requiredInputs.map((label, index) => (
-        <label key={index} style={{ display: 'block', marginBottom: 16 }}>
-          {label}
-          <textarea
-            value={answers[String(index)] || ''}
-            maxLength={4000}
-            onChange={(e) => {
-              setRequestId('');
-              setFiles([]);
-              setReference('');
-              setPath('');
-              setAnswers((previous) => ({
-                ...previous,
-                [String(index)]: e.target.value,
-              }));
-            }}
-            style={{ display: 'block', width: '100%', padding: 12 }}
-          />
-        </label>
-      ))}
+      {workflow.requiredInputs.map((label, index) =>
+        workflow.slug === 'websites' && index === 1 ? (
+          <fieldset key={index}>
+            <legend>Approved homepage copy</legend>
+            {[
+              'Who are you?',
+              'Why do you do this work?',
+              'Who do you serve?',
+              'Why does it matter?',
+              'What changes for your customer?',
+            ].map((question, i) => (
+              <label key={question} style={{ display: 'block', marginBottom: 16 }}>
+                {question}
+                <input
+                  value={story[i]}
+                  maxLength={350}
+                  style={{ display: 'block', width: '100%', padding: 12 }}
+                  onChange={(e) => {
+                    const next = story.map((s, k) => (i === k ? e.target.value : s));
+                    setStory(next);
+                    setRequestId('');
+                    setFiles([]);
+                    setReference('');
+                    setPath('');
+                    setAnswers((previous) => ({
+                      ...previous,
+                      '1': next.every((s) => s.trim()) ? next.join('\n') : '',
+                    }));
+                  }}
+                />
+              </label>
+            ))}
+          </fieldset>
+        ) : (
+          <label key={index} style={{ display: 'block', marginBottom: 16 }}>
+            {workflow.slug === 'websites'
+              ? index === 0
+                ? 'Business name and headline, one per line'
+                : 'Client access button label'
+              : label}
+            <textarea
+              value={answers[String(index)] || ''}
+              maxLength={4000}
+              onChange={(e) => {
+                setRequestId('');
+                setFiles([]);
+                setReference('');
+                setPath('');
+                setAnswers((previous) => ({
+                  ...previous,
+                  [String(index)]: e.target.value,
+                }));
+              }}
+              style={{ display: 'block', width: '100%', padding: 12 }}
+            />
+          </label>
+        ),
+      )}
 
       <button
         onClick={downloadBrief}

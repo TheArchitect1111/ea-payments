@@ -48,6 +48,21 @@ export async function reviewPackage(project: Project, scope: Scope) {
     throw Error('Approval required');
   const result = unseal(tenant, project.projectId, data);
   if (result.sha256 !== packageDigest) throw Error('Package mismatch');
+  const hasFile = (name: string) => result.files.some((f) => f.name === name);
+  const required: Record<string, string[]> = {
+    websites: ['index.html', 'site-copy.txt'],
+    portals: ['member-tasks.txt', 'privacy.txt', 'workspace.html'],
+    automation: ['process-steps.txt', 'approval-rules.txt', 'systems.txt'],
+    'digital-card': ['contact.vcf', 'private-contact.txt'],
+    'customer-acquisition': ['campaign-copy.txt', 'campaign-plan.txt', 'posts.html'],
+    headshots: ['portrait.jpg'],
+  };
+  if (required[slug]?.some((name) => !hasFile(name))) throw Error('Incomplete service package');
+  if (slug === 'customer-acquisition') {
+    const plan = JSON.parse(result.files.find((f) => f.name === 'campaign-plan.txt')!.data);
+    if (!plan.audiences?.[0]?.channels?.length || !plan.defaultCallToAction?.url)
+      throw Error('Approved channel and campaign link required');
+  }
   const studio = project.state.studioPlan as { status?: string } | null;
   return { ...result, slug, studioBlocked: !!studio && studio.status !== 'REVIEW_REQUIRED' };
 }
@@ -55,6 +70,12 @@ export async function reviewPackage(project: Project, scope: Scope) {
 // identity work and products with outstanding Studio gates cannot be auto-released.
 export const downloadable = (slug: string) =>
   [
+    'websites',
+    'portals',
+    'digital-card',
+    'headshots',
+    'automation',
+    'customer-acquisition',
     'business-launch-kit',
     'media-kit',
     'career-kit',

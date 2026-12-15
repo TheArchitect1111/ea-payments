@@ -144,6 +144,15 @@ test('signed Preview workloads are tenant-bound on the normal delivery route', a
   process.env.EA_FACTORY_PREVIEW_WORKLOAD_CLIENTS='alpha';
   console.log('READBACK_SECURITY_PASS separate audience, role, method, project and tenant, no human session');
 
+  const runThree='ea/dual-launch-integration-20261215';
+  process.env.VERCEL_GIT_COMMIT_REF=runThree;
+  const runRef='refs/heads/'+runThree;
+  const scoped={...readClaims,ref:runRef,workflow_ref:repo+'/.github/workflows/ea-factory-preview-readback.yml@'+runRef};
+  const runToken=await sign(scoped);
+  assert.equal((await resolveFactoryPreviewClientWorkload(readbackRequest(runToken)))?.readbackProjectId,fixtureId);
+  assert.equal(await resolveFactoryPreviewClientWorkload(readbackRequest(readToken)),null);
+  assert.equal(await resolveFactoryPreviewClientWorkload(readbackRequest(runToken,dedicatedEnvironment,fixtureId,'POST')),null);
+  assert.equal(await resolveFactoryPreviewClientWorkload(readbackRequest(await sign({...scoped,ref_protected:'false'}))),null);
   process.env.VERCEL_ENV = 'production';
   assert.equal((await request(valid)).status, 404);
   assert.equal((await GET(readbackRequest(readToken),params)).status,404);

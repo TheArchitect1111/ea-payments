@@ -131,6 +131,7 @@ async function loadPreviewProject(
   }
   if (stored.status !== 'ACTIVE') return { error: 'Paused Preview projects cannot publish a website.' };
 
+  if(stored.state.storefrontOrderId)return {error:'Use the independently reviewed storefront package for this project.'};
   const launchId = text(stored.state.eacpLaunchId);
   if (!launchId) return { error: 'Preview project must be linked to an approved EACP launch.' };
   const { getEACPLaunch } = await import('@/lib/eacp-launch');

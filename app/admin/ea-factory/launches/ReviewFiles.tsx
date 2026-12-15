@@ -12,7 +12,13 @@ export default function ReviewFiles({ id }: { id: string }) {
         approve
           ? {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-ea-reviewed-files': checked },
+              headers: {
+                'Content-Type': 'application/json',
+                'x-ea-reviewed-files': checked,
+                ...(pack?.files.some((f) => f.name === 'portrait.jpg')
+                  ? { 'x-ea-identity-verified': checked }
+                  : {}),
+              },
               body: JSON.stringify({ action: 'approve', sha256: pack?.sha256 }),
             }
           : { cache: 'no-store' },
@@ -56,8 +62,8 @@ export default function ReviewFiles({ id }: { id: string }) {
                   checked={checked === pack.sha256}
                   onChange={(e) => setChecked(e.target.checked ? pack.sha256 : '')}
                 />{' '}
-                I independently checked every file against the approved content, artwork, mobile, desktop and
-                applicable print requirements.
+                I verified portrait identity and crop where applicable. I independently checked every file
+                against the approved content, artwork, mobile, desktop and applicable print requirements.
               </label>
               <button disabled={checked !== pack.sha256} onClick={() => review(true)}>
                 Approve these files and deliver in Preview

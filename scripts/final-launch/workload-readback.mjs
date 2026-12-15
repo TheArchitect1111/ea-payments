@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {save} from '../../lib/ea-principal/closure.mjs';
-const branch='ea/final-release-preview-20261205';
+const releaseBranch='ea/final-release-preview-20261205';
 const project={alpha:'proj-syn-alpha-bricks-20261212-e886edb4',beta:'proj-syn-beta-bricks-20261212-e886edb4'};
 const expected={alpha:'d49d0df91a6418c8fbb01b47686203acfc2408e4876bd534975795b8e5abdf32',beta:'d51406d5637cebcd3e20d34812d1c4098d7149d5e45419ade233112e646f532b'};
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -20,6 +20,7 @@ export function verifyPublished(v,t){
  return {projectId:project[t],sha256:d.sha256,documentCount:a.documents.length,maintenanceStatus:d.maintenance.status};
 }
 export async function runReadback({env=process.env,fetcher=fetch,checkpoint=()=>{}}={}){
+ const branch=env.GITHUB_REF==='refs/heads/ea/dual-launch-integration-20261215'?'ea/dual-launch-integration-20261215':releaseBranch;
  const t=env.TENANT,origin=env.CERT_ORIGIN,sha=env.GITHUB_SHA;
  const report={version:1,scope:'machine-readback-not-human-client-acceptance',tenant:t,projectId:project[t],commit:sha,origin,trace:randomUUID(),startedAt:new Date().toISOString(),observations:[],certificationCredit:0,status:'BLOCKED'};
  const finish=()=>{report.finishedAt=new Date().toISOString();checkpoint(report);return report};

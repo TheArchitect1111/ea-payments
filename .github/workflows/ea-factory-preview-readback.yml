@@ -1,7 +1,7 @@
 name: EA Preview read-only workload acceptance
 on:
   push:
-    branches: [ea/final-release-preview-20261205]
+    branches: [ea/final-release-preview-20261205, ea/dual-launch-integration-20261215]
 permissions:
   contents: read
 jobs:
