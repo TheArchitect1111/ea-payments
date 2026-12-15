@@ -8,7 +8,7 @@ async function runTests(api,course){
  function equal(x,y){if(JSON.stringify(x)!==JSON.stringify(y))throw Error("Expected "+JSON.stringify(y)+" got "+JSON.stringify(x));count++}
  function throws(f,pattern){let e;try{f()}catch(err){e=err}if(!e||!pattern.test(e.message))throw Error("Expected rejection "+pattern);count++}
  async function rejects(f,pattern){let e;try{await f()}catch(err){e=err}if(!e||!pattern.test(e.message))throw Error("Expected rejection "+pattern);count++}
- const command=(state,eventId,choiceId="b",confidence="high")=>({eventId,questionId:nextStep(course,state,a).question.id,choiceId,confidence,expectedVersion:state.version});
+ const command=(state,eventId,choiceId,confidence="high")=>{const step=nextStep(course,state,a);const q=course.nodes.find(n=>n.id===step.node.id).questions.find(q=>q.id===step.question.id);return {eventId,questionId:q.id,choiceId:choiceId??q.correct,confidence,expectedVersion:state.version};};
  equal(nextStep(course,s,a).node.id,"modules"); equal(Object.hasOwn(nextStep(course,s,a).question,"correct"),false);
  throws(()=>nextStep(course,s,b),/scope/);throws(()=>nextStep(course,s,{...a,organizationId:"recTWO"}),/scope/);
  const first=command(s,"first","a","low"); const wrong=applyAnswer(course,s,a,first);s=wrong.state;
