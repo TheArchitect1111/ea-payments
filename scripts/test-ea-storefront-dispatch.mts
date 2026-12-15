@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 
-process.env.NODE_ENV='development';
+Object.assign(process.env,{NODE_ENV:'development'});
 process.env.HOSTNAME='127.0.0.1';
 process.env.EA_FACTORY_SYNTHETIC_MODE='1';
 process.env.EA_FACTORY_SYNTHETIC_SQLITE_PATH=
@@ -70,4 +70,5 @@ for(const offering of ['websites','portfolio','portals']){
 
 console.log('Integration failures: '+failures);
 process.exitCode=failures ? 1 : 0;
+
 

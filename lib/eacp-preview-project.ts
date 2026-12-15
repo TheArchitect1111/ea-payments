@@ -49,3 +49,12 @@ export function previewProjectStateForLaunch(launch: EACPPreviewProjectSeed): Re
     },
   };
 }
+
+export function previewProjectIdForStorefrontOrder(
+  orderId:string
+):string {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId))
+    throw new TypeError('Invalid storefront order identity');
+
+  return 'proj-syn-'+orderId.toLowerCase();
+}

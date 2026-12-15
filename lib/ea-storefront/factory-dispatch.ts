@@ -1,3 +1,4 @@
+import {previewProjectIdForStorefrontOrder} from '@/lib/eacp-preview-project';
 import {manufactureStorefrontDraft} from './manufacturing';
 import {prepareStorefrontStudioPlan} from './studio-plan';
 import {createFactoryProjectWorkflowProfile}
@@ -23,7 +24,7 @@ export async function dispatchStorefrontFactoryOrder(
   if (!/^[a-f0-9-]{36}$/i.test(order.id))
     throw new Error('Invalid order identity');
 
-  const projectId = 'proj-syn-'+order.id;
+  const projectId = previewProjectIdForStorefrontOrder(order.id);
   const profile = await createFactoryProjectWorkflowProfile();
 
   try {
