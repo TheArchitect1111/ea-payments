@@ -36,6 +36,7 @@ const nextConfig: NextConfig = {
   experimental: { authInterrupts: true, ...(buildWorkers ? { cpus: buildWorkers } : {}) },
   outputFileTracingRoot: projectRoot,
   outputFileTracingIncludes: {
+    '/api/ea-storefront/design': ['./design-baselines/ea-storefront-v1.html'],
     '/api/portal/*/eva-help': ['./knowledge/*.json'],
     '/api/portal/*/eva-help/health': ['./knowledge/*.json'],
     './app/api/portal/[slug]/eva-help/**': ['./knowledge/*.json'],
