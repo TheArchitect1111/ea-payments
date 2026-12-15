@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false
+  },
+  "exclude": [
+    "node_modules",
+    "mobile",
+    "services/ea-execution-controller",
+    "tools/ea-bolt-slides"
+  ]
+}

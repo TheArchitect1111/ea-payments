@@ -19,7 +19,7 @@ export async function GET() {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Robots-Tag': 'noindex, nofollow',
-      'Content-Security-Policy': "sandbox allow-scripts; form-action 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+      'Content-Security-Policy': "sandbox allow-scripts; form-action 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
     }
   });
 }
