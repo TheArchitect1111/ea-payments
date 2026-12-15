@@ -1,7 +1,7 @@
 export async function runChecks({origin,deployment,commit:COMMIT,branch:BRANCH}){
 if (!/^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/.test(origin) ||
     !/^dpl_[A-Za-z0-9]+$/.test(deployment) || !/^[a-f0-9]{40}$/.test(COMMIT) ||
-    !['ea/final-launch-evidence-20261213','ea/final-release-preview-20261205'].includes(BRANCH)) return;
+    !['ea/final-launch-evidence-20261213','ea/final-release-preview-20261205','ea/dual-launch-integration-20261215'].includes(BRANCH)) return;
 const tenants = [
   {name:'alpha', organizationId:'recEaFactoryPreviewAlpha', projectId:'proj-syn-alpha-bricks-20261212-e886edb4', sha256:'d49d0df91a6418c8fbb01b47686203acfc2408e4876bd534975795b8e5abdf32'},
   {name:'beta', organizationId:'recEaFactoryPreviewBeta', projectId:'proj-syn-beta-bricks-20261212-e886edb4', sha256:'d51406d5637cebcd3e20d34812d1c4098d7149d5e45419ade233112e646f532b'},

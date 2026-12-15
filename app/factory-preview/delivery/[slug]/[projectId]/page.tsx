@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { queueKey } from '@/lib/ea-storefront/queue-key';
 import Workspace from '@/app/ea-storefront/product/Workspace';
 import { unpack } from '@/lib/ea-storefront/package';
 import Files from '@/app/ea-storefront/product/Files';
@@ -31,6 +33,11 @@ export default async function FactoryDeliveryPage({
   if (!delivery) notFound();
   const artifact = FactoryDeliveryArtifact.parse(JSON.parse(delivery.artifact));
 
+  const workspaceId = createHash('sha256')
+    .update(
+      JSON.stringify([principal.previewOrganizationId, principal.actor.email, projectId, delivery.sha256]),
+    )
+    .digest('hex');
   const pack =
     artifact.documents.some((d) => d.key === 'file-0') && artifact.documents.some((d) => d.key === 'welcome')
       ? unpack(artifact.documents)
@@ -42,9 +49,11 @@ export default async function FactoryDeliveryPage({
         process.env.VERCEL_DEPLOYMENT_ID &&
         process.env.VERCEL_GIT_COMMIT_SHA &&
         process.env.VERCEL_GIT_COMMIT_REF &&
-        ['ea/final-launch-evidence-20261213', 'ea/final-release-preview-20261205'].includes(
-          process.env.VERCEL_GIT_COMMIT_REF,
-        ) &&
+        [
+          'ea/final-launch-evidence-20261213',
+          'ea/final-release-preview-20261205',
+          'ea/dual-launch-integration-20261215',
+        ].includes(process.env.VERCEL_GIT_COMMIT_REF) &&
         ['alpha', 'beta'].some(
           (name) =>
             slug === 'ea-factory-preview-' + name &&
@@ -72,7 +81,24 @@ export default async function FactoryDeliveryPage({
               'contact.vcf',
               'campaign-plan.txt',
             ].includes(f.name),
-          ) && <Workspace files={pack.files} slug={slug} deliveryKey={delivery.sha256} />}
+          ) && (
+            <Workspace
+              files={pack.files}
+              slug={slug}
+              key={workspaceId}
+              deliveryKey={workspaceId}
+              queueSecret={
+                pack.files.some((f) => f.name === 'process-steps.txt')
+                  ? queueKey(
+                      principal.previewOrganizationId,
+                      principal.actor.email,
+                      projectId,
+                      delivery.sha256,
+                    )
+                  : undefined
+              }
+            />
+          )}
           <Files files={pack.files} released />
         </>
       ) : (
