@@ -1,7 +1,7 @@
 name: EA Preview workload security tests
 on:
   pull_request:
-    branches: [ea/final-release-preview-20261205]
+    branches: [ea/final-release-preview-20261205, ea/dual-launch-integration-20261215]
 permissions:
   contents: read
 concurrency:
