@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEACPLaunch } from '@/lib/eacp-launch';
-import { previewProjectIdForLaunch, previewProjectStateForLaunch } from '@/lib/eacp-preview-project';
+import { previewProjectIdForLaunch, previewProjectStateForLaunch, previewProjectIdForStorefrontOrder } from '@/lib/eacp-preview-project';
 import { resolveFactoryProjectAdminScope } from '@/lib/factory-project-admin-scope';
 import { isFactoryPreviewStorageEnabled, isFactorySyntheticSameOrigin } from '@/lib/factory-synthetic-project-access.mjs';
 import { createFactoryProjectWorkflowProfile } from '@/src/chassis/factoryProjectProfile';
@@ -37,7 +37,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ error: 'Tenant portal identity is unavailable.' }, { status: 403 });
     }
 
-    const projectId = previewProjectIdForLaunch(launch.id);
+    const projectId = launch.storefrontOrderId
+      ? previewProjectIdForStorefrontOrder(
+          launch.storefrontOrderId
+        )
+      : previewProjectIdForLaunch(launch.id);
     const context = {
       actor: auth.scope.actor,
       organizationId: auth.scope.organizationId,
@@ -55,7 +59,12 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const project = await profile.projects.create(context, {
       projectId,
       portalSlug: auth.scope.portalSlug,
-      state: previewProjectStateForLaunch(launch),
+      state: {
+        ...previewProjectStateForLaunch(launch),
+        ...(launch.storefrontOrderId ? {
+          storefrontOrderId:launch.storefrontOrderId
+        } : {})
+      },
     });
     return NextResponse.json({ ok: true, project }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

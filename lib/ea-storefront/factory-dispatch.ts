@@ -1,3 +1,5 @@
+import {createEACPLaunch,listEACPLaunches} from '@/lib/eacp-launch';
+import {resolveFactoryPreviewOrganizationId} from '@/lib/factory-synthetic-project-access.mjs';
 import {previewProjectIdForStorefrontOrder} from '@/lib/eacp-preview-project';
 import {manufactureStorefrontDraft} from './manufacturing';
 import {prepareStorefrontStudioPlan} from './studio-plan';
@@ -25,6 +27,46 @@ export async function dispatchStorefrontFactoryOrder(
     throw new Error('Invalid order identity');
 
   const projectId = previewProjectIdForStorefrontOrder(order.id);
+
+  let eacpLaunchId:string|undefined;
+
+  if (
+    process.env.VERCEL_ENV === 'preview' &&
+    ['websites','portals'].includes(order.offering)
+  ) {
+    const launchContext = {
+      organizationId:resolveFactoryPreviewOrganizationId(
+        context.organizationId
+      ),
+      actor:{email:context.actor.email}
+    };
+
+    const launchInput = {
+      client:portalSlug,
+      goal:workflow.title,
+      deliverable:workflow.delivery,
+      notes:'Storefront request '+order.id,
+      storefrontOrderId:order.id
+    };
+
+    try {
+      const launch = await createEACPLaunch(
+        launchInput,launchContext
+      );
+      eacpLaunchId = launch.id;
+    } catch(error) {
+      const launches = await listEACPLaunches(launchContext);
+
+      const existing = launches.find(
+        launch=>launch.storefrontOrderId===order.id
+      );
+
+      if (!existing) throw error;
+
+      eacpLaunchId = existing.id;
+    }
+  }
+
   const profile = await createFactoryProjectWorkflowProfile();
 
   try {
@@ -44,6 +86,11 @@ export async function dispatchStorefrontFactoryOrder(
         portalSlug,
         state:{
           storefrontOrderId:order.id,
+          ...(eacpLaunchId ? {
+            eacpLaunchId,
+            client:portalSlug,
+            approvalRequired:true
+          } : {}),
           storefrontOffering:order.offering,
           storefrontInputReference:order.id,
           storefrontEngine:workflow.engine,
