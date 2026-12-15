@@ -1,4 +1,4 @@
-import {
+﻿import {
   EA_FACTORY_PROTOCOLS,
   generateEAFactoryProjectBrief,
   getProtocolLibraryFromGitHub,
@@ -39,6 +39,7 @@ export interface EACPLaunchInput {
   deliverable: string;
   industry?: string;
   notes?: string;
+  storefrontOrderId?: string;
 }
 
 export interface EACPRepoRecommendation {
@@ -132,6 +133,7 @@ export interface EACPBuildPackage {
 
 export interface EACPLaunchRecord {
   id: string;
+  storefrontOrderId?: string;
   client: string;
   goal: string;
   deliverable: string;
@@ -194,6 +196,25 @@ export function parseEACPCommand(command: string): Partial<EACPLaunchInput> {
 }
 
 export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPStoreContext): Promise<EACPLaunchRecord> {
+
+  const orderId = input.storefrontOrderId;
+
+  if (orderId && (
+    !context ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(orderId)
+  )) {
+    throw new Error('Invalid storefront launch context');
+  }
+
+  if (orderId) {
+    const store = await readEACPStore(context);
+    const existing = store.launches.find(
+      launch=>launch.storefrontOrderId===orderId
+    );
+
+    if (existing) return existing;
+  }
+
   const normalized = normalizeLaunchInput(input);
   const timestamp = new Date().toISOString();
   const id = createLaunchId();
@@ -265,6 +286,7 @@ export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPSto
 
   const record: EACPLaunchRecord = {
     id,
+    ...(orderId ? {storefrontOrderId:orderId} : {}),
     client: normalized.client,
     goal: normalized.goal,
     deliverable: normalized.deliverable,
@@ -293,13 +315,25 @@ export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPSto
     },
   };
 
+  let selectedRecord = record;
+
   await updateEACPStore((store) => {
+    if (orderId) {
+      const existing = store.launches.find(
+        launch=>launch.storefrontOrderId===orderId
+      );
+      if (existing) {
+        selectedRecord = existing;
+        return false;
+      }
+    }
+
     store.launches = [record, ...store.launches.filter((launch) => launch.id !== record.id)];
     store.approvals = [approvalRecord, ...store.approvals.filter((approval) => approval.launchId !== record.id)];
     store.auditEvents = [...store.auditEvents, ...auditTrail];
   }, context);
 
-  return record;
+  return selectedRecord;
 }
 
 export async function listEACPLaunches(context?: EACPStoreContext) {
@@ -489,7 +523,7 @@ export function statusLabel(status: string) {
   return status.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
 }
 
-function normalizeLaunchInput(input: EACPLaunchInput): Required<EACPLaunchInput> {
+function normalizeLaunchInput(input: EACPLaunchInput): Required<Omit<EACPLaunchInput, 'storefrontOrderId'>> {
   const partial = {
     client: input.client.trim(),
     goal: input.goal.trim(),
@@ -510,7 +544,7 @@ function inferIndustry(input: EACPLaunchInput) {
   return 'General';
 }
 
-function selectProtocols(protocols: EAFactoryProtocol[], input: Required<EACPLaunchInput>) {
+function selectProtocols(protocols: EAFactoryProtocol[], input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>) {
   const blob = `${input.goal} ${input.deliverable} ${input.industry} ${input.notes}`.toLowerCase();
   const desired = new Set(['master', 'skin']);
 
@@ -540,7 +574,7 @@ function selectProtocols(protocols: EAFactoryProtocol[], input: Required<EACPLau
   return unique.size > 0 ? Array.from(unique.values()) : fallback;
 }
 
-function recommendRepositories(input: Required<EACPLaunchInput>, protocolNames: string[]): EACPRepoRecommendation[] {
+function recommendRepositories(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>, protocolNames: string[]): EACPRepoRecommendation[] {
   const query = `${input.industry} ${input.goal} ${input.deliverable} ${input.notes}`;
   const matches = searchRepositories(query);
   const candidates = matches.length > 0 ? matches : searchRepositories('', '', false, true);
@@ -586,7 +620,7 @@ function protocolOverlap(repoProtocols: string[], selectedProtocols: string[]) {
   return repoProtocols.filter((protocol) => selected.some((item) => item.includes(protocol.toLowerCase()) || protocol.toLowerCase().includes(item))).length;
 }
 
-function normalizeChassisModules(projectModules: string[], input: Required<EACPLaunchInput>): ChassisModule[] {
+function normalizeChassisModules(projectModules: string[], input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>): ChassisModule[] {
   const allowed = new Set<string>(CHASSIS_MODULE_OPTIONS);
   const modules = new Set<string>(['Navigation shell', 'Dashboard home', 'Update Hub', 'Search', 'Permissions & roles']);
   const blob = `${input.goal} ${input.deliverable} ${input.industry} ${input.notes}`.toLowerCase();
@@ -614,7 +648,7 @@ function normalizeProjectTypeLabel(deliverable: string) {
   return 'Website';
 }
 
-function normalizeSkinProjectType(input: Required<EACPLaunchInput>): SkinProjectType {
+function normalizeSkinProjectType(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>): SkinProjectType {
   const blob = `${input.deliverable} ${input.goal} ${input.industry}`.toLowerCase();
   if (blob.includes('training') || blob.includes('learning')) return 'training-experience';
   if (blob.includes('member')) return 'membership-experience';
@@ -627,7 +661,7 @@ function normalizeSkinProjectType(input: Required<EACPLaunchInput>): SkinProject
   return 'website';
 }
 
-function desiredEmotion(input: Required<EACPLaunchInput>) {
+function desiredEmotion(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>) {
   const blob = `${input.goal} ${input.industry}`.toLowerCase();
   if (blob.includes('training')) return 'confidence';
   if (blob.includes('growth')) return 'momentum';
@@ -636,7 +670,7 @@ function desiredEmotion(input: Required<EACPLaunchInput>) {
 }
 
 function buildCodexBuildPrompt(
-  input: Required<EACPLaunchInput>,
+  input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>,
   protocolNames: string[],
   projectBrief: EAFactoryProjectBrief,
   skinBrief: SkinBriefRecord,
@@ -800,3 +834,4 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'client';
 }
+
