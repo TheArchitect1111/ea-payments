@@ -41,9 +41,12 @@ await context.route('**/*',route=>{
 });
 const page=await context.newPage();
 const rows=[];
+const errors=[];
+const compact=s=>s.normalize('NFKC').toUpperCase().replace(/\s+/g,'');
 try{
  for(const s of specs){
   const dir=join(out,s.offering);await mkdir(dir,{recursive:true});
+  try{
   const file=join(source,'apps/editor/public/templates',s.vibe+'.json');
   const pack=JSON.parse(await readFile(file,'utf8'));
   const original=pack.find(t=>t.id===s.id);
@@ -52,6 +55,7 @@ try{
   await writeFile(file,JSON.stringify([...pack,personalized]));
   await writeFile(join(dir,'design.json'),JSON.stringify(personalized,null,2));
   for(const [name,id] of [['upstream',s.id],['personalized',personalized.id]]){
+   await page.goto('about:blank');
    await page.goto(origin+'/#/render?vibe='+s.vibe+'&id='+id+'&scale='+Math.min(1,1200/Math.max(original.width,original.height)),{waitUntil:'load'});
    await page.waitForSelector('body[data-ready]',{timeout:60000});
    await page.evaluate(()=>document.fonts.ready);
@@ -64,15 +68,21 @@ try{
     if(name==='personalized'){
      const markup=await part.evaluate(el=>el.outerHTML);
      assert.ok(!markup.includes('Elise')&&!markup.includes('Marchetti')&&!markup.includes('Saturday 9 November'));
-     const expected=personalized.pages[i].elements.filter(e=>e.type==='text').map(e=>e.text.split('\n')[0]).find(t=>t.length>5);
-     if(expected)assert.ok(markup.includes(expected.split(' ')[0]),'personalized text not rendered');
+     const visible=compact(await part.textContent()||'');
+     const expected=personalized.pages[i].elements.filter(e=>e.type==='text');
+     for(const e of expected){
+      const value=compact(e.text);
+      assert.ok(visible.includes(value),'Rendered text not verified: '+s.offering+' page '+(i+1)+' / '+e.text);
+     }
     }
    }
   }
   const digest=createHash('sha256').update(await readFile(join(dir,'personalized.png'))).digest('hex');
   rows.push({offering:s.offering,template:s.id,vibe:s.vibe,sourceRevision:'015064f1005e63563f73ebe0dfbeb84d90439bcc',digest,scope:'synthetic personalization via upstream renderer; human acceptance pending'});
   console.log('PASS template personalization and render',s.offering,digest);
+  }catch(e){errors.push({offering:s.offering,error:String(e)});console.error('FAIL',s.offering,String(e));}
  }
-}finally{await browser.close();await writeFile(join(out,'manifest.json'),JSON.stringify({rows,blockedExternalHosts:[...blocked],localFonts:[...localFonts],productionAuthorized:false},null,2))}
+}finally{await browser.close();await writeFile(join(out,'manifest.json'),JSON.stringify({rows,errors,blockedExternalHosts:[...blocked],localFonts:[...localFonts],productionAuthorized:false},null,2))}
+assert.equal(errors.length,0,JSON.stringify(errors));
 assert.equal(rows.length,specs.length);
 assert.ok(localFonts.size>=6,'Local font loading not established');
