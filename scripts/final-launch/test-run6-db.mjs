@@ -72,6 +72,23 @@ try{
  const payload=JSON.stringify({id:'evt_'+requestId,type:'checkout.session.completed',livemode:false,data:{object:{...session,mode:'payment',payment_status:'paid',payment_intent:intent,client_reference_id:requestId}}});
  const sig=stripe.webhooks.generateTestHeaderString({payload,secret});
  await assert.rejects(webhook(query,stripe,release,payload+' ',sig));
+ // Account-wide unrelated checkout events must acknowledge only after signature and mode checks.
+ const unrelated=JSON.parse(payload);
+ unrelated.data.object.metadata={};
+ unrelated.data.object.client_reference_id=null;
+ const noQuery=()=>assert.fail('Unrelated or invalid event reached order store');
+ const signedEvent=async event=>{
+  const raw=JSON.stringify(event);
+  return webhook(noQuery,stripe,release,raw,stripe.webhooks.generateTestHeaderString({payload:raw,secret}));
+ };
+ const ignored=await signedEvent(unrelated);
+ assert.equal(ignored.status,200);
+ assert.deepEqual(await ignored.json(),{ignored:true,reason:'unrelated-checkout'});
+ await assert.rejects(webhook(noQuery,stripe,release,JSON.stringify(unrelated),sig));
+ await assert.rejects(signedEvent({...unrelated,livemode:true}));
+ await assert.rejects(signedEvent({...unrelated,data:{object:{...unrelated.data.object,livemode:true}}}));
+ await assert.rejects(signedEvent({...unrelated,data:{object:{...unrelated.data.object,metadata:{marker:'ea653-incomplete'}}}}));
+ console.log('Signed unrelated sandbox checkout acknowledged without storage; malformed Run 6 and live events denied');
  const deliver=()=>webhook(query,stripe,release,payload,sig).then(r=>r.json());
  assert.equal((await Promise.all([deliver(),deliver()])).filter(x=>x.replay).length,1);
  assert.equal((await call('access')).status,200);
