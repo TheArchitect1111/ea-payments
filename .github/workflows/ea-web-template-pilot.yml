@@ -1,0 +1,49 @@
+name: EA licensed website template pilot
+on:
+  push:
+    branches: [ea/visual-output-review-20261216]
+    paths: ['scripts/ea-web-template-pilot.mjs', '.github/workflows/ea-web-template-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    if: github.ref == 'refs/heads/ea/visual-output-review-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install EA test tools
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Obtain exact theme and authorized synthetic imagery
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/ea-web-theme-pilot"
+          img="$RUNNER_TEMP/ea-opentempl-pilot"
+          git init "$src"
+          git -C "$src" fetch --depth=1 https://github.com/StartBootstrap/startbootstrap-agency.git b2d5d5c6b1396bc5b0e8dd92c693b106cfb7cee1
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = b2d5d5c6b1396bc5b0e8dd92c693b106cfb7cee1
+          git init "$img"
+          git -C "$img" fetch --depth=1 https://github.com/noah-thing/opentempl.git 015064f1005e63563f73ebe0dfbeb84d90439bcc
+          git -C "$img" checkout --detach FETCH_HEAD
+          test "$(git -C "$img" rev-parse HEAD)" = 015064f1005e63563f73ebe0dfbeb84d90439bcc
+      - name: Render actual theme adaptation
+        run: |
+          export EA_WEB_THEME_SOURCE="$RUNNER_TEMP/ea-web-theme-pilot"
+          export EA_OPENTEMPL_SOURCE="$RUNNER_TEMP/ea-opentempl-pilot"
+          node scripts/ea-web-template-pilot.mjs
+          cp "$EA_WEB_THEME_SOURCE/LICENSE" artifacts/ea-web-theme-pilot/StartBootstrap-LICENSE.txt
+          cp "$EA_OPENTEMPL_SOURCE/LICENSE" artifacts/ea-web-theme-pilot/OpenTempl-LICENSE.txt
+      - name: Preserve website sample
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ea-web-theme-pilot
+          path: artifacts/ea-web-theme-pilot
+          if-no-files-found: warn
+          retention-days: 30
