@@ -39,7 +39,7 @@ jobs:
           git -C "$src" config remote.origin.promisor true
           git -C "$src" config remote.origin.partialclonefilter blob:none
           git -C "$src" sparse-checkout init --cone
-          git -C "$src" sparse-checkout set ofl/jost ofl/italiana ofl/cormorantgaramond ofl/fraunces ofl/dmsans ofl/dmserifdisplay ofl/spacegrotesk ofl/intertight
+          git -C "$src" sparse-checkout set ofl/jost ofl/italiana ofl/cormorantgaramond ofl/fraunces ofl/dmsans ofl/dmserifdisplay ofl/spacegrotesk ofl/intertight ofl/bricolagegrotesque ofl/caveat ofl/spacemono
           git -C "$src" fetch --depth=1 --filter=blob:none origin 99c71a05dd6b9e1224bd42d3ecef52ad91f72f65
           git -C "$src" checkout --detach FETCH_HEAD
           test "$(git -C "$src" rev-parse HEAD)" = 99c71a05dd6b9e1224bd42d3ecef52ad91f72f65
@@ -58,10 +58,10 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:5181/ >/dev/null
-          node scripts/ea-template-pilot.mjs
+          node --import tsx scripts/ea-template-pilot.mjs
           cp "$EA_OPENTEMPL_SOURCE/LICENSE" artifacts/ea-template-pilot/OpenTempl-LICENSE.txt
           mkdir -p artifacts/ea-template-pilot/font-licenses
-          for folder in jost italiana cormorantgaramond fraunces dmsans dmserifdisplay spacegrotesk intertight; do
+          for folder in jost italiana cormorantgaramond fraunces dmsans dmserifdisplay spacegrotesk intertight bricolagegrotesque caveat spacemono; do
             cp "$EA_PILOT_FONT_SOURCE/ofl/$folder/OFL.txt" "artifacts/ea-template-pilot/font-licenses/$folder.txt"
           done
       - name: Save personalized template proofs
