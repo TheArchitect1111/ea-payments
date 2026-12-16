@@ -10,6 +10,9 @@ const out=resolve('artifacts/ea-template-pilot');
 await mkdir(out,{recursive:true});
 const origin='http://127.0.0.1:5181';
 import {bindTemplate,templateSpecs as baseSpecs} from '../experiments/ea-template-pilot/bindings.mjs';
+import {professionalSpecs} from '../experiments/ea-template-pilot/professional-bindings.mjs';
+import JSZip from 'jszip';
+import {PDFDocument} from 'pdf-lib';
 import {resolveOfferingWorkflow} from '../lib/ea-storefront/workflow.ts';
 import {inspectAuthorizedArtwork,memorySpreadFields} from '../lib/ea-storefront/template-brief.ts';
 const scope={organizationId:'org_preview_cedar-fixture',projectId:'proj-syn-template-memory'};
@@ -37,14 +40,14 @@ for(const [slot,name] of assetSlots){
  replacements.set('lib:photos/'+slot,{id:'lib:photos/'+filename,width:checked.width,height:checked.height});
  assetEvidence.push({id:checked.id,sha256,originalBytes:checked.originalBytes,originalWidth:checked.originalWidth,originalHeight:checked.originalHeight,derivativeWidth:checked.width,derivativeHeight:checked.height,derivativeSha256:createHash('sha256').update(checked.derivative).digest('hex'),slot:filename});
 }
-const specs=[...baseSpecs,{offering:'memory-spread',vibe:'collage-scrapbook',id:'collage-polaroid-spread',fields}];
+const specs=process.env.EA_PROFESSIONAL_ONLY==='1'?professionalSpecs:[...baseSpecs,{offering:'memory-spread',vibe:'collage-scrapbook',id:'collage-polaroid-spread',fields}];
 await writeFile(join(out,'memory-asset-evidence.json'),JSON.stringify({scope,orderInput,assets:assetEvidence,scopeDenialsVerified:true},null,2));
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1600,height:2000},deviceScaleFactor:1});
 const blocked=new Set();
 const fontRoot=resolve(process.env.EA_PILOT_FONT_SOURCE||'');
 assert.ok(process.env.EA_PILOT_FONT_SOURCE && fontRoot.includes('ea-pilot-fonts'));
-const fonts={'Jost':'jost','Italiana':'italiana','Cormorant Garamond':'cormorantgaramond','Fraunces':'fraunces','DM Sans':'dmsans','DM Serif Display':'dmserifdisplay','Space Grotesk':'spacegrotesk','Inter Tight':'intertight','Bricolage Grotesque':'bricolagegrotesque','Caveat':'caveat','Space Mono':'spacemono'};
+const fonts={'Jost':'jost','Italiana':'italiana','Cormorant Garamond':'cormorantgaramond','Fraunces':'fraunces','DM Sans':'dmsans','DM Serif Display':'dmserifdisplay','Space Grotesk':'spacegrotesk','Inter Tight':'intertight','Bricolage Grotesque':'bricolagegrotesque','Caveat':'caveat','Space Mono':'spacemono','Young Serif':'youngserif','Schibsted Grotesk':'schibstedgrotesk','IBM Plex Mono':'ibmplexmono','Archivo':'archivo','Permanent Marker':'permanentmarker','Hanken Grotesk':'hankengrotesk'};
 const styles=new Map();
 for(const [name,slug] of Object.entries(fonts)){
  const dir=join(fontRoot,'ofl',slug);
@@ -122,6 +125,36 @@ try{
    }
   }
   if(s.offering==='memory-spread')assert.equal(loadedAssets.size,3,'All three scoped replacement photos must load in renderer');
+  if(process.env.EA_PROFESSIONAL_ONLY==='1'){
+   for(const format of ['pdf',...(['presentations','portfolio'].includes(s.offering)?['pptx']:[])]){
+    const pending=page.waitForEvent('download',{timeout:120000});
+    await page.evaluate(async({personalized,format})=>{
+     const [{makeTemplate},{DesignDoc},{ensureFont},{exportDesign}]=await Promise.all([
+      import('/src/templates/index.ts'),import('/src/doc/design.ts'),import('/src/fonts/fonts.ts'),import('/src/export/exporters.ts')]);
+     const built=await makeTemplate(personalized).build();
+     const expected=new Set(personalized.pages.flatMap(p=>p.elements.filter(e=>e.type==='image'&&e.assetId).map(e=>e.assetId)));
+     for(const id of expected)if(!built.assets.some(a=>a.id===id))throw Error('Export missing asset '+id);
+     for(const e of Object.values(built.snapshot.elements))if(e.type==='text')await ensureFont(e.fontFamily,e.fontWeight,e.italic);
+     await document.fonts.ready;
+     const doc=new DesignDoc();
+     try{doc.load(built.snapshot,built.assets);await exportDesign(doc,{format,pageIds:built.snapshot.pageOrder,scale:1,transparent:false,quality:.92,pdfQuality:'standard'});}
+     finally{doc.destroy();}
+    },{personalized,format});
+    const download=await pending;
+    const path=join(dir,s.offering+'.'+format);await download.saveAs(path);
+    const bytes=await readFile(path);
+    if(format==='pdf'){
+     const pdf=await PDFDocument.load(bytes);assert.equal(pdf.getPageCount(),personalized.pages.length);
+    }else{
+     const zip=await JSZip.loadAsync(bytes);
+     const slides=Object.keys(zip.files).filter(p=>/^ppt\/slides\/slide\d+\.xml$/.test(p));
+     assert.equal(slides.length,personalized.pages.length);
+     const first=await zip.file('ppt/slides/slide1.xml').async('string');
+     assert.ok(/<a:t>[^<]+<\/a:t>/.test(first),'No editable text found');
+    }
+    console.log('PASS native export',s.offering,format,bytes.length);
+   }
+  }
   const digest=createHash('sha256').update(await readFile(join(dir,'personalized.png'))).digest('hex');
   rows.push({offering:s.offering,template:s.id,vibe:s.vibe,sourceRevision:'015064f1005e63563f73ebe0dfbeb84d90439bcc',digest,scope:'synthetic personalization via upstream renderer; human acceptance pending'});
   console.log('PASS template personalization and render',s.offering,digest);
@@ -130,4 +163,4 @@ try{
 }finally{await browser.close();await writeFile(join(out,'manifest.json'),JSON.stringify({rows,errors,blockedExternalHosts:[...blocked],localFonts:[...localFonts],productionAuthorized:false},null,2))}
 assert.equal(errors.length,0,JSON.stringify(errors));
 assert.equal(rows.length,specs.length);
-assert.ok(localFonts.size>=9,'Local font loading not established');
+assert.ok(localFonts.size>=(process.env.EA_PROFESSIONAL_ONLY==='1'?6:9),'Local font loading not established');
