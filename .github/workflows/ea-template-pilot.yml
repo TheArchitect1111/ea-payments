@@ -35,11 +35,12 @@ jobs:
         run: |
           set -euo pipefail
           export EA_OPENTEMPL_SOURCE="$RUNNER_TEMP/ea-opentempl-pilot"
-          (cd "$EA_OPENTEMPL_SOURCE" && npm run dev -- --host 127.0.0.1) > "$RUNNER_TEMP/ea-opentempl-pilot.log" 2>&1 &
+          (cd "$EA_OPENTEMPL_SOURCE" && npm run dev -w @opentempl/editor -- --host 127.0.0.1 --port 5181 --strictPort) > "$RUNNER_TEMP/ea-opentempl-pilot.log" 2>&1 &
           server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
+          trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/ea-opentempl-pilot.log"' EXIT
           for i in $(seq 1 90); do
             if curl -fsS http://127.0.0.1:5181/ >/dev/null; then break; fi
+            kill -0 "$server" 2>/dev/null || exit 1
             sleep 1
           done
           curl -fsS http://127.0.0.1:5181/ >/dev/null
