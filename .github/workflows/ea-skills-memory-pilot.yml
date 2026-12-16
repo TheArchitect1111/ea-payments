@@ -2,7 +2,7 @@ name: EA skills and memory isolated pilot
 on:
   push:
     branches: [ea/skills-memory-pilot-20261216]
-    paths: ['experiments/ea-skills-memory/**', '.github/workflows/ea-skills-memory-pilot.yml']
+    paths: ['experiments/ea-skills-memory/**', '.github/workflows/ea-skills-memory-pilot.yml', 'scripts/ea-skills-memory-run2.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,13 +26,13 @@ jobs:
           git -C "$RUNNER_TEMP/agentmemory-upstream" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/agentmemory-upstream" rev-parse HEAD)" = 21490e43d196f24106e59347e04450692e70c805
           docker build -t ea-memory-pilot:local -f "$RUNNER_TEMP/agentmemory-upstream/deploy/Dockerfile" "$RUNNER_TEMP/agentmemory-upstream"
-      - name: Verify live save, isolation and restart
+      - name: Verify live memory and Factory interrupted-session handoff
         shell: bash
         run: |
           set -euo pipefail
           export EA_PILOT_DIR="$(mktemp -d "$RUNNER_TEMP/ea-memory-pilot-XXXXXX")"
           export EA_PILOT_ORIGIN=http://127.0.0.1:3611
-          trap 'docker rm -f ea-memory-pilot >/dev/null 2>&1 || true; sudo rm -rf -- "$EA_PILOT_DIR" "$EA_PILOT_DIR.credentials.json"' EXIT
+          trap 'docker rm -f ea-memory-pilot >/dev/null 2>&1 || true; sudo rm -rf -- "$EA_PILOT_DIR" "$EA_PILOT_DIR.credentials.json" "$EA_PILOT_DIR.factory.json" "$EA_PILOT_DIR.metrics.json" "$EA_PILOT_DIR.factory.json.tmp" "$EA_PILOT_DIR.metrics.json.tmp"' EXIT
           node experiments/ea-skills-memory/live-smoke.mjs provision
           docker run -d --name ea-memory-pilot -p 127.0.0.1:3611:3111 -v "$EA_PILOT_DIR:/data" -e AGENTMEMORY_DATA_DIR=/data -e HOME=/data/home -e III_COMPOSE_STATE_DIR=/data/compose-state -e III_TELEMETRY_ENABLED=false -e III_ENGINE_PORT=49134 -e III_REST_PORT=3111 -e III_VIEWER_PORT=3113 ea-memory-pilot:local
           ready() {
@@ -47,3 +47,8 @@ jobs:
           docker restart ea-memory-pilot >/dev/null
           ready
           node experiments/ea-skills-memory/live-smoke.mjs recall
+          node scripts/ea-skills-memory-run2.mjs build
+          docker restart ea-memory-pilot >/dev/null
+          ready
+          node scripts/ea-skills-memory-run2.mjs resume
+          node scripts/ea-skills-memory-run2.mjs verify
