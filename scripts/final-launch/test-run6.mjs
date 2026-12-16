@@ -1,4 +1,13 @@
 import assert from 'node:assert/strict';
+import {productAvailable} from '../../lib/ea-agent-qr-launch-scope.ts';
+// Reuse the existing public static QR product in the combined protected Preview.
+const combined={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'ea/dual-launch-integration-20261215'};
+assert.equal(productAvailable('static-qr','preview.invalid',combined),true);
+assert.equal(productAvailable('agent-manager','preview.invalid',combined),false);
+assert.equal(productAvailable('static-qr','preview.invalid',{...combined,VERCEL_GIT_COMMIT_REF:'main'}),false);
+assert.equal(productAvailable('static-qr','efficiencyarchitects.online',{VERCEL_ENV:'production'}),false);
+assert.equal(productAvailable('static-qr','tb3.online',{VERCEL_ENV:'production',EA_QR_STUDIO_STATIC_ENABLED:'1'}),false);
+
 import {authorize} from '../../lib/run6/scope.mjs';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 
