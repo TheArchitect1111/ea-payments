@@ -24,6 +24,11 @@ jobs:
       - run: node --import tsx --test tests/factory-preview-workload.test.mts
       - run: npm run test:factory-preview-delivery
       - run: npm run test:tenant-safety
+      - name: Run 6 candidate isolation and scope controls (source-only)
+        if: hashFiles('scripts/final-launch/test-run6.mjs') != ''
+        run: |
+          node scripts/final-launch/test-release-target.mjs
+          node scripts/final-launch/test-run6.mjs
       - name: Install independent package dependencies for root compiler
         run: |
           npm ci --prefix tools/ea-bolt-slides
