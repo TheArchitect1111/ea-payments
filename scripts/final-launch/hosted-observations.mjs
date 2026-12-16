@@ -34,7 +34,7 @@ export const routes={
 };
 const roles=['guest','viewer','staff','manager','admin','owner'];
 const orgs={alpha:'recEaFactoryPreviewAlpha',beta:'recEaFactoryPreviewBeta'};
-const branch='ea/final-release-preview-20261205';
+import {contractFor,releaseBranch,operatorRoot,profileFor} from './release-target.mjs';
 const slug=t=>'ea-factory-preview-'+t;
 export function pins(contract){
  const r=contract.release;
@@ -47,7 +47,7 @@ export function pins(contract){
  for(const [id,[,role]] of Object.entries(routes))assert.equal(role,contract.modules[id].routeRole);
  return r;
 }
-export function checkBuild(v,r){return v?.commitSha===r.commit&&v.branch===branch&&v.environment==='preview'}
+export function checkBuild(v,r){return v?.commitSha===r.commit&&v.branch===releaseBranch(r)&&v.environment==='preview'}
 export function checkSession(v,t){
  const s=v?.session;
  return v?.authenticated===true&&s?.realm==='portal'&&s.orgId===orgs[t]&&s.slug===slug(t)&&roles.includes(s.role)?s.role:null;
@@ -88,17 +88,7 @@ async function readJson(c,r,path,headers={}){
   return await response.json();
  }finally{await response.dispose()}
 }
-function existingProfile(root,r,t){
- if(!root)return null;
- const parent=join(root,'EA','FactoryPreviewProfiles',new URL(r.origin).hostname);
- for(const name of [t+'-portal',t+'-client']){
-  const path=join(parent,name);
-  try{
-   if(statSync(join(path,'Default','Preferences')).isFile()&&realpathSync(path)===join(realpathSync(parent),name))return path;
-  }catch{}
- }
- return null;
-}
+function existingProfile(root,r,t){return profileFor(root,r,t,'portal')}
 async function view(page,r,t,id,width){
  const path=routePath(t,id);
  let errors=0;
@@ -155,15 +145,15 @@ async function tenantObservation(t,r,chromium,root,report,checkpoint,backlog){
 async function main(){
  const {values}=parseArgs({options:{public:{type:'boolean'},'existing-sessions':{type:'boolean'},out:{type:'string'},decision:{type:'string'}}});
  assert(Boolean(values.public)!==Boolean(values['existing-sessions']),'Select exactly one mode');
- const contract=JSON.parse(readFileSync(new URL('../../config/closure/ea-646.json',import.meta.url),'utf8')),r=pins(contract);
- const out=resolve(values.out??(values.public?'artifacts/ea-646/anonymous-preview.json':join(process.env.LOCALAPPDATA??'.','EA','FinalLaunch-512dfb84',Date.now()+'-module-observations.json')));
+ const contract=contractFor(),r=pins(contract);
+ const out=resolve(values.out??(values.public?'artifacts/'+contract.id+'/anonymous-preview.json':join(operatorRoot()??'.','EA','FinalLaunch-'+r.commit.slice(0,8),Date.now()+'-module-observations.json')));
  const report=record(out,r,values.public?'anonymous-read-only':'existing-portal-sessions');
  const checkpoint=()=>save(out,report);
  if(values.public){report.observations.push(await publicObservation(r))}
  else{
   let backlog;
   if(values.decision){const d=JSON.parse(readFileSync(values.decision,'utf8'));assert.equal(d.release.commit,r.commit);assert.equal(d.release.deployment,r.deployment);assert.equal(d.release.origin,r.origin);backlog=d.backlog}
-  const root=process.env.LOCALAPPDATA;
+  const root=operatorRoot();
   if(!root||!['alpha','beta'].some(t=>existingProfile(root,r,t))){
    for(const t of ['alpha','beta'])report.observations.push({tenant:t,projectId:r.projects[t],status:'BLOCKED',reason:'NO_EXISTING_DEDICATED_PROFILE'});
   }else{

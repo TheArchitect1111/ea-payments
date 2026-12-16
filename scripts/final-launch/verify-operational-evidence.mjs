@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {releaseBranch} from './release-target.mjs';
 // Offline acceptance verifier. A report is not a production authorization.
 // A trusted, independently provisioned Ed25519 key signs the exact manifest bytes.
 // Never accept a signing key, target commit or origin supplied by the evidence bundle.
@@ -59,7 +60,7 @@ function verifyManifest(partial,{directory,publicKey,expectedCommit,expectedOrig
  const m=JSON.parse(manifest.toString('utf8'));
  check(m.version===1&&m.scope==='protected-preview-operational-evidence'&&m.synthetic===true,'wrong evidence scope');
  check(m.commit===expectedCommit&&m.tree===expectedTree&&m.origin===expectedOrigin&&m.deployment===expectedDeployment,'release pin mismatch');
- check(m.branch==='ea/final-release-preview-20261205','wrong branch');
+ check(m.branch===releaseBranch({commit:expectedCommit,tree:expectedTree,origin:expectedOrigin,deployment:expectedDeployment,projects:expectedProjects,hashes:expectedDeliveryHashes}),'wrong branch');
  check(m.projects.alpha===expectedProjects.alpha&&m.projects.beta===expectedProjects.beta,'project pin mismatch');
  const completed=Date.parse(m.completedAt);check(Number.isFinite(completed)&&completed<=Date.now()+60000,'invalid completion time');
  const cells=expectedCells();

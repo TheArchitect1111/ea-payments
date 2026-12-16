@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {contractFor,profileFor,releaseBranch,operatorRoot} from './release-target.mjs';
+import {checkBuild,pins} from './hosted-observations.mjs';
+import {tasks,close} from './closure-scope.mjs';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+process.env.EA_CLOSURE_TARGET='653';
+delete process.env.EA_OPERATOR_ROOT;
+assert.equal(operatorRoot(),undefined);
+const c=contractFor('653'),r=pins(c),old=contractFor('646').release;
+assert.throws(()=>contractFor('other'));
+const build={commitSha:r.commit,environment:'preview',branch:releaseBranch(r)};
+assert(checkBuild(build,r));
+assert(!checkBuild({...build,branch:releaseBranch(old)},r));
+assert(!checkBuild({...build,environment:'production'},r));
+for(const k of ['deployment','origin','tree','projects','hashes'])assert.throws(()=>releaseBranch({...r,[k]:null}));
+const root=mkdtempSync(join(tmpdir(),'ea653-'));
+try{
+ const p=join(root,'EA','FactoryPreviewProfiles',new URL(r.origin).hostname,'alpha-client');
+ mkdirSync(join(p,'Default'),{recursive:true});
+ writeFileSync(join(p,'Default','Preferences'),'{}');
+ assert(profileFor(root,r,'alpha','client'));
+ assert(!profileFor(root,r,'alpha','portal'));
+ assert(!profileFor(root,r,'beta','client'));
+ assert(!profileFor(root,old,'alpha','client'));
+}finally{rmSync(root,{recursive:true})}
+const result=close(c,Object.fromEntries(tasks.map(t=>[t.id,{status:'UNVERIFIED'}])));
+assert.equal(result.decision,'HOLD');
+assert.equal(result.cells.remaining,55);
+assert.equal(result.checks.verified,0);
+console.log('PASS candidate isolation and unsigned hold',result.checks);

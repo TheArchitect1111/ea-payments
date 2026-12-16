@@ -12,6 +12,14 @@ jobs:
     if: vars.EA_CERTIFICATION_RUN_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    services:
+      run6db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +32,21 @@ jobs:
       - run: node --import tsx --test tests/factory-preview-workload.test.mts
       - run: npm run test:factory-preview-delivery
       - run: npm run test:tenant-safety
+      - name: Run 6 candidate isolation and scope controls (source-only)
+        if: hashFiles('scripts/final-launch/test-run6.mjs') != ''
+        run: |
+          node scripts/final-launch/test-release-target.mjs
+          node scripts/final-launch/test-run6.mjs
+      - name: Verify reservation races and private delivery on disposable PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: local-ci-only
+          PGDATABASE: postgres
+          EA_RUN6_LOCAL_DB: disposable
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "create role ea_legal_runtime" -f scripts/final-launch/run6-preview.sql
+          node --import tsx scripts/final-launch/test-run6-db.mjs
       - name: Install independent package dependencies for root compiler
         run: |
           npm ci --prefix tools/ea-bolt-slides

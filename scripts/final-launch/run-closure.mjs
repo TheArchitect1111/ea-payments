@@ -5,8 +5,9 @@ import {resolve} from 'node:path';
 import {digest,loadJson,select,execute,save} from '../../lib/ea-principal/closure.mjs';
 import {close,tasks} from './closure-scope.mjs';
 const {values}=parseArgs({options:{bundle:{type:'string'},'trusted-key':{type:'string'},out:{type:'string'},plan:{type:'boolean'},resume:{type:'boolean'},'prior-source':{type:'string'}}});
-const contract=loadJson('config/closure/ea-646.json');
-const out=resolve(values.out??'artifacts/ea-646');
+import {contractFor} from './release-target.mjs';
+const contract=contractFor();
+const out=resolve(values.out??('artifacts/'+contract.id));
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
 const head=git('rev-parse','HEAD'),tree=git('rev-parse','HEAD^{tree}');
 const runtime=[process.version,process.platform,process.arch,process.env.CI??'local',contract.id];
@@ -70,7 +71,7 @@ if(values['prior-source']&&process.env.GITHUB_ACTIONS==='true'&&
 }
 const plan=select(tasks,{fingerprint,context:runtime,previous});
 const checks=await execute(plan,{previous,checkpoint:checks=>save(receipts,{head,signature,checks}),run:t=>{
- const cmds=t.id==='connect'?[['--check','src/bricks/ea-connect-digital-cards/preview-db.mjs'],[t.script]]:t.id==='browser'?[[t.script],['scripts/final-launch/client-acceptance.mjs','--self-test']]:[[t.script]];
+ const cmds=t.id==='closure'?[[t.script],['scripts/final-launch/test-release-target.mjs'],['scripts/final-launch/test-run6.mjs']]:t.id==='connect'?[['--check','src/bricks/ea-connect-digital-cards/preview-db.mjs'],[t.script]]:t.id==='browser'?[[t.script],['scripts/final-launch/client-acceptance.mjs','--self-test']]:[[t.script]];
  for(const args of cmds){
   const res=spawnSync(process.execPath,args,{stdio:'inherit',timeout:60000});
   if(res.status!==0)return {status:'FAIL',source};
@@ -78,9 +79,9 @@ const checks=await execute(plan,{previous,checkpoint:checks=>save(receipts,{head
  return {status:'PASS',source};
 }});
 const report=close(contract,checks,values.bundle,values['trusted-key']);
-Object.assign(report,{issue:contract.issue,runner:{head,tree,source},snapshot:loadJson('config/closure/ea-646-snapshot.json')});
+Object.assign(report,{issue:contract.issue,runner:{head,tree,source},snapshot:contract.issue===653?null:loadJson('config/closure/ea-646-snapshot.json')});
 save(out+'/decision.json',report);
-const lines=['# EA 646 | '+report.decision,'','Production authorization remains separate.','',
+const lines=['# EA '+contract.issue+' | '+report.decision,'','Production authorization remains separate.','',
  'Runner commit `'+head+'`','Hosted target `'+contract.release.commit+'` · `'+contract.release.deployment+'`','',
  '## Run 2 · Source checks','',...Object.entries(checks).map(([k,v])=>'- '+k+' · '+v.status+(v.reused?' · retained':' · executed')),
  '','## Run 4 · Hosted evidence','',report.checks.verified+' of '+report.checks.total+' checks verified in the signed bundle. '+report.cells.remaining+' cells outstanding.',

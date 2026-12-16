@@ -12,6 +12,8 @@ export const tasks=[
  {id:'hosted-adapter',inputs:[dir+'hosted-observations.mjs',dir+'protected-preflight.mjs',dir+'qr-decode.mjs',dir+'test-hosted-observations.mjs','lib/modules/registry.ts','config/closure/ea-646.json'],script:dir+'test-hosted-observations.mjs'},
  {id:'closure',inputs:['lib/ea-principal/closure.mjs','config/closure/ea-646.json',dir+'closure-scope.mjs',dir+'run-closure.mjs',dir+'test-closure.mjs',dir+'verify-operational-evidence.mjs'],script:dir+'test-closure.mjs'}
 ];
+for(const task of tasks)if(['verifier','browser','hosted-adapter','closure'].includes(task.id))task.inputs.push(dir+'release-target.mjs');
+tasks.find(t=>t.id==='closure').inputs.push(dir+'test-release-target.mjs',dir+'test-run6.mjs',dir+'run6-browser.mjs',dir+'run6-actions.mjs','lib/bricks/content-report.mjs',dir+'run6-lifecycle.mjs',dir+'run6-commercial.mjs','lib/run6/scope.mjs','config/ea-storefront-catalog.json');
 export function requirements(id){
  const [,lane,module]=id.split('/');
  if(lane==='module')return ['module',...({connect:['connect'],billing:['payment'],landing:['commerce'],intake:['commerce']}[module]??[])];
