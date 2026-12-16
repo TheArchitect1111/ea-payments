@@ -1,0 +1,13 @@
+{
+  "replica": {
+    "repo": "https://github.com/Jakeschincariol/replica-skill",
+    "commit": "77c9436fb3d18c3d58169efb8caf4fe906b0dc51",
+    "license": "MIT"
+  },
+  "agentmemory": {
+    "repo": "https://github.com/rohitg00/agentmemory",
+    "commit": "21490e43d196f24106e59347e04450692e70c805",
+    "version": "0.9.36",
+    "license": "Apache-2.0"
+  }
+}
