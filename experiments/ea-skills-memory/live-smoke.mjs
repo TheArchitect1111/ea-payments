@@ -7,14 +7,14 @@ const dir=resolve(process.env.EA_PILOT_DIR || "");
 if (!process.env.EA_PILOT_DIR || !dir.includes("ea-memory-pilot-")) throw Error("dedicated disposable data directory required");
 const project="synthetic-shared", workOrderId="workorder-pilot-resume-"+(process.env.EA_PILOT_NONCE||"fixture");
 const commit="a".repeat(40),sha256="b".repeat(64);
-const mode=process.argv[2], credentialFile=join(dir,"test-credentials.json");
+const mode=process.argv[2], credentialFile=dir+".credentials.json";
 const origin=process.env.EA_PILOT_ORIGIN||"http://127.0.0.1:3611";
 if(mode==="provision"){
   mkdirSync(dir,{recursive:true,mode:0o700});
   const credentials=Object.fromEntries(["writer","reader","beta"].map(id=>[id,randomBytes(32).toString("hex")]));
   const principals=Object.entries(credentials).map(([id,token])=>({id,tokenSha256:createHash("sha256").update(token).digest("hex"),grants:[{team:id==="beta"?PILOT_SCOPES.beta:PILOT_SCOPES.alpha,permissions:id==="writer"?["read","write"]:["read"]}]}));
   writeFileSync(join(dir,"workspaces.json"),JSON.stringify({principals}),{mode:0o600,flag:"wx"});
-  // Credentials are ephemeral and never printed or committed. Mount policy only on a trusted disposable runner.
+  // Credentials are ephemeral and never printed or committed. Keep raw credentials outside the container data volume.
   writeFileSync(credentialFile,JSON.stringify(credentials),{mode:0o600,flag:"wx"});
   console.log("PASS disposable principals provisioned");
 }else{
