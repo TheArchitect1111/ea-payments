@@ -50,8 +50,9 @@ assert.ok(process.env.EA_PILOT_FONT_SOURCE && fontRoot.includes('ea-pilot-fonts'
 const fonts={'Jost':'jost','Italiana':'italiana','Cormorant Garamond':'cormorantgaramond','Fraunces':'fraunces','DM Sans':'dmsans','DM Serif Display':'dmserifdisplay','Space Grotesk':'spacegrotesk','Inter Tight':'intertight','Bricolage Grotesque':'bricolagegrotesque','Caveat':'caveat','Space Mono':'spacemono','Young Serif':'youngserif','Schibsted Grotesk':'schibstedgrotesk','IBM Plex Mono':'ibmplexmono','Archivo':'archivo','Permanent Marker':'permanentmarker','Hanken Grotesk':'hankengrotesk'};
 const styles=new Map();
 for(const [name,slug] of Object.entries(fonts)){
- const dir=join(fontRoot,'ofl',slug);
- await readFile(join(dir,'OFL.txt'));
+ const apache=slug==='permanentmarker';
+ const dir=join(fontRoot,apache?'apache':'ofl',slug);
+ await readFile(join(dir,apache?'LICENSE.txt':'OFL.txt'));
  const files=(await readdir(dir)).filter(n=>n.endsWith('.ttf')&&!/italic/i.test(n));
  assert.ok(files.length,'Missing font '+name);
  let css='';
