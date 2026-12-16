@@ -1,0 +1,37 @@
+name: EA visual output acceptance gallery
+on:
+  push:
+    branches: [ea/visual-output-review-20261216]
+    paths: ['scripts/ea-visual-output-review.mts', '.github/workflows/ea-visual-output-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    if: github.ref == 'refs/heads/ea/visual-output-review-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install candidate dependencies
+        run: npm ci
+      - name: Install browser and PDF rasterizer
+        run: |
+          npx playwright install --with-deps chromium
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Generate all actual output samples
+        env:
+          NODE_ENV: development
+          EA_FACTORY_SYNTHETIC_MODE: '1'
+          HOSTNAME: '127.0.0.1'
+        run: node --import tsx scripts/ea-visual-output-review.mts
+      - name: Preserve visual review and exact rendered files
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ea-visual-output-review
+          path: artifacts/ea-visual-output-review
+          if-no-files-found: error
+          retention-days: 30
