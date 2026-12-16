@@ -1,6 +1,6 @@
 // Synthetic-only template adapter rehearsal. No customer records, network APIs or production writes.
 import assert from 'node:assert/strict';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
@@ -9,26 +9,34 @@ assert.ok(process.env.EA_OPENTEMPL_SOURCE && source.includes('ea-opentempl-pilot
 const out=resolve('artifacts/ea-template-pilot');
 await mkdir(out,{recursive:true});
 const origin='http://127.0.0.1:5181';
-const specs=[
- {offering:'invitations',vibe:'quiet-luxury',id:'lux-private-viewing-invite',fields:{
-  'You are invited':'You are invited',
-  'Elise\nMarchetti':'Cedar\nStudio',
-  'Opening of the new atelier':'Grand opening of our pottery studio',
-  'Thursday the twelfth of March\nSeven in the evening':'May 10, 2027\nTwo in the afternoon',
-  '14 Rue des Arches, Paris':'Cedar Studio, Charlotte',
-  'Reply by the first of March':'Reply by May 3'
- }},
- {offering:'marketing-design',vibe:'earthy-organic',id:'earthy-giant-letters',fields:{
-  'CL':'CL','AY':'AY','Open studio':'Cedar Studio',
-  'Saturday 9 November, 11 to 17\nMeet the potters, try the wheel,\nbuy seconds at half price.':'May 10, 2 to 5 PM\nMeet the potters, try the wheel,\nmake your first cup.'
- }}
-];
+import {bindTemplate,templateSpecs as specs} from '../experiments/ea-template-pilot/bindings.mjs';
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1600,height:2000},deviceScaleFactor:1});
 const blocked=new Set();
+const fontRoot=resolve(process.env.EA_PILOT_FONT_SOURCE||'');
+assert.ok(process.env.EA_PILOT_FONT_SOURCE && fontRoot.includes('ea-pilot-fonts'));
+const fonts={'Jost':'jost','Italiana':'italiana','Cormorant Garamond':'cormorantgaramond','Fraunces':'fraunces','DM Sans':'dmsans','DM Serif Display':'dmserifdisplay','Space Grotesk':'spacegrotesk','Inter Tight':'intertight'};
+const styles=new Map();
+for(const [name,slug] of Object.entries(fonts)){
+ const dir=join(fontRoot,'ofl',slug);
+ await readFile(join(dir,'OFL.txt'));
+ const files=(await readdir(dir)).filter(n=>n.endsWith('.ttf')&&!/italic/i.test(n));
+ assert.ok(files.length,'Missing font '+name);
+ let css='';
+ for(const file of files){
+  const weight=file.includes('[')&&file.includes('wght')?'100 900':/bold/i.test(file)?'700':'400';
+  css+='@font-face{font-family:"'+name+'";font-weight:'+weight+';font-style:normal;src:url(data:font/ttf;base64,'+(await readFile(join(dir,file))).toString('base64')+') format("truetype");}';
+ }
+ styles.set(name,css);
+}
+const localFonts=new Set();
 await context.route('**/*',route=>{
  const url=new URL(route.request().url());
  if(url.origin===origin||['data:','blob:'].includes(url.protocol))return route.continue();
+ if(url.hostname==='fonts.googleapis.com'){
+  const name=(url.searchParams.get('family')||'').split(':')[0];
+  if(styles.has(name)){localFonts.add(name);return route.fulfill({status:200,contentType:'text/css',body:styles.get(name)});}
+ }
  blocked.add(url.hostname);return route.abort();
 });
 const page=await context.newPage();
@@ -39,39 +47,32 @@ try{
   const file=join(source,'apps/editor/public/templates',s.vibe+'.json');
   const pack=JSON.parse(await readFile(file,'utf8'));
   const original=pack.find(t=>t.id===s.id);
-  assert.ok(original && original.pages.length===1);
-  const personalized=structuredClone(original);personalized.id='ea-pilot-'+s.offering;
-  personalized.name='EA synthetic '+s.offering;
-  const seen=new Set();
-  for(const e of personalized.pages.flatMap(p=>p.elements)){
-   if(e.type==='text'){
-    assert.ok(Object.hasOwn(s.fields,e.text),'Unmapped sample text');
-    seen.add(e.text);e.text=s.fields[e.text];
-    assert.ok(e.text.length<=150 && !/[<>]/.test(e.text));
-    e.h=Math.ceil(e.fontSize*e.lineHeight*e.text.split('\n').length);
-   }
-   if(e.type==='image')assert.match(e.assetId,/^lib:(tex|art)\/[a-zA-Z0-9_.-]+$/);
-  }
-  assert.equal(seen.size,Object.keys(s.fields).length);
+  assert.ok(original);
+  const personalized=bindTemplate(original,s);
   await writeFile(file,JSON.stringify([...pack,personalized]));
   await writeFile(join(dir,'design.json'),JSON.stringify(personalized,null,2));
   for(const [name,id] of [['upstream',s.id],['personalized',personalized.id]]){
    await page.goto(origin+'/#/render?vibe='+s.vibe+'&id='+id+'&scale='+Math.min(1,1200/Math.max(original.width,original.height)),{waitUntil:'load'});
    await page.waitForSelector('body[data-ready]',{timeout:60000});
    await page.evaluate(()=>document.fonts.ready);
-   const stage=page.locator('.render-page');assert.equal(await stage.count(),1);
-   const box=await stage.boundingBox();assert.ok(box&&box.width>100&&box.height>100);
-   await stage.screenshot({path:join(dir,name+'.png'),animations:'disabled'});
-   if(name==='personalized'){
-    const markup=await stage.evaluate(el=>el.outerHTML);
-    assert.ok(!markup.includes('Elise')&&!markup.includes('Marchetti')&&!markup.includes('Saturday 9 November'));
-    // Verify primary text reaches the rendered stage (not just the data model).
-    assert.ok(markup.includes('Cedar')||markup.includes('CEDAR'),'personalized text not rendered');
+   const stage=page.locator('.render-page');assert.equal(await stage.count(),original.pages.length);
+   for(let i=0;i<original.pages.length;i++){
+    const part=stage.nth(i),box=await part.boundingBox();
+    assert.ok(box&&box.width>100&&box.height>100);
+    const filename=name+(i?'-'+(i+1):'')+'.png';
+    await part.screenshot({path:join(dir,filename),animations:'disabled'});
+    if(name==='personalized'){
+     const markup=await part.evaluate(el=>el.outerHTML);
+     assert.ok(!markup.includes('Elise')&&!markup.includes('Marchetti')&&!markup.includes('Saturday 9 November'));
+     const expected=personalized.pages[i].elements.filter(e=>e.type==='text').map(e=>e.text.split('\n')[0]).find(t=>t.length>5);
+     if(expected)assert.ok(markup.includes(expected.split(' ')[0]),'personalized text not rendered');
+    }
    }
   }
   const digest=createHash('sha256').update(await readFile(join(dir,'personalized.png'))).digest('hex');
   rows.push({offering:s.offering,template:s.id,vibe:s.vibe,sourceRevision:'015064f1005e63563f73ebe0dfbeb84d90439bcc',digest,scope:'synthetic personalization via upstream renderer; human acceptance pending'});
   console.log('PASS template personalization and render',s.offering,digest);
  }
-}finally{await browser.close();await writeFile(join(out,'manifest.json'),JSON.stringify({rows,blockedExternalHosts:[...blocked],productionAuthorized:false},null,2))}
+}finally{await browser.close();await writeFile(join(out,'manifest.json'),JSON.stringify({rows,blockedExternalHosts:[...blocked],localFonts:[...localFonts],productionAuthorized:false},null,2))}
 assert.equal(rows.length,specs.length);
+assert.ok(localFonts.size>=6,'Local font loading not established');
