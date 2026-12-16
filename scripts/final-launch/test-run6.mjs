@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 
 import {flows,validate,exercise} from './run6-lifecycle.mjs';
 import {approval,browserOps} from './run6-browser.mjs';
-import {commercial,offerings,payment,checkPayment,checkRecovery,checkDelivery,recovery} from './run6-commercial.mjs';
+import {acquisition,commercial,offerings,payment,checkPayment,checkRecovery,checkDelivery,recovery} from './run6-commercial.mjs';
 import {contractFor} from './release-target.mjs';
 import {actionProbe} from './run6-actions.mjs';
 await assert.rejects(actionProbe({bytes:Buffer.from('{}'),publicKey:'',signature:Buffer.alloc(0),contexts:{}}));
@@ -27,6 +27,7 @@ for(const id of Object.keys(flows)){
 assert.throws(()=>approval(Buffer.from('{}'),Buffer.alloc(64),''));
 await assert.rejects(exercise({tenant:'alpha',id:'dashboard',fixture}));
 assert.equal(offerings.length,22);
+await assert.rejects(acquisition({release:r,disposable:false},{}));
 await assert.rejects(commercial({scope:{release:r,disposable:false}}));
 await assert.rejects(payment({release:r,checkout:'live'},{}));
 await assert.rejects(recovery({release:r,target:'production'},{}));
@@ -50,11 +51,11 @@ if(process.argv.includes('--browser')){
  const browser=await chromium.launch({channel:'chrome',headless:true});
  try{
   const ctx=await browser.newContext({serviceWorkers:'block'});
-  const path='/portal/ea-factory-preview-alpha/people';
-  await ctx.route('**/*',route=>route.request().url()===r.origin+path?route.fulfill({contentType:'text/html',body:
-   '<main>Your relationships<label>Name<input></label><button onclick="document.querySelector(&quot;output&quot;).textContent=document.querySelector(&quot;input&quot;).value">Add contact</button><output></output></main>'}):route.abort());
-  const controls=Object.fromEntries(['updateContact','deduplicatedContact','invalid','recover','cleanup','absent','deny'].map(n=>[n,{steps:[{label:'Name',value:marker},{click:'Add contact'}],resource:'/api/portal/'+marker,fields:{id:{selector:'output'}}}]));
-  const ops=browserOps({module:'people',controls,marker});
+  const path='/portal/ea-factory-preview-alpha/people',endpoint='/api/portal/ea-factory-preview-alpha/people';
+  await ctx.route('**/*',route=>route.request().url()===r.origin+endpoint?route.fulfill({json:{ok:true}}):route.request().url()===r.origin+path?route.fulfill({contentType:'text/html',body:
+   '<main>Your relationships<label>Name<input></label><button onclick="fetch(&quot;'+endpoint+'&quot;,{method:&quot;POST&quot;});document.querySelector(&quot;output&quot;).textContent=document.querySelector(&quot;input&quot;).value">Add contact</button><output></output></main>'}):route.abort());
+  const controls=Object.fromEntries(['updateContact','deduplicatedContact','invalid','recover','cleanup','absent','deny'].map(n=>[n,{steps:[{label:'Name',value:marker},{click:'Add contact',response:endpoint}],resource:'/api/portal/'+marker,fields:{id:{selector:'output'}}}]));
+  const ops=browserOps({module:'people',controls,marker,writes:[endpoint]});
   assert.equal((await ops.updateContact(ctx,{path})).id,marker);
   console.log('Local Chrome control fixture passed',browser.version());
  }finally{await browser.close()}

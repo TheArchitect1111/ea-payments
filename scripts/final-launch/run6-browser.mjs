@@ -47,14 +47,14 @@ export function browserOps(f){
  for(const name of [action,observe,'invalid','recover','cleanup','absent','deny']){
   const p=f.controls[name];assert(p&&Array.isArray(p.steps));
   if(name==='deny'){
-   assert(allowed(f,p.resource,'GET')&&new URL(p.resource,release.origin).pathname.includes(f.marker));
+   assert(allowed(f,p.resource,'GET')&&(new URL(p.resource,release.origin).pathname.includes(f.marker)||new URL(p.resource,release.origin).searchParams.get('key')===f.marker));
    assert(p.resource.startsWith('/api/portal/'));
    ops[name]=async ctx=>{
     const res=await ctx.request.get(release.origin+p.resource,{maxRedirects:0,timeout:12000});
     try{return {status:res.status()}}finally{await res.dispose()}
    };continue;
   }
-  if([action,'invalid','cleanup'].includes(name))assert(p.steps.some(s=>s.click));
+  if([action,'invalid','cleanup'].includes(name))assert(p.steps.some(s=>s.click&&s.response&&allowed(f,s.response,'POST')));
   ops[name]=async(ctx,{path})=>{
    const page=await ctx.newPage();page.setDefaultTimeout(10000);
    try{

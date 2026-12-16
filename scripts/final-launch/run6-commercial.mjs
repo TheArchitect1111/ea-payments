@@ -45,7 +45,7 @@ export function checkRecovery(v){
 export async function order({writer,reader,foreign,tenant,scope,body}){
  assert.deepEqual(scope.release,release);assert.equal(scope.tenant,tenant);
  assert.equal(scope.disposable,true);assert.equal(scope.privateDispatch,true);
- assert.equal(scope.bodyHash,digest(body));assert(offerings.includes(body.slug));
+ assert.equal(scope.bodyHash,digest(body));assert.equal(scope.approved[body.slug],scope.bodyHash);assert(offerings.includes(body.slug));
  assert(!['qr','digital-card'].includes(body.slug));assert.equal(new Set([writer,reader,foreign]).size,3);
  await Promise.all([admit(writer,tenant,'owner'),admit(reader,tenant,'owner'),admit(foreign,tenant==='alpha'?'beta':'alpha','owner')]);
  const path='/api/ea-storefront/orders';
@@ -68,7 +68,8 @@ export async function commercial({scope,inputs,contexts,providers,out}){
  assert.deepEqual(scope.release,release);assert.equal(scope.disposable,true);
  assert.equal(scope.privateDispatch,true);assert.equal(scope.tenant,contexts.tenant);
  const dir=join(out,randomUUID());mkdirSync(dir,{recursive:true});
- const tasks=offerings.map(id=>({id,inputs:[id]}));
+ const pending=Object.keys(scope.approved);assert(pending.length&&pending.every(id=>offerings.includes(id)));
+ const tasks=offerings.filter(id=>pending.includes(id)).map(id=>({id,inputs:[id]}));
  const plan=select(tasks,{fingerprint:id=>digest(inputs[id]??null),context:release});
  return execute(plan,{checkpoint:rows=>writeFileSync(join(dir,Object.keys(rows).length+'.json'),
   JSON.stringify({release,tenant:scope.tenant,rows,certificationCredit:0}),{flag:'wx',mode:0o600}),
