@@ -9,13 +9,42 @@ assert.ok(process.env.EA_OPENTEMPL_SOURCE && source.includes('ea-opentempl-pilot
 const out=resolve('artifacts/ea-template-pilot');
 await mkdir(out,{recursive:true});
 const origin='http://127.0.0.1:5181';
-import {bindTemplate,templateSpecs as specs} from '../experiments/ea-template-pilot/bindings.mjs';
+import {bindTemplate,templateSpecs as baseSpecs} from '../experiments/ea-template-pilot/bindings.mjs';
+import {resolveOfferingWorkflow} from '../lib/ea-storefront/workflow.ts';
+import {inspectAuthorizedArtwork,memorySpreadFields} from '../lib/ea-storefront/template-brief.ts';
+const scope={organizationId:'org_preview_cedar-fixture',projectId:'proj-syn-template-memory'};
+// Six structured lines from the same catalog fields accepted by the existing storefront.
+const orderInput=resolveOfferingWorkflow('memory-book').requiredInputs.map((label,i)=>({label,value:[
+ 'STUDIO MEMORIES',
+ 'May 2027\nOur first workshop\nFresh bread\nCoffee together\nKeep this moment\nOur first season',
+ 'Warm scrapbook'
+][i]}));
+const fields=memorySpreadFields(orderInput);
+const assetSlots=[['friends.jpg','studio.jpg'],['archipelago.jpg','bread.jpg'],['coffee.jpg','coffee-pour.jpg']];
+const replacements=new Map();
+const assetEvidence=[];
+for(const [slot,name] of assetSlots){
+ const bytes=await readFile(join(source,'apps/editor/public/library/photos',name));
+ const sha256=createHash('sha256').update(bytes).digest('hex');
+ const asset={...scope,id:'photo-'+assetEvidence.length,approved:true,bytes,sha256};
+ const checked=await inspectAuthorizedArtwork(asset,scope);
+ await assert.rejects(inspectAuthorizedArtwork({...asset,organizationId:'foreign'},scope),/Unauthorized/);
+ await assert.rejects(inspectAuthorizedArtwork({...asset,approved:false},scope),/Unauthorized/);
+ await assert.rejects(inspectAuthorizedArtwork({...asset,sha256:'0'.repeat(64)},scope),/integrity/);
+ const filename='ea-pilot-memory-'+checked.id+'.jpg';
+ await writeFile(join(source,'apps/editor/public/library/photos',filename),checked.derivative);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256);
+ replacements.set('lib:photos/'+slot,{id:'lib:photos/'+filename,width:checked.width,height:checked.height});
+ assetEvidence.push({id:checked.id,sha256,originalBytes:checked.originalBytes,originalWidth:checked.originalWidth,originalHeight:checked.originalHeight,derivativeWidth:checked.width,derivativeHeight:checked.height,derivativeSha256:createHash('sha256').update(checked.derivative).digest('hex'),slot:filename});
+}
+const specs=[...baseSpecs,{offering:'memory-spread',vibe:'collage-scrapbook',id:'collage-polaroid-spread',fields}];
+await writeFile(join(out,'memory-asset-evidence.json'),JSON.stringify({scope,orderInput,assets:assetEvidence,scopeDenialsVerified:true},null,2));
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1600,height:2000},deviceScaleFactor:1});
 const blocked=new Set();
 const fontRoot=resolve(process.env.EA_PILOT_FONT_SOURCE||'');
 assert.ok(process.env.EA_PILOT_FONT_SOURCE && fontRoot.includes('ea-pilot-fonts'));
-const fonts={'Jost':'jost','Italiana':'italiana','Cormorant Garamond':'cormorantgaramond','Fraunces':'fraunces','DM Sans':'dmsans','DM Serif Display':'dmserifdisplay','Space Grotesk':'spacegrotesk','Inter Tight':'intertight'};
+const fonts={'Jost':'jost','Italiana':'italiana','Cormorant Garamond':'cormorantgaramond','Fraunces':'fraunces','DM Sans':'dmsans','DM Serif Display':'dmserifdisplay','Space Grotesk':'spacegrotesk','Inter Tight':'intertight','Bricolage Grotesque':'bricolagegrotesque','Caveat':'caveat','Space Mono':'spacemono'};
 const styles=new Map();
 for(const [name,slug] of Object.entries(fonts)){
  const dir=join(fontRoot,'ofl',slug);
@@ -40,6 +69,8 @@ await context.route('**/*',route=>{
  blocked.add(url.hostname);return route.abort();
 });
 const page=await context.newPage();
+const loadedAssets=new Set();
+page.on('response',res=>{if(res.ok()&&res.url().includes('/library/photos/ea-pilot-memory-'))loadedAssets.add(new URL(res.url()).pathname.split('/').at(-1));});
 const rows=[];
 const errors=[];
 const compact=s=>s.normalize('NFKC').toUpperCase().replace(/\s+/g,'');
@@ -52,6 +83,19 @@ try{
   const original=pack.find(t=>t.id===s.id);
   assert.ok(original);
   const personalized=bindTemplate(original,s);
+  if(s.offering==='memory-spread'){
+   const bound=new Set();
+   for(const e of personalized.pages.flatMap(p=>p.elements)){
+    if(e.type==='image'&&replacements.has(e.assetId)){
+     const replacement=replacements.get(e.assetId);
+     bound.add(e.assetId);
+     e.assetId=replacement.id;
+     const ir=replacement.width/replacement.height,br=e.w/e.h;
+     e.crop=ir>br?{x:(1-br/ir)/2,y:0,w:br/ir,h:1}:{x:0,y:(1-ir/br)/2,w:1,h:ir/br};
+    }
+   }
+   assert.equal(bound.size,3,'All three customer photo slots must bind');
+  }
   await writeFile(file,JSON.stringify([...pack,personalized]));
   await writeFile(join(dir,'design.json'),JSON.stringify(personalized,null,2));
   for(const [name,id] of [['upstream',s.id],['personalized',personalized.id]]){
@@ -77,6 +121,7 @@ try{
     }
    }
   }
+  if(s.offering==='memory-spread')assert.equal(loadedAssets.size,3,'All three scoped replacement photos must load in renderer');
   const digest=createHash('sha256').update(await readFile(join(dir,'personalized.png'))).digest('hex');
   rows.push({offering:s.offering,template:s.id,vibe:s.vibe,sourceRevision:'015064f1005e63563f73ebe0dfbeb84d90439bcc',digest,scope:'synthetic personalization via upstream renderer; human acceptance pending'});
   console.log('PASS template personalization and render',s.offering,digest);
@@ -85,4 +130,4 @@ try{
 }finally{await browser.close();await writeFile(join(out,'manifest.json'),JSON.stringify({rows,errors,blockedExternalHosts:[...blocked],localFonts:[...localFonts],productionAuthorized:false},null,2))}
 assert.equal(errors.length,0,JSON.stringify(errors));
 assert.equal(rows.length,specs.length);
-assert.ok(localFonts.size>=6,'Local font loading not established');
+assert.ok(localFonts.size>=9,'Local font loading not established');
