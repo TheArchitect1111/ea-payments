@@ -71,7 +71,7 @@ if(values['prior-source']&&process.env.GITHUB_ACTIONS==='true'&&
 }
 const plan=select(tasks,{fingerprint,context:runtime,previous});
 const checks=await execute(plan,{previous,checkpoint:checks=>save(receipts,{head,signature,checks}),run:t=>{
- const cmds=t.id==='closure'?[[t.script],['scripts/final-launch/test-release-target.mjs']]:t.id==='connect'?[['--check','src/bricks/ea-connect-digital-cards/preview-db.mjs'],[t.script]]:t.id==='browser'?[[t.script],['scripts/final-launch/client-acceptance.mjs','--self-test']]:[[t.script]];
+ const cmds=t.id==='closure'?[[t.script],['scripts/final-launch/test-release-target.mjs'],['scripts/final-launch/test-run6.mjs']]:t.id==='connect'?[['--check','src/bricks/ea-connect-digital-cards/preview-db.mjs'],[t.script]]:t.id==='browser'?[[t.script],['scripts/final-launch/client-acceptance.mjs','--self-test']]:[[t.script]];
  for(const args of cmds){
   const res=spawnSync(process.execPath,args,{stdio:'inherit',timeout:60000});
   if(res.status!==0)return {status:'FAIL',source};
