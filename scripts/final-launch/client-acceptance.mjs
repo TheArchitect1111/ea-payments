@@ -3,16 +3,16 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { CLIENT_CHECKS } from './verify-operational-evidence.mjs';
-import { stat, mkdir, rename, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-// Use the same exact-release pins as Run 4, not an obsolete Preview hostname.
-const release=JSON.parse(await readFile(new URL('../../config/closure/ea-646.json',import.meta.url),'utf8')).release;
+import {contractFor,releaseBranch,operatorRoot,profileFor} from './release-target.mjs';
+const {release}=contractFor();
 const ORIGIN=release.origin, COMMIT=release.commit, deployment=release.deployment;
 assert.match(ORIGIN,/^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/);
 assert.match(COMMIT,/^[a-f0-9]{40}$/);assert.match(deployment,/^dpl_[A-Za-z0-9]+$/);
-const BRANCH = 'ea/final-release-preview-20261205';
+const BRANCH=releaseBranch(release);
 const tenants = [
   {name:'alpha', organizationId:'recEaFactoryPreviewAlpha', projectId:release.projects.alpha, sha256:release.hashes.alpha},
   {name:'beta', organizationId:'recEaFactoryPreviewBeta', projectId:release.projects.beta, sha256:release.hashes.beta},
@@ -61,11 +61,11 @@ function selfTest(){
 }
 const {values}=parseArgs({options:{'self-test':{type:'boolean'}}});
 if(values['self-test']){selfTest();process.exit(0);}
-const root=process.env.LOCALAPPDATA;
-if(!root){console.error('BLOCKED: local Windows profile directory unavailable. No sign-in attempted.');process.exit(2);}
-const output=join(root,'EA','FinalLaunch-512dfb84',`${Date.now()}-${randomUUID()}`);
+const root=operatorRoot();
+if(!root){console.error('BLOCKED: operator profile root unavailable. No sign-in attempted.');process.exit(2);}
+const output=join(root,'EA','FinalLaunch-'+COMMIT.slice(0,8),`${Date.now()}-${randomUUID()}`);
 await mkdir(output,{recursive:true});
-const result={version:1,scope:'read-only-existing-client-sessions',origin:ORIGIN,commit:COMMIT,branch:BRANCH,startedAt:new Date().toISOString(),clientAcceptance:false,tenants:[]};
+const result={version:1,scope:'read-only-existing-client-sessions',deployment,tree:release.tree,origin:ORIGIN,commit:COMMIT,branch:BRANCH,startedAt:new Date().toISOString(),clientAcceptance:false,tenants:[]};
 const save=async()=>{const dest=join(output,'client-acceptance.json'),tmp=dest+'.'+randomUUID()+'.tmp';await writeFile(tmp,JSON.stringify(result,null,2)+'\n',{flag:'wx'});await rename(tmp,dest);};
 await save();
 let chromium;
@@ -92,8 +92,8 @@ async function checkTenant(t){
     e.checks.push(name);e.observedChecks={...checks};await save();
   }
   try{
-    const profile=join(root,'EA','FactoryPreviewProfiles',new URL(ORIGIN).hostname,`${t.name}-client`);
-    assert.ok((await stat(join(profile,'Default','Preferences'))).isFile()); // Never create or sign in to a new profile.
+    const profile=profileFor(root,release,t.name,'client');
+    assert.ok(profile); // Never create or sign in to a new profile.
     e.phase='open-existing-profile';
     c=await chromium.launchPersistentContext(profile,{channel:'chrome',headless:true,serviceWorkers:'block'});
     // Do not forward credentials through redirects. Block non-read requests and third-party network traffic.
