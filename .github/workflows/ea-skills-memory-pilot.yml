@@ -16,7 +16,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Regression tests
-        run: node --test experiments/ea-skills-memory/pilot.test.mjs
+        run: |
+          node --test experiments/ea-skills-memory/pilot.test.mjs
+          node scripts/test-factory-project-context.mjs
+          node scripts/test-factory-production.mjs
       - name: Build pinned AgentMemory source in disposable runner
         shell: bash
         run: |
@@ -26,7 +29,7 @@ jobs:
           git -C "$RUNNER_TEMP/agentmemory-upstream" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/agentmemory-upstream" rev-parse HEAD)" = 21490e43d196f24106e59347e04450692e70c805
           docker build -t ea-memory-pilot:local -f "$RUNNER_TEMP/agentmemory-upstream/deploy/Dockerfile" "$RUNNER_TEMP/agentmemory-upstream"
-      - name: Verify live memory and Factory interrupted-session handoff
+      - name: Verify live memory, Factory handoff and certification
         shell: bash
         run: |
           set -euo pipefail
@@ -52,3 +55,8 @@ jobs:
           ready
           node scripts/ea-skills-memory-run2.mjs resume
           node scripts/ea-skills-memory-run2.mjs verify
+          node experiments/ea-skills-memory/certification.mjs security
+          docker exec --user 0 ea-memory-pilot node -e 'const fs=require("node:fs");const path="/data/workspaces.json";const s=fs.statSync(path);const policy=JSON.parse(fs.readFileSync(path,"utf8"));policy.principals=policy.principals.filter(p=>p.id!=="reader");const tmp=path+".cert-tmp";fs.writeFileSync(tmp,JSON.stringify(policy),{mode:0o600,flag:"wx"});fs.chownSync(tmp,s.uid,s.gid);fs.renameSync(tmp,path)'
+          node experiments/ea-skills-memory/certification.mjs revoked
+          docker stop ea-memory-pilot >/dev/null
+          node experiments/ea-skills-memory/certification.mjs offline
