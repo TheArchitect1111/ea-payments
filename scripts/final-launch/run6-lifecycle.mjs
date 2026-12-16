@@ -32,10 +32,11 @@ const initial={amplifi:'draft',pulse:'draft','update-hub':'submitted',messaging:
  training:'enrolled',landing:'draft',settings:'ready',ctp:'ready'};
 export async function finalBrick({writer,reader,foreign,id,key}){
  assert(Object.hasOwn(initial,id));assert.match(key,/^[a-zA-Z0-9-]{1,80}$/);
- const path='/api/portal/final-bricks',get=path+'?kind='+id+'&key='+encodeURIComponent(key);
+ const path='/api/portal/final-bricks';
  const body={kind:id,action:'create',key,title:key,body:'Isolated rehearsal '+key,visibility:'member'};
  const post=async data=>(await api(writer,path,data)).value.record;
- const first=await post(body);assert(first.id);assert.equal(first.state,initial[id]);
+ const first=await post(body);assert(first.id&&first.key);
+ const get=path+'?kind='+id+'&key='+encodeURIComponent(first.key);assert.equal(first.state,initial[id]);
  assert.equal((await post(body)).id,first.id);
  await api(writer,path,{...body,body:'conflicting input'},[400,409]);
  const read=async()=>{const row=(await api(reader,get)).value.record;
@@ -45,10 +46,10 @@ export async function finalBrick({writer,reader,foreign,id,key}){
  assert(!denied.value.record);
  if(id==='training'){
   for(const [state,progress] of [['in_progress',50],['completed',100]]){
-   await post({kind:id,key,action:'transition',state,progress});
+   await post({kind:id,key:first.key,action:'transition',state,progress});
    assert.equal((await read()).progress,progress);
   }
-  await api(writer,path,{kind:id,key,action:'transition',state:'in_progress',progress:25},[400]);
+  await api(writer,path,{kind:id,key:first.key,action:'transition',state:'in_progress',progress:25},[400]);
   assert.equal((await read()).state,'completed');
  }
  return {idHash:hash(first.id),state:(await read()).state};

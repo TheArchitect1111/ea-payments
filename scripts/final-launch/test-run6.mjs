@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {authorize} from '../../lib/run6/scope.mjs';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 
 import {flows,validate,exercise} from './run6-lifecycle.mjs';
 import {approval,browserOps} from './run6-browser.mjs';
@@ -8,6 +9,24 @@ import {contractFor} from './release-target.mjs';
 import {actionProbe,scopedProbeContext} from './run6-actions.mjs';
 await assert.rejects(actionProbe({bytes:Buffer.from('{}'),publicKey:'',signature:Buffer.alloc(0),contexts:{}}));
 const r=contractFor('653').release,marker='ea653-localfixture';
+// Ephemeral test authority for negative controls only. Never sign operational evidence.
+{
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const original=process.env.EA_RUN6_APPROVAL_PUBLIC_KEY;
+ process.env.EA_RUN6_APPROVAL_PUBLIC_KEY=publicKey.export({type:'spki',format:'pem'});
+ try{
+  const fixture={lane:'commercial',release:r,scope:'653-disposable-preview',tenant:'alpha',marker,
+   operator:'fixture-a',approver:'fixture-b',expires:new Date(Date.now()+60000).toISOString(),
+   disposable:true,production:false,sinkOnly:true,externalDelivery:false};
+  const envelope=f=>{const b=Buffer.from(JSON.stringify(f));return {payload:b.toString('base64url'),signature:sign(null,b,privateKey).toString('base64url')}};
+  const good=envelope(fixture);
+  assert.deepEqual(authorize(good,'commercial',r),fixture);
+  for(const bad of [{expires:'2020-01-01'},{externalDelivery:true},{production:true},{tenant:'other'},{approver:'fixture-a'},{release:{...r,tree:'wrong'}}])
+   assert.throws(()=>authorize(envelope({...fixture,...bad}),'commercial',r));
+  assert.throws(()=>authorize({...good,payload:envelope({...fixture,tenant:'beta'}).payload},'commercial',r));
+  for(const fn of [payment,recovery,acquisition])await assert.rejects(fn(good,new Proxy({},{get(){assert.fail('provider reached')}})),/Expected values/);
+ }finally{if(original===undefined)delete process.env.EA_RUN6_APPROVAL_PUBLIC_KEY;else process.env.EA_RUN6_APPROVAL_PUBLIC_KEY=original}
+}
 // No network: verify direct API and multipart requests obey the exact signed scope.
 const allowedPath='/api/portal/ea-factory-preview-alpha/people';
 const foreignPath='/api/portal/ea-factory-preview-beta/people';

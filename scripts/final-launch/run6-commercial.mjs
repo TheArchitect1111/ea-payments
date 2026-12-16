@@ -1,3 +1,4 @@
+import {authorize} from '../../lib/run6/scope.mjs';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
@@ -42,10 +43,11 @@ export function checkRecovery(v){
  assert(v.denial.receiptId&&v.denial.environment==='production'&&v.denial.status===404);
  assert.equal(v.cleaned,true);
 }
-export async function order({writer,reader,foreign,tenant,scope,body}){
+export async function order({writer,reader,foreign,tenant,authorization,body}){
+ const scope=authorize(authorization,'commercial',release);
  assert.deepEqual(scope.release,release);assert.equal(scope.tenant,tenant);
  assert.equal(scope.disposable,true);assert.equal(scope.privateDispatch,true);
- assert.equal(scope.bodyHash,digest(body));assert.equal(scope.approved[body.slug],scope.bodyHash);assert(offerings.includes(body.slug));
+ assert.equal(scope.approved[body.slug],digest(body));assert(offerings.includes(body.slug));
  assert(!['qr','digital-card'].includes(body.slug));assert.equal(new Set([writer,reader,foreign]).size,3);
  await Promise.all([admit(writer,tenant,'owner'),admit(reader,tenant,'owner'),admit(foreign,tenant==='alpha'?'beta':'alpha','owner')]);
  const path='/api/ea-storefront/orders';
@@ -64,7 +66,8 @@ export async function order({writer,reader,foreign,tenant,scope,body}){
  }
  throw Error('dispatch not confirmed');
 }
-export async function commercial({scope,inputs,contexts,providers,out}){
+export async function commercial({authorization,inputs,contexts,providers,out}){
+ const scope=authorize(authorization,'commercial',release);
  assert.deepEqual(scope.release,release);assert.equal(scope.disposable,true);
  assert.equal(scope.privateDispatch,true);assert.equal(scope.tenant,contexts.tenant);
  const dir=join(out,randomUUID());mkdirSync(dir,{recursive:true});
@@ -74,7 +77,8 @@ export async function commercial({scope,inputs,contexts,providers,out}){
  return execute(plan,{checkpoint:rows=>writeFileSync(join(dir,Object.keys(rows).length+'.json'),
   JSON.stringify({release,tenant:scope.tenant,rows,certificationCredit:0}),{flag:'wx',mode:0o600}),
  run:async({id})=>{
-  const body=inputs[id];assert.equal(body.slug,id);assert.equal(scope.approved[id],digest(body));
+  authorize(authorization,'commercial',release);
+  const body=structuredClone(inputs[id]);assert.equal(body.slug,id);assert.equal(scope.approved[id],digest(body));
   for(const k of ['cleanup','absent','delivery'])assert.equal(typeof providers[k],'function');
   assert.equal(await providers.absent(body),true);
   try{
@@ -88,13 +92,14 @@ export async function commercial({scope,inputs,contexts,providers,out}){
     }finally{await res.dispose()}
    }else if(id==='digital-card'){
     row=await providers.privateCard(body);assert(row.id&&row.private===true&&row.logoHash===body.logoHash);
-   }else row=await order({...contexts,scope:{...scope,bodyHash:scope.approved[id]},body});
+   }else row=await order({...contexts,authorization,body});
    const d=await providers.delivery(row);assert.equal(d.orderId,row.id);checkDelivery(d);
    return {status:'PASS',source:digest([id,row.id,d.sealedHash,d.maintenanceId])};
   }finally{await providers.cleanup(body);assert.equal(await providers.absent(body),true)}
  }});
 }
-export async function payment(scope,provider){
+export async function payment(authorization,provider){
+ const scope=authorize(authorization,'payment',release);
  assert.deepEqual(scope.release,release);assert.equal(scope.checkout,'approved-test-only');
  assert.equal(scope.disposable,true);assert.equal(await provider.mode(),'test');
  assert.equal(typeof provider.cleanup,'function');
@@ -111,7 +116,8 @@ export async function payment(scope,provider){
   checkPayment(receipt);return digest(receipt);
  }finally{await provider.cleanup(scope)}
 }
-export async function recovery(scope,provider){
+export async function recovery(authorization,provider){
+ const scope=authorize(authorization,'recovery',release);
  assert.deepEqual(scope.release,release);assert.equal(scope.target,'disposable-preview');
  assert.equal(typeof provider.cleanup,'function');
  const backup=await provider.backup(scope);
@@ -128,7 +134,8 @@ export async function recovery(scope,provider){
  const receipt={...observation,release,target:scope.target,cleaned:await provider.absent(scope)};
  checkRecovery(receipt);return digest(receipt);
 }
-export async function acquisition(scope,provider){
+export async function acquisition(authorization,provider){
+ const scope=authorize(authorization,'acquisition',release);
  assert.deepEqual(scope.release,release);assert.equal(scope.disposable,true);
  assert.equal(scope.externalDelivery,false);assert.equal(scope.sinkOnly,true);
  assert(['alpha','beta'].includes(scope.tenant));assert(scope.marker&&scope.logoHash&&scope.destination);

@@ -37,6 +37,15 @@ export function profileFor(root,r,tenant,realm){
  assert(isAbsolute(root)&&['alpha','beta'].includes(tenant)&&['portal','client'].includes(realm));
  const expected=contractFor(r.commit===candidate.commit?'653':'646').release;
  assert.deepEqual(r,expected);
+ return isolatedProfile(root,r,tenant,realm);
+}
+export function successorProfile(root,r,tenant,realm){
+ assert.deepEqual(r,JSON.parse(process.env.EA_RUN6_RELEASE||'{}'));
+ assert.match(r.origin,/^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/);
+ assert(isAbsolute(root)&&['alpha','beta'].includes(tenant)&&['portal','simplifi'].includes(realm));
+ return isolatedProfile(root,r,tenant,realm);
+}
+function isolatedProfile(root,r,tenant,realm){
  try{
   let path=realpathSync(root);
   for(const part of ['EA','FactoryPreviewProfiles',new URL(r.origin).hostname,tenant+'-'+realm,'Default','Preferences']){

@@ -29,7 +29,7 @@ export function scopedProbeContext(context,f,write=false){
   fetch(url,options={}){const method=options.method??'GET';check(url,method);return request.fetch(url,{...options,method,maxRedirects:0})}
  }};
 }
-const staff=['documents','resources','reports','calendar','people','applications','pulse','amplifi','settings','ctp'];
+const staff=['documents','resources','reports','people','applications','pulse','amplifi','settings','ctp'];
 async function download(c,path,status){
  assert(path.startsWith('/api/portal/content/download?'));
  const res=await c.request.get(r.origin+path,{maxRedirects:0});
@@ -73,15 +73,6 @@ async function portal(c,f){
   assert.equal((await api(reader,url)).value.people.filter(x=>x.id===person.id).length,1);
   await api(foreign,url,undefined,[403,404]);return hash(person.id);
  }
- case 'calendar':{
-  const url=path+'calendar/events',body={id:marker,title:marker,start:f.start,end:f.end};
-  assert(Date.parse(f.start)<Date.parse(f.end));
-  await api(writer,url,{...body,end:f.start},[400]);
-  for(let i=0;i<2;i++)assert.equal((await post(url,body)).event.id,marker);
-  const read='/api/portal/calendar?'+new URLSearchParams({slug,start:f.start,end:f.end});
-  assert.equal((await api(reader,read)).value.events.filter(x=>x.id===marker).length,1);
-  await api(foreign,read,undefined,[403,404]);return hash(marker);
- }
  case 'discovery':{
   const url=path+'discovery',body={...f.assessment,name:marker};
   assert(body.requestId);
@@ -113,7 +104,7 @@ async function portal(c,f){
 // Partial source observations only. Restoration is supplied by the approved disposable store.
 export async function actionProbe({bytes,signature,publicKey,contexts,store}){
  const f=approval(bytes,signature,publicKey),{writer,reader,foreign}=contexts;
- assert.equal(f.mode,'action-probe');assert(['documents','resources','reports','people','calendar','discovery','intake','applications','amplifi','pulse','update-hub','messaging','ask','training','landing','settings','ctp'].includes(f.module));assert.match(f.marker,/^ea653-[a-z0-9-]{8,60}$/);
+ assert.equal(f.mode,'action-probe');assert(['documents','resources','reports','people','discovery','intake','applications','amplifi','pulse','update-hub','messaging','ask','training','landing','settings','ctp'].includes(f.module));assert.match(f.marker,/^ea653-[a-z0-9-]{8,60}$/);
  assert.equal(new Set([writer,reader,foreign]).size,3);
  const role=routes[f.module][1];
  await Promise.all([admit(writer,f.tenant,staff.includes(f.module)?'staff':role),admit(reader,f.tenant,role),
