@@ -1,0 +1,55 @@
+name: EA open-source template pilot
+on:
+  push:
+    branches: [ea/visual-output-review-20261216]
+    paths: ['scripts/ea-template-pilot.mjs', '.github/workflows/ea-template-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  template:
+    if: github.ref == 'refs/heads/ea/visual-output-review-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install EA browser test dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Obtain exact OpenTempl source
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/ea-opentempl-pilot"
+          git init "$src"
+          git -C "$src" fetch --depth=1 https://github.com/noah-thing/opentempl.git 015064f1005e63563f73ebe0dfbeb84d90439bcc
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = 015064f1005e63563f73ebe0dfbeb84d90439bcc
+          grep -q 'MIT License' "$src/LICENSE"
+          cd "$src"
+          npm ci --ignore-scripts
+      - name: Render real personalized designs in isolated browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EA_OPENTEMPL_SOURCE="$RUNNER_TEMP/ea-opentempl-pilot"
+          (cd "$EA_OPENTEMPL_SOURCE" && npm run dev -- --host 127.0.0.1) > "$RUNNER_TEMP/ea-opentempl-pilot.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:5181/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5181/ >/dev/null
+          node scripts/ea-template-pilot.mjs
+          cp "$EA_OPENTEMPL_SOURCE/LICENSE" artifacts/ea-template-pilot/OpenTempl-LICENSE.txt
+      - name: Save personalized template proofs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ea-template-pilot
+          path: artifacts/ea-template-pilot
+          if-no-files-found: warn
+          retention-days: 30
