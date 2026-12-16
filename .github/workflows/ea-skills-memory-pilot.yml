@@ -1,0 +1,49 @@
+name: EA skills and memory isolated pilot
+on:
+  push:
+    branches: [ea/skills-memory-pilot-20261216]
+    paths: ['experiments/ea-skills-memory/**', '.github/workflows/ea-skills-memory-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.ref == 'refs/heads/ea/skills-memory-pilot-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Regression tests
+        run: node --test experiments/ea-skills-memory/pilot.test.mjs
+      - name: Build pinned AgentMemory source in disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/agentmemory-upstream"
+          git -C "$RUNNER_TEMP/agentmemory-upstream" fetch --depth=1 https://github.com/rohitg00/agentmemory.git 21490e43d196f24106e59347e04450692e70c805
+          git -C "$RUNNER_TEMP/agentmemory-upstream" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/agentmemory-upstream" rev-parse HEAD)" = 21490e43d196f24106e59347e04450692e70c805
+          docker build -t ea-memory-pilot:local -f "$RUNNER_TEMP/agentmemory-upstream/deploy/Dockerfile" "$RUNNER_TEMP/agentmemory-upstream"
+      - name: Verify live save, isolation and restart
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EA_PILOT_DIR="$(mktemp -d "$RUNNER_TEMP/ea-memory-pilot-XXXXXX")"
+          export EA_PILOT_ORIGIN=http://127.0.0.1:3611
+          trap 'docker rm -f ea-memory-pilot >/dev/null 2>&1 || true; sudo rm -rf -- "$EA_PILOT_DIR" "$EA_PILOT_DIR.credentials.json"' EXIT
+          node experiments/ea-skills-memory/live-smoke.mjs provision
+          docker run -d --name ea-memory-pilot -p 127.0.0.1:3611:3111 -v "$EA_PILOT_DIR:/data" -e AGENTMEMORY_DATA_DIR=/data -e HOME=/data/home -e III_COMPOSE_STATE_DIR=/data/compose-state -e III_TELEMETRY_ENABLED=false -e III_ENGINE_PORT=49134 -e III_REST_PORT=3111 -e III_VIEWER_PORT=3113 ea-memory-pilot:local
+          ready() {
+            for i in $(seq 1 90); do
+              if curl -fsS "$EA_PILOT_ORIGIN/agentmemory/livez" >/dev/null 2>&1; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          ready
+          node experiments/ea-skills-memory/live-smoke.mjs write
+          docker restart ea-memory-pilot >/dev/null
+          ready
+          node experiments/ea-skills-memory/live-smoke.mjs recall
