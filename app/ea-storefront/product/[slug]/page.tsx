@@ -38,6 +38,7 @@ export default async function ProductPage({
       <p>{product.delivery}</p>
       {resolveOfferingWorkflow(slug) &&
           <OfferingIntake workflow={resolveOfferingWorkflow(slug)!}/>}
+      {slug==='qr' && <p><Link href="/qr-studio">Open QR Studio for named downloads</Link></p>}
       <p>Preview only. Purchasing has not been activated.</p>
     </main>
   );
