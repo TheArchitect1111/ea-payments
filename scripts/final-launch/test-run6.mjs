@@ -5,9 +5,22 @@ import {flows,validate,exercise} from './run6-lifecycle.mjs';
 import {approval,browserOps} from './run6-browser.mjs';
 import {acquisition,commercial,offerings,payment,checkPayment,checkRecovery,checkDelivery,recovery} from './run6-commercial.mjs';
 import {contractFor} from './release-target.mjs';
-import {actionProbe} from './run6-actions.mjs';
+import {actionProbe,scopedProbeContext} from './run6-actions.mjs';
 await assert.rejects(actionProbe({bytes:Buffer.from('{}'),publicKey:'',signature:Buffer.alloc(0),contexts:{}}));
 const r=contractFor('653').release,marker='ea653-localfixture';
+// No network: verify direct API and multipart requests obey the exact signed scope.
+const allowedPath='/api/portal/ea-factory-preview-alpha/people';
+const foreignPath='/api/portal/ea-factory-preview-beta/people';
+const calls=[];const fake={request:Object.fromEntries(['get','post','fetch'].map(method=>[method,(url,options)=>{calls.push({method,url,options});return 'fixture'}]))};
+const scope={tenant:'alpha',writes:[allowedPath,foreignPath,'/api/portal/checkout']};
+const writer=scopedProbeContext(fake,scope,true),reader=scopedProbeContext(fake,scope);
+assert.equal(writer.request.fetch(r.origin+allowedPath,{method:'POST',maxRedirects:9}),'fixture');
+assert.equal(writer.request.post(r.origin+allowedPath,{multipart:{test:'fixture'}}),'fixture');
+assert.equal(reader.request.get(r.origin+allowedPath,{maxRedirects:4}),'fixture');
+assert(calls.every(c=>c.options.maxRedirects===0));
+for(const [ctx,url,method] of [[reader,r.origin+allowedPath,'POST'],[writer,r.origin+foreignPath,'POST'],[writer,r.origin+'/api/portal/checkout','POST'],[writer,r.origin+allowedPath+'?extra=1','POST'],[writer,'https://example.invalid'+allowedPath,'POST'],[writer,r.origin+allowedPath,'DELETE'],[writer,r.origin+'/api/portal/../portal/ea-factory-preview-alpha/people','POST']])assert.throws(()=>ctx.request.fetch(url,{method}));
+assert.throws(()=>reader.request.post(r.origin+allowedPath,{multipart:{test:'fixture'}}));
+assert.equal(calls.length,3,'denied requests must never reach the transport');
 const bytes=Buffer.from('local-only'),sha=createHash('sha256').update(bytes).digest('hex');
 const fixture={marker,widgets:['one'],destination:'https://example.invalid/',logoHash:sha,sha256:sha,
  sink:'isolated',start:'2026-12-01',allowedSources:['alpha'],before:1,after:2,flowId:'flow',contactId:'person',totals:{n:3}};

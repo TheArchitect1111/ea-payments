@@ -3,10 +3,32 @@ import {createHash} from 'node:crypto';
 import {admit,api,finalBrick} from './run6-lifecycle.mjs';
 import {contractFor} from './release-target.mjs';
 import {routes} from './hosted-observations.mjs';
-import {approval} from './run6-browser.mjs';
+import {approval,allowed} from './run6-browser.mjs';
 import {buildContentReport} from '../../lib/bricks/content-report.mjs';
 const r=contractFor('653').release;
 const hash=b=>createHash('sha256').update(b).digest('hex');
+// APIRequestContext bypasses browser route interception. Enforce the signed scope
+// again at the request boundary, including multipart uploads, and never redirect.
+export function scopedProbeContext(context,f,write=false){
+ const request=context.request;
+ const check=(url,method)=>{
+  const u=new URL(url,r.origin),path=u.pathname+u.search;
+  assert.equal(url,r.origin+path,'noncanonical or foreign API URL');
+  assert(u.pathname.startsWith('/api/'),'API path required');
+  assert(['GET','HEAD','POST'].includes(method),'unsupported request method');
+  if(method==='POST'){
+   assert(write,'readback contexts cannot write');
+   const tenantPath=u.pathname.match(/^\/api\/portal\/ea-factory-preview-(alpha|beta)(?:\/|$)/);
+   assert(!tenantPath||tenantPath[1]===f.tenant,'cross-tenant write path');
+  }
+  assert(allowed(f,path,method),'request outside signed scope');
+ };
+ return {request:{
+  get(url,options={}){check(url,'GET');return request.get(url,{...options,method:'GET',maxRedirects:0})},
+  post(url,options={}){check(url,'POST');return request.post(url,{...options,method:'POST',maxRedirects:0})},
+  fetch(url,options={}){const method=options.method??'GET';check(url,method);return request.fetch(url,{...options,method,maxRedirects:0})}
+ }};
+}
 const staff=['documents','resources','reports','calendar','people','applications','pulse','amplifi','settings','ctp'];
 async function download(c,path,status){
  assert(path.startsWith('/api/portal/content/download?'));
@@ -98,6 +120,7 @@ export async function actionProbe({bytes,signature,publicKey,contexts,store}){
   admit(foreign,f.tenant==='alpha'?'beta':'alpha',role)]);
  assert.equal(typeof store.restore,'function');assert.equal(typeof store.matches,'function');
  const snapshot=await store.snapshot(f);assert(snapshot.id&&snapshot.isolated===true&&snapshot.unused===true);
- try{return {observation:await portal(contexts,f),certificationCredit:0}}
+ const guarded={writer:scopedProbeContext(writer,f,true),reader:scopedProbeContext(reader,f),foreign:scopedProbeContext(foreign,f)};
+ try{return {observation:await portal(guarded,f),certificationCredit:0}}
  finally{await store.restore(snapshot);assert.equal(await store.matches(snapshot),true)}
 }

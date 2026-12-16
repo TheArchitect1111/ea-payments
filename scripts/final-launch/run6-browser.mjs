@@ -19,7 +19,7 @@ export function approval(bytes,signature,publicKey){
  assert(Array.isArray(f.writes));assert.equal(f.sinkOnly,true);assert.equal(f.production,false);
  return f;
 }
-function allowed(f,path,method){
+export function allowed(f,path,method){
  if(!path.startsWith('/')||path.startsWith('//')||path.includes('\\'))return false;
  const u=new URL(path,release.origin);
  if(u.origin!==release.origin||u.pathname.includes('%')||u.hash)return false;
