@@ -53,7 +53,7 @@ if(mode==="security"){
   assert.ok((await writer.searchCheckpoint(workOrderId)).results.length>0);
   console.log("PASS revoked reader denied; authorized writer retains access");
 }else if(mode==="offline"){
-  await assert.rejects(reader.searchCheckpoint(workOrderId));
+  await assert.rejects(writer.searchCheckpoint(workOrderId), /fetch failed|ECONNREFUSED|TimeoutError|timed out/i);
   assert.equal(createHash("sha256").update(JSON.stringify(JSON.parse(readFileSync(dir+".factory.json","utf8")))).digest("hex"),digest);
   assert.equal(reviewGatesAllowPublish(listReviewGatesFromArtifacts(canonical.artifacts)).ok,false);
   console.log("PASS memory outage fails closed; canonical Factory data and approval gates remain intact");
