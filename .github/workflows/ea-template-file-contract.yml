@@ -1,0 +1,20 @@
+name: EA large template file contract
+on:
+  push:
+    branches: [ea/visual-output-review-20261216]
+    paths: ['lib/ea-storefront/template-file-package.ts','tests/ea-template-file-package.test.mts','.github/workflows/ea-template-file-contract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/ea/visual-output-review-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - name: Verify large originals and approval manifest
+        run: node --import tsx --test tests/ea-template-file-package.test.mts
