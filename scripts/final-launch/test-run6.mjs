@@ -1,3 +1,4 @@
+import './test-storefront-checkout-client.mjs';
 import assert from 'node:assert/strict';
 import {productAvailable} from '../../lib/ea-agent-qr-launch-scope.ts';
 // Reuse the existing public static QR product in the combined protected Preview.

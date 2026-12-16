@@ -39,6 +39,7 @@ export default async function ProductPage({
       {resolveOfferingWorkflow(slug) &&
           <OfferingIntake workflow={resolveOfferingWorkflow(slug)!}/>}
       {slug==='qr' && <p><Link href="/qr-studio">Open QR Studio for named downloads</Link></p>}
+      {process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='ea/dual-launch-integration-20261215' && !['qr','digital-card'].includes(slug) && <p><Link href={'/ea-storefront/product/'+slug+'/sandbox'}>Authorized sandbox checkout</Link></p>}
       <p>Preview only. Purchasing has not been activated.</p>
     </main>
   );
