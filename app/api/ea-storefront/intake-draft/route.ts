@@ -8,6 +8,7 @@ import { findOrganizationByPortalSlug } from '@/lib/organizations';
 import { findMembership } from '@/lib/memberships';
 import { allowed } from '@/lib/ea-storefront/access';
 import { intakeRequirements, missingIntake } from '@/lib/ea-storefront/intake-requirements';
+import { renderDetailedProof, DetailedProofError, type DetailedSource } from '@/lib/ea-storefront/detailed-render';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const MAX_FILE=2*1024*1024, MAX_SLOTS=10;
@@ -78,12 +79,15 @@ function matchesAsset(packed:Buffer,meta:AssetMeta){
  const b=packed.subarray(4+n);
  return saved.slot===meta.slot&&saved.name===meta.name&&saved.category===meta.category&&saved.mime===meta.mime&&saved.size===meta.size&&saved.sha256===meta.sha256&&b.length===meta.size&&sha(b)===meta.sha256&&typeMatches(meta.mime,b);
 }
-async function verifiedAssets(cfg:Settings,prefix:string,assets:z.infer<typeof asset>[]){
+async function verifiedAssets(cfg:Settings,prefix:string,assets:z.infer<typeof asset>[],includeBytes=false){
  if(new Set(assets.map(x=>x.slot)).size!==assets.length)throw Error('Duplicate asset slot');
+ const sources:DetailedSource[]=[];
  for(const a of assets){
   const b=await read(cfg,assetPath(prefix,a.slot));
   if(!b||!matchesAsset(b,a))throw Error('Asset metadata or integrity failed');
+  if(includeBytes)sources.push({meta:a,bytes:b.subarray(4+b.readUInt32BE(0))});
  }
+ return sources;
 }
 function sameOrigin(req:NextRequest){return req.headers.get('origin')===req.nextUrl.origin}
 export async function GET(req:NextRequest){
@@ -96,7 +100,16 @@ export async function GET(req:NextRequest){
   if(!bytes)return reply({draft:null});
   const saved=draft.parse(JSON.parse(bytes.toString('utf8')));
   if(saved.slug!==slug)throw Error('Scope mismatch');
-  await verifiedAssets(cfg,prefix,saved.assets);
+  const proof=req.nextUrl.searchParams.get('proof')==='1';
+  const sources=await verifiedAssets(cfg,prefix,saved.assets,proof);
+  if(proof){
+   if(!saved.reviewed)return reply({error:'Confirm and save your current requirements before generating a proof.'},409);
+   try{
+    const output=await renderDetailedProof(saved,sources);
+    if(output.bytes.length>3800000)return reply({error:'Proof exceeds the preview download size limit. Reduce photo sizes or output dimensions.'},422);
+    return new Response(new Uint8Array(output.bytes),{headers:{'Content-Type':output.mime,'Content-Disposition':'attachment; filename="'+output.name+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+   }catch(e){if(e instanceof DetailedProofError)return reply({error:e.message},422);throw e}
+  }
   return reply({draft:saved,missing:missingIntake(slug,saved.answers,saved.assets,saved.permission),manufacturingReady:false});
  }catch{return reply({error:'Draft unavailable or integrity check failed.'},503)}
 }
