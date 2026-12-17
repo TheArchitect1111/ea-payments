@@ -47,6 +47,7 @@ export default function SandboxCheckout({offering,release}:{offering:string;rele
   }catch{clear();setUrl('');setState('');setMessage('Operation not confirmed. Check status before retrying.');}finally{setBusy(false);}
  }
  return <section style={{display:'grid',gap:16}}>
+ <p><a href="/ea-storefront/run6-sign-in">Sign in with the dedicated synthetic payment identity</a> (separate reviewer-approved test scope required).</p>
  <label>Approved authorization JSON <input type="file" accept="application/json,.json" disabled={busy} onChange={e=>void load(e.target.files?.[0])}/></label>
  {scope&&<p>Test amount: ${(scope.order.amount/100).toFixed(2)} USD · Synthetic tenant: {scope.tenant}. Not a commercial price.</p>}
  <p role="status">{message}</p>

@@ -14,6 +14,7 @@ export async function connect(authorization,lane,contexts){
  assert.equal(new Set([writer,reader,foreign]).size,3);
  const realm=lane==='tenant'&&scope.module==='simplifi'?'simplifi':'portal';
  const tenant=scope.tenant,other=tenant==='alpha'?'beta':'alpha';
+ const paymentIdentity=lane==='payment'&&scope.identityMode==='run6-payment-mfa-v1';
  for(const [ctx,t] of [[writer,tenant],[reader,tenant],[foreign,other]]){
   const read=async path=>{
    const res=await ctx.request.get(release.origin+path,{headers:{'x-ea-realm':realm},maxRedirects:0,timeout:12000});
@@ -21,6 +22,15 @@ export async function connect(authorization,lane,contexts){
   };
   const b=await read('/api/ops/build-info');
   assert.equal(b.environment,'preview');assert.equal(b.commitSha,release.commit);assert.equal(b.branch,release.branch);
+  if(paymentIdentity){
+   const who=await read('/api/ea-storefront/run6-identity');
+   assert.equal(who.authenticated,true);assert.equal(who.identityMode,scope.identityMode);
+   assert.equal(who.tenant,t);assert.equal(who.portalSlug,'ea-factory-preview-'+t);
+   assert.match(who.subjectHash,/^[a-f0-9]{64}$/);
+   if(t===tenant)assert.equal(who.subjectHash,scope.subjectHash);
+   else assert.notEqual(who.subjectHash,scope.subjectHash);
+   continue;
+  }
   const who=await read('/api/auth/whoami');
   if(realm==='simplifi'){
    assert(who.authenticated===true&&who.session?.realm==='simplifi'&&who.session.slug==='ea-factory-preview-'+t);
@@ -177,8 +187,9 @@ export async function executeApproved(authorization,lane,phase){
  if(lane==='payment')assert(['checkout','settle'].includes(phase));
  const realm=lane==='tenant'&&scope.module==='simplifi'?'simplifi':'portal';
  const tenants=[scope.tenant,scope.tenant,scope.tenant==='alpha'?'beta':'alpha'];
+ const profileRealm=lane==='payment'&&scope.identityMode==='run6-payment-mfa-v1'?'run6-payment':realm;
  const profiles=['EA_OPERATOR_ROOT','EA_READBACK_ROOT','EA_FOREIGN_ROOT'].map((k,i)=>
-  successorProfile(process.env[k],release,tenants[i],realm));
+  successorProfile(process.env[k],release,tenants[i],profileRealm));
  assert(profiles.every(Boolean));assert.equal(new Set(profiles.map(p=>p.toLowerCase())).size,3);
  const {chromium}=await import('playwright');
  const opened=[];
