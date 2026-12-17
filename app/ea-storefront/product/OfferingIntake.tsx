@@ -19,6 +19,12 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
   const [message, setMessage] = useState('');
   const [requestId, setRequestId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
+  const questionCount = workflow.requiredInputs.length;
+  const assetStep = questionCount;
+  const reviewStep = questionCount + 1;
+  const needsArtwork = ['invitations', 'celebration-kit', 'presentations', 'headshots', 'media-kit', 'memory-book'].includes(workflow.slug);
+  const needsEventLink = ['invitations', 'celebration-kit'].includes(workflow.slug);
 
   const [artwork, setArtwork] = useState<string>();
   const [authorized, setAuthorized] = useState(false);
@@ -144,7 +150,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
     }
   }
   async function submit() {
-    if (busy) return;
+    if (busy || step !== reviewStep) return;
     setBusy(true);
 
     const id = requestId || crypto.randomUUID();
@@ -272,13 +278,30 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
         borderRadius: 20,
         marginTop: 24,
       }}
+      className="ea-guided-intake"
     >
-      <h2>Prepare your project</h2>
+      <style>{`
+        .ea-guided-intake button { min-height:44px; border-radius:12px; padding:10px 16px; cursor:pointer; border:1px solid #b6c8df; background:white; color:#142c4a; font-weight:650; }
+        .ea-guided-intake button:disabled { opacity:.45; cursor:not-allowed; }
+        .ea-guided-intake .primary { background:#1556af; color:white; border-color:#1556af; }
+        .ea-guided-intake input:not([type=checkbox]), .ea-guided-intake textarea { max-width:100%; border:1px solid #b6c8df; border-radius:10px; padding:12px; font:inherit; }
+        .ea-guided-intake textarea { min-height:110px; }
+        .ea-guided-intake [hidden] { display:none !important; }
+        .ea-guided-intake progress { width:100%; height:10px; accent-color:#1556af; }
+        .ea-guided-intake .actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:22px; }
+        .ea-guided-intake .review-answer { white-space:pre-wrap; overflow-wrap:anywhere; }
+      `}</style>
+      <p style={{fontSize:13,letterSpacing:'.08em',textTransform:'uppercase',color:'#2c5180'}}>One guided journey. Built around you.</p>
+      <h2>Let’s prepare your {workflow.title.toLowerCase()}.</h2>
+      <p>Step {step + 1} of {reviewStep + 1} · {step === reviewStep ? 'Review and confirm' : step === assetStep ? 'Your materials' : 'Tell us what matters'}</p>
+      <progress value={step + 1} max={reviewStep + 1} aria-label="Intake progress" />
       {['digital-card', 'customer-acquisition', 'resources'].includes(workflow.slug) && (
         <button onClick={openWorkspace}>Open existing EA workspace</button>
       )}
-      <p>Provide the information needed for your selected offering.</p>
-
+      <p>We’ll guide you through the information needed for your selected offering. No payment is taken in this preview.</p>
+      <div hidden={step !== assetStep}>
+        <h3>Add your materials</h3>
+        <p>{needsArtwork ? 'An authorized image is required for this preview.' : 'An image is optional. You can continue without one.'} This preview accepts one PNG or JPEG. Other document and multi-file uploads are not enabled here.</p>
       {upload}
       {['invitations', 'celebration-kit'].includes(workflow.slug) && (
         <label>
@@ -300,6 +323,8 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
           source face. An independent reviewer must confirm identity.
         </p>
       )}
+      </div>
+      <div hidden={step >= questionCount}>
       {workflow.slug === 'websites' && (
         <p>
           Use public copy only. Enter the business name and headline on separate lines, then the approved
@@ -330,7 +355,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
       {workflow.slug === 'resources' && <p>Available in Preview — Weekly planner</p>}
       {workflow.requiredInputs.map((label, index) =>
         workflow.slug === 'websites' && index === 1 ? (
-          <fieldset key={index}>
+          <fieldset key={index} hidden={step !== index}>
             <legend>Approved homepage copy</legend>
             {[
               'Who are you?',
@@ -362,7 +387,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
             ))}
           </fieldset>
         ) : (
-          <label key={index} style={{ display: 'block', marginBottom: 16 }}>
+          <div key={index} hidden={step !== index}><label style={{ display: 'block', marginBottom: 16 }}>
             {workflow.slug === 'websites'
               ? index === 0
                 ? 'Business name and headline, one per line'
@@ -383,10 +408,26 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
               }}
               style={{ display: 'block', width: '100%', padding: 12 }}
             />
-          </label>
+          </label></div>
         ),
       )}
-
+      </div>
+      {step === reviewStep && (
+        <div>
+          <h3>Review your project details</h3>
+          <p>Make sure these are correct before you submit your request.</p>
+          <dl>
+            {workflow.requiredInputs.map((label,index) => <div key={label} style={{marginBottom:16}}><dt><strong>{label}</strong></dt><dd className="review-answer" style={{marginLeft:0}}>{answers[String(index)]}</dd></div>)}
+          </dl>
+          <p>Image: {artwork && authorized ? 'Authorized image attached' : 'No image attached'}</p>
+          {needsEventLink && <p>Event link: {url}</p>}
+        </div>
+      )}
+      <div className="actions">
+        {step > 0 && <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}
+        {step < reviewStep && <button type="button" className="primary" disabled={busy || (step < questionCount ? !(answers[String(step)] || '').trim() : (needsArtwork && !artwork) || (!!artwork && !authorized) || (needsEventLink && (!url.startsWith('https://') || url.length > 200)))} onClick={() => { setStep(step + 1); setMessage(''); }}>{step === assetStep ? 'Review my details' : 'Continue'}</button>}
+      </div>
+      <div hidden={step !== reviewStep}>
       <button
         onClick={downloadBrief}
         disabled={workflow.requiredInputs.some((_, index) => !(answers[String(index)] || '').trim())}
@@ -398,7 +439,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
       <button
         onClick={submit}
         disabled={
-          busy ||
+          busy || step !== reviewStep || (needsArtwork && !artwork) || (needsEventLink && (!url.startsWith('https://') || url.length > 200)) ||
           (!!artwork && !authorized) ||
           workflow.requiredInputs.some((_, index) => !(answers[String(index)] || '').trim())
         }
@@ -417,7 +458,8 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
           <Files files={files} />
         </>
       )}
-      <p>Preview request submission. No payment will be collected.</p>
+      <p>Preview request submission. A permitted EA account is required. No payment will be collected.</p>
+      </div>
     </section>
   );
 }
