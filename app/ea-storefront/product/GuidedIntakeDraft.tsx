@@ -1,0 +1,102 @@
+'use client';
+import { useState } from 'react';
+import { intakeRequirements, missingIntake, type IntakeAsset } from '@/lib/ea-storefront/intake-requirements';
+type Draft={slug:string;answers:string[];assets:IntakeAsset[];permission:boolean;reviewed:boolean};
+const endpoint='/api/ea-storefront/intake-draft';
+const MAX=10;
+export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string}){
+ const spec=intakeRequirements(slug);
+ const [answers,setAnswers]=useState<string[]>(()=>spec?.questions.map(()=> '')||[]);
+ const [assets,setAssets]=useState<IntakeAsset[]>([]);
+ const [permission,setPermission]=useState(false);
+ const [category,setCategory]=useState<string>(spec?.assets[0]||'');
+ const [step,setStep]=useState(0);
+ const [busy,setBusy]=useState(false);
+ const [message,setMessage]=useState('');
+ const [reviewed,setReviewed]=useState(false);
+ const [checked,setChecked]=useState(false);
+ if(!spec||slug==='qr')return null;
+ const q=spec.questions.length,review=q+1;
+ const missing=missingIntake(slug,answers,assets,permission);
+ async function request(method:string,body?:BodyInit){
+  const r=await fetch(endpoint+'?slug='+encodeURIComponent(slug),{method,body,headers:typeof body==='string'?{'Content-Type':'application/json'}:undefined,cache:'no-store'});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error||'Request unavailable.');
+  return data;
+ }
+ async function resume(){
+  setBusy(true);setMessage('');
+  try{
+   const result=await request('GET');
+   if(!result.draft){setMessage('There is no saved draft for this offering.');return}
+   const d=result.draft as Draft;
+   if(d.slug!==slug||d.answers.length!==q)throw new Error('Saved draft does not match this offering.');
+   setAnswers(d.answers);setAssets(d.assets);setPermission(d.permission);setReviewed(d.reviewed);
+   setStep(0);setChecked(false);setMessage('Your private draft was restored.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Unable to resume.')}finally{setBusy(false)}
+ }
+ async function save(confirm:boolean){
+  setBusy(true);setMessage('');
+  try{
+   const d:Draft={slug,answers,assets,permission,reviewed:confirm};
+   const result=await request('PUT',JSON.stringify(d));
+   setReviewed(Boolean(result.reviewed));
+   setMessage(confirm&&result.reviewed?'Requirements reviewed and saved privately. Manufacturing is not enabled for this draft.':'Private draft saved. You can return to this offering later.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Draft not saved.')}finally{setBusy(false)}
+ }
+ async function upload(files:FileList|null){
+  if(!files?.length||!permission||!category||busy)return;
+  const selected=Array.from(files);
+  if(assets.length+selected.length>MAX){setMessage('Choose no more than ten files total.');return}
+  if(selected.some(f=>f.size<1||f.size>2*1024*1024)){setMessage('Each file must be 2 MB or smaller.');return}
+  setBusy(true);setMessage('');setReviewed(false);setChecked(false);
+  const next=[...assets];
+  try{
+   for(const file of selected){
+    const slot=Array.from({length:MAX},(_,i)=>i).find(i=>!next.some(a=>a.slot===i));
+    if(slot===undefined)throw new Error('No file slots remain.');
+    const form=new FormData();form.set('slug',slug);form.set('slot',String(slot));form.set('category',category);form.set('authorized','true');form.set('file',file);
+    const r=await request('POST',form);
+    next.push(r.asset as IntakeAsset);setAssets([...next]);
+   }
+   setMessage('Files staged privately. Save your draft to preserve the manifest.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Upload not verified.')}finally{setBusy(false)}
+ }
+ function change(index:number,value:string){setAnswers(prev=>prev.map((x,i)=>i===index?value:x));setReviewed(false);setChecked(false)}
+ return <section aria-label="Detailed project intake" className="ea-detailed-intake" style={{background:'#f5f8fc',border:'1px solid #cfdeed',borderRadius:20,padding:'clamp(16px,4vw,28px)',marginTop:20}}>
+ <style>{`
+ .ea-detailed-intake button{min-height:44px;padding:10px 16px;border:1px solid #b6c8df;border-radius:10px;background:white;color:#142c4a;font-weight:650;cursor:pointer}
+ .ea-detailed-intake button:disabled{opacity:.5;cursor:not-allowed}
+ .ea-detailed-intake .primary{background:#1556af;color:white;border-color:#1556af}
+ .ea-detailed-intake textarea,.ea-detailed-intake select{display:block;width:100%;padding:12px;border:1px solid #b6c8df;border-radius:10px;font:inherit;box-sizing:border-box}
+ .ea-detailed-intake .actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+ .ea-detailed-intake progress{width:100%;height:12px;accent-color:#1556af}
+ .ea-detailed-intake dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}
+ `}</style>
+ <p style={{fontSize:13,fontWeight:700,color:'#2c5180'}}>ONE GUIDED JOURNEY. BUILT AROUND YOU.</p>
+ <h2>Tell us about your {title.toLowerCase()}.</h2>
+ <p>Preview only. Use authorized test information. Your detailed draft is not a production order.</p>
+ <div className="actions"><button disabled={busy} onClick={resume}>Resume saved draft</button><button disabled={busy||(!permission&&assets.length>0)} onClick={()=>save(false)}>Save my progress</button></div>
+ <p>Step {step+1} of {review+1} · {step===q?'Add your materials':step===review?'Review your details':'Tell us what matters'}</p>
+ <progress value={step+1} max={review+1} aria-label="Detailed intake progress"/>
+ {step<q&&<label style={{display:'block',marginTop:20}}><strong>{spec.questions[step]}</strong>
+ <p>Use clear details, exact wording, and any preferences. If something does not apply, explain why. Do not enter passwords or secret keys.</p>
+ <textarea rows={5} maxLength={4000} value={answers[step]} onChange={e=>change(step,e.target.value)} disabled={busy}/></label>}
+ {step===q&&<div style={{marginTop:20}}><h3>Your materials</h3><p>{spec.minImages>0?`Please include at least ${spec.minImages} photograph(s).`:'Attach materials if they help explain your project.'} Up to ten PNG, JPEG, PDF, DOCX or text files, 2 MB each. These files are quarantined until the manufacturing integration is certified.</p>
+ {spec.assets.length>0&&<><label><input type="checkbox" checked={permission} disabled={busy||assets.length>0} onChange={e=>{setPermission(e.target.checked);setReviewed(false);setChecked(false)}}/> I have permission to use these files.</label>
+ <label style={{display:'block',marginTop:16}}>Material type<select value={category} disabled={busy} onChange={e=>setCategory(e.target.value)}>{spec.assets.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+ <label style={{display:'block',marginTop:16}}>Choose your files<input type="file" multiple accept="image/png,image/jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" disabled={!permission||busy||assets.length>=MAX} onChange={e=>{void upload(e.target.files);e.target.value=''}} style={{display:'block',maxWidth:'100%',marginTop:10}}/></label>
+ <ul>{assets.map(a=><li key={a.slot}>{a.name} · {a.category} · {Math.ceil(a.size/1024)} KB</li>)}</ul>
+ <p>Uploaded files remain private. This preview does not yet offer permanent file deletion.</p></>}
+ </div>}
+ {step===review&&<div style={{marginTop:20}}><h3>Review your requirements</h3><dl>{spec.questions.map((question,i)=><div key={question}><dt><strong>{question}</strong></dt><dd>{answers[i]||'Not provided'}</dd></div>)}</dl>
+ <p>{assets.length} staged file(s).</p>
+ {missing.length>0?<><h4>We still need a few details</h4><ul>{missing.map(x=><li key={x}>{x}</li>)}</ul></>:<p>Basic completeness checks passed. Factory readiness has not been verified.</p>}
+ <label><input type="checkbox" checked={checked} disabled={busy||missing.length>0} onChange={e=>setChecked(e.target.checked)}/> I have reviewed and confirmed these details.</label>
+ <div className="actions"><button className="primary" disabled={busy||!checked||missing.length>0} onClick={()=>save(true)}>Confirm and save requirements</button></div>
+ {reviewed&&<p>Your requirements were confirmed and saved. Production remains disabled.</p>}</div>}
+ <p role="status" aria-live="polite">{message}</p>
+ <div className="actions">{step>0&&<button disabled={busy} onClick={()=>setStep(step-1)}>Back</button>}
+ {step<review&&<button className="primary" disabled={busy||(step<q&&answers[step].trim().length<3)} onClick={()=>setStep(step+1)}>{step===q?'Review details':'Continue'}</button>}</div>
+ </section>
+}
