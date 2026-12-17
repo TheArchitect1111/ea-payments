@@ -423,6 +423,7 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
           {needsEventLink && <p>Event link: {url}</p>}
         </div>
       )}
+      <p role="status" aria-live="polite">{message}</p>
       <div className="actions">
         {step > 0 && <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}
         {step < reviewStep && <button type="button" className="primary" disabled={busy || (step < questionCount ? !(answers[String(step)] || '').trim() : (needsArtwork && !artwork) || (!!artwork && !authorized) || (needsEventLink && (!url.startsWith('https://') || url.length > 200)))} onClick={() => { setStep(step + 1); setMessage(''); }}>{step === assetStep ? 'Review my details' : 'Continue'}</button>}
@@ -435,7 +436,6 @@ export default function OfferingIntake({ workflow }: { workflow: Workflow }) {
         Download project brief
       </button>
 
-      <p role="status">{message}</p>
       <button
         onClick={submit}
         disabled={
