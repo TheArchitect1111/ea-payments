@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { intakeRequirements, missingIntake, type IntakeAsset } from '@/lib/ea-storefront/intake-requirements';
+import { requirements, intakeRequirements, missingIntake, type IntakeAsset } from '@/lib/ea-storefront/intake-requirements';
 type Draft={slug:string;answers:string[];assets:IntakeAsset[];permission:boolean;reviewed:boolean};
 const endpoint='/api/ea-storefront/intake-draft';
 const MAX=10;
@@ -18,6 +18,9 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  const [aiConsent,setAiConsent]=useState(false);
  const [followups,setFollowups]=useState<string[]>([]);
  const [deleteConfirm,setDeleteConfirm]=useState(false);
+ const [reuseSource,setReuseSource]=useState('');
+ const [reuseDraft,setReuseDraft]=useState<Draft|null>(null);
+ const [reuseIndex,setReuseIndex]=useState(0);
  if(!spec||slug==='qr')return null;
  const q=spec.questions.length,review=q+1;
  const missing=missingIntake(slug,answers,assets,permission);
@@ -26,6 +29,11 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
   const data=await r.json();
   if(!r.ok)throw new Error(data.error||'Request unavailable.');
   return data;
+ }
+ async function loadPrior(){
+  if(!reuseSource||busy)return;
+  setBusy(true);setMessage('');setReuseDraft(null);
+  try{const r=await fetch(endpoint+'?slug='+encodeURIComponent(reuseSource),{cache:'no-store'});const data=await r.json();if(!r.ok)throw new Error(data.error||'Prior draft unavailable.');if(!data.draft){setMessage('No saved draft for that offering.');return}if(data.draft.slug!==reuseSource)throw new Error('Source scope mismatch.');setReuseDraft(data.draft as Draft);setReuseIndex(0);setMessage('Choose an answer you want to reuse. No files or answers are transferred automatically.')}catch(e){setMessage(e instanceof Error?e.message:'Prior draft unavailable.')}finally{setBusy(false)}
  }
  async function resume(){
   setBusy(true);setMessage('');
@@ -95,6 +103,7 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  {step<q&&<label style={{display:'block',marginTop:20}}><strong>{spec.questions[step]}</strong>
  <p>Use clear details, exact wording, and any preferences. If something does not apply, explain why. Do not enter passwords or secret keys.</p>
  <textarea rows={5} maxLength={4000} value={answers[step]} onChange={e=>change(step,e.target.value)} disabled={busy}/></label>}
+ {step<q&&<details style={{marginTop:16}}><summary>Reuse information from my own saved draft</summary><p>Only information you explicitly select will be copied to this question. Attached files are not transferred.</p><label>Previous offering<select value={reuseSource} disabled={busy} onChange={e=>{setReuseSource(e.target.value);setReuseDraft(null)}}><option value="">Select an offering</option>{Object.keys(requirements).filter(x=>x!==slug&&x!=='qr').map(x=><option key={x} value={x}>{x.replaceAll('-',' ')}</option>)}</select></label><div className="actions"><button disabled={busy||!reuseSource} onClick={loadPrior}>Load my saved draft</button></div>{reuseDraft&&<><label>Answer to reuse<select value={reuseIndex} onChange={e=>setReuseIndex(Number(e.target.value))}>{intakeRequirements(reuseDraft.slug)?.questions.map((x,i)=><option key={x} value={i}>{x}</option>)}</select></label><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{reuseDraft.answers[reuseIndex]}</p><button disabled={busy||!reuseDraft.answers[reuseIndex]?.trim()} onClick={()=>{change(step,reuseDraft.answers[reuseIndex]);setReuseDraft(null);setMessage('Selected answer copied. Review and edit it for this product.')}}>Use this answer in the current question</button></>}</details>}
  {step===q&&<div style={{marginTop:20}}><h3>Your materials</h3><p>{spec.minImages>0?`Please include at least ${spec.minImages} photograph(s).`:'Attach materials if they help explain your project.'} Up to ten PNG, JPEG, PDF, DOCX or text files, 2 MB each. These files are quarantined until the manufacturing integration is certified.</p>
  {spec.assets.length>0&&<><label><input type="checkbox" checked={permission} disabled={busy||assets.length>0} onChange={e=>{setPermission(e.target.checked);setReviewed(false);setChecked(false)}}/> I have permission to use these files.</label>
  <label style={{display:'block',marginTop:16}}>Material type<select value={category} disabled={busy} onChange={e=>setCategory(e.target.value)}>{spec.assets.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
