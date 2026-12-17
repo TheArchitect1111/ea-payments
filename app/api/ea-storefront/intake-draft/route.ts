@@ -32,7 +32,7 @@ async function scope(req:NextRequest,slug:string){
  if(org?.id!==s.orgId||org.status!=='Active')return null;
  const member=await findMembership(s.email,s.orgId);
  if(member?.status!=='active'||member.role!=='owner'||!(await allowed(s.orgId,s.slug,slug)))return null;
- return 'ea-storefront-preview/intake-v1/'+sha(JSON.stringify([s.orgId,s.slug,s.sub]))+'/'+slug;
+ return 'ea-storefront-preview/intake-v2/'+sha(JSON.stringify([s.orgId,s.slug,s.sub]))+'/'+slug;
 }
 function seal(cfg:Settings,path:string,bytes:Buffer){
  const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',cfg.key,iv);
@@ -65,11 +65,24 @@ function typeMatches(mime:string,bytes:Buffer){
  return false;
 }
 function assetPath(prefix:string,slot:number){return prefix+'/file-'+slot+'.bin'}
+type AssetMeta=z.infer<typeof asset>;
+function packAsset(meta:AssetMeta,bytes:Buffer){
+ const h=Buffer.from(JSON.stringify(meta),'utf8'),n=Buffer.alloc(4);n.writeUInt32BE(h.length);
+ return Buffer.concat([n,h,bytes]);
+}
+function matchesAsset(packed:Buffer,meta:AssetMeta){
+ if(packed.length<5)return false;
+ const n=packed.readUInt32BE(0);
+ if(n<1||n>4096||n+4>=packed.length)return false;
+ const saved=asset.parse(JSON.parse(packed.subarray(4,4+n).toString('utf8')));
+ const b=packed.subarray(4+n);
+ return saved.slot===meta.slot&&saved.name===meta.name&&saved.category===meta.category&&saved.mime===meta.mime&&saved.size===meta.size&&saved.sha256===meta.sha256&&b.length===meta.size&&sha(b)===meta.sha256&&typeMatches(meta.mime,b);
+}
 async function verifiedAssets(cfg:Settings,prefix:string,assets:z.infer<typeof asset>[]){
  if(new Set(assets.map(x=>x.slot)).size!==assets.length)throw Error('Duplicate asset slot');
  for(const a of assets){
   const b=await read(cfg,assetPath(prefix,a.slot));
-  if(!b||b.length!==a.size||sha(b)!==a.sha256||!typeMatches(a.mime,b))throw Error('Asset integrity failed');
+  if(!b||!matchesAsset(b,a))throw Error('Asset metadata or integrity failed');
  }
 }
 function sameOrigin(req:NextRequest){return req.headers.get('origin')===req.nextUrl.origin}
@@ -101,12 +114,12 @@ export async function POST(req:NextRequest){
   const data=asset.parse({slot,name:file.name.replace(/[\\/\u0000-\u001f]/g,'_').slice(0,160),mime:file.type,size:bytes.length,sha256:sha(bytes),category});
   const path=assetPath(prefix,slot);
   const prior=await read(cfg,path);
-  if(prior && sha(prior)!==data.sha256) return reply({error:'This upload slot is occupied. Resume or delete your draft before replacing files.'},409);
+  if(prior && !matchesAsset(prior,data)) return reply({error:'This upload slot is occupied. Resume or delete your draft before replacing files.'},409);
   if(!prior){
-   try{await write(cfg,path,bytes,false)}catch{const concurrent=await read(cfg,path);if(!concurrent||sha(concurrent)!==data.sha256)return reply({error:'Concurrent upload conflict. Resume your draft.'},409);}
+   try{await write(cfg,path,packAsset(data,bytes),false)}catch{const concurrent=await read(cfg,path);if(!concurrent||!matchesAsset(concurrent,data))return reply({error:'Concurrent upload conflict. Resume your draft.'},409);}
   }
   const restored=await read(cfg,path);
-  if(!restored||sha(restored)!==data.sha256)throw Error('Write verification failed');
+  if(!restored||!matchesAsset(restored,data))throw Error('Write verification failed');
   return reply({asset:data,quarantined:true},201);
  }catch{return reply({error:'Private upload could not be verified.'},503)}
 }
