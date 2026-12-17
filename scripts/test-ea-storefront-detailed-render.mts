@@ -39,3 +39,25 @@ assert.notDeepEqual(await zip.file('portrait-01.jpg')!.async('nodebuffer'),await
 await assert.rejects(()=>renderDetailedProof({...portraits,answers:['Profile, 2000 x 2400',...portraits.answers.slice(1)]},[p1,p2]),/resolution is too low/);
 await assert.rejects(()=>renderDetailedProof({...portraits,answers:[portraits.answers[0],'Change my background',portraits.answers[2]]},[p1,p2]),/not supported/);
 console.log('PASS detailed memory-book PDF and portrait ZIP manufacturing: 4 input photos, exact output geometry, caption/order validation, permission, integrity, and fail-closed styling checks');
+
+
+const logo=await photo(2,'logo.jpg','logo','#2f456a');
+const website:DetailedDraft={slug:'websites',answers:['Example Studio\nCreative work for real people\nWe make useful things.','Services\nApproved service copy.\n\nAbout\nOur studio history.','About\nServices\nContact | https://example.com/contact','Requested domain: example.com','Static proof only\nfirst.jpg | Studio work table\nsecond.jpg | Studio landscape'],assets:[first.meta,second.meta,logo.meta],permission:true,reviewed:true};
+const site=await renderDetailedProof(website,[first,second,logo]);
+const siteZip=await JSZip.loadAsync(site.bytes);
+const html=await siteZip.file('index.html')!.async('string');
+assert.match(html,/Creative work for real people/);
+assert.match(html,/Studio work table/);assert.match(html,/Studio landscape/);
+assert.match(html,/https:\/\/example.com\/contact/);assert.ok(html.indexOf('id="section-1"><h2>About')<html.indexOf('id="section-2"><h2>Services'));
+assert.equal((html.match(/data:image\//g)||[]).length,3);
+await assert.rejects(()=>renderDetailedProof({...website,answers:[...website.answers.slice(0,4),'Static proof only']},[first,second,logo]),/alternative text/);
+await assert.rejects(()=>renderDetailedProof({...website,answers:[...website.answers.slice(0,2),'About\nServices\nContact | javascript:alert(1)',...website.answers.slice(3)]},[first,second,logo]),/HTTPS/);
+const card:DetailedDraft={slug:'digital-card',answers:['Example Person\nDesigner\nExample Studio','Phone | +1 555 123 4567 | public\nEmail | hidden@example.com | private','Website | https://example.com | public\nLinkedIn | https://linkedin.com/in/private-example | private','Private proof only\n#163b59'],assets:[p1.meta,logo.meta],permission:true,reviewed:true};
+const cardProof=await renderDetailedProof(card,[p1,logo]);
+const cardZip=await JSZip.loadAsync(cardProof.bytes);
+const cardHtml=await cardZip.file('card.html')!.async('string'),vcard=await cardZip.file('contact.vcf')!.async('string');
+assert.match(cardHtml,/Example Person/);assert.match(vcard,/TEL;TYPE=WORK,VOICE:/);
+assert.ok(!cardHtml.includes('hidden@example.com')&&!vcard.includes('hidden@example.com')&&!cardHtml.includes('private-example'));
+assert.ok(cardZip.file('website-qr.svg'));assert.equal((cardHtml.match(/data:image\//g)||[]).length,3);
+await assert.rejects(()=>renderDetailedProof({...card,answers:[...card.answers.slice(0,3),'Publish immediately\n#163b59']},[p1,logo]),/Private proof only/);
+console.log('PASS detailed website and digital card proofs: approved copy, navigation, all photos, explicit privacy, contact download, QR, unsafe destination rejection');
