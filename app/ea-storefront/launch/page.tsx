@@ -133,8 +133,9 @@ export default async function LaunchPreview() {
                       <p>{p.delivery}</p>
                       <p className="small">Designed for: {p.who}.</p>
                     </details>
-                    <a className="cta" href={inquiry(p.title)} aria-label={'Draft an inquiry about '+p.title}>Ask about this offering</a>
-                    <p className="small">Opens an email draft. Nothing is sent automatically.</p>
+                    <a className="cta" href={'/ea-storefront/product/'+p.slug} aria-label={'Explore the guided intake for '+p.title}>{p.slug === 'qr' ? 'Create your QR code' : 'Start your project'}</a>
+                    <p className="small">Guided preview · no payment. Project submission requires an authorized EA account.</p>
+                    <a className="secondary" href={inquiry(p.title)}>Ask a question</a>
                   </div>
                 </article>
               ))}
