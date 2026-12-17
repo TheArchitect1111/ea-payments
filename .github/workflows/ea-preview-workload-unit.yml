@@ -29,7 +29,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: node --import tsx --test tests/factory-preview-workload.test.mts
+      - run: node --import tsx --test tests/factory-preview-workload.test.mts tests/factory-preview-identity.test.mts tests/run6-payment-identity.test.mts
       - run: npm run test:factory-preview-delivery
       - run: npm run test:tenant-safety
       - name: Run 6 candidate isolation and scope controls (source-only)

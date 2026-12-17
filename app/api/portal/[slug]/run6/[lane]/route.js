@@ -19,6 +19,12 @@ export async function POST(req,{params}){
   const input=await req.json();body=input.body;
   scope=authorize(input.authorization,lane,release);
   if(slug!=='ea-factory-preview-'+scope.tenant||!Array.isArray(scope.requests)||!scope.requests.includes(hash(body)))return deny(403);
+  if(scope.identityMode!==undefined){
+   if(lane!=='payment')return deny(403);
+   const {authorizePaymentIdentity}=await import('@/lib/run6/payment-identity');
+   actor=authorizePaymentIdentity(req,input.authorization,slug,body);
+   if(!actor)return deny(403);
+  }else{
   const {guardBrick}=await import('@/lib/bricks/access');
   const {modules,tenantOperation:operate}=await import('@/lib/run6/tenant');
   const {requirePortalSessionFromRequest}=await import('@/lib/auth/resolve-portal-session');
@@ -43,6 +49,7 @@ export async function POST(req,{params}){
    if(!gate.ok||gate.tenant.organizationId!==org.id||gate.session.sub!==session.sub)return deny(403);
   }
   actor={organizationId:org.id,clientId:'portal_'+slug,subject:session.sub,email:session.email};
+  }
   if(lane==='payment'&&(!resolveOfferingWorkflow(body.offering)||scope.checkout!=='approved-test-only'))return deny(403);
  }catch{return deny(403)}
  try{
