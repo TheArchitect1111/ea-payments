@@ -19,8 +19,14 @@ export default async function ProductPage({
   if (!product) notFound();
 
   return (
-    <main style={{maxWidth:900,margin:'auto',padding:32}}>
-      <Link href="/ea-storefront">Explore EA</Link>
+    <main style={{maxWidth:900,margin:'auto',padding:'clamp(16px,4vw,32px)',color:'#17243a',background:'#fff',minHeight:'100vh'}}>
+      <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}>
+        <Link href={process.env.VERCEL_GIT_COMMIT_REF==='ea/public-storefront-launch-preview-20261217' ? '/ea-storefront/launch' : '/ea-storefront'} style={{display:'flex',gap:10,alignItems:'center',textDecoration:'none',fontWeight:700,color:'#17243a'}}>
+          <img src="/ea-logo.png" alt="" width={54} height={54} style={{objectFit:'contain'}}/>
+          Efficiency Architects
+        </Link>
+        <Link href={process.env.VERCEL_GIT_COMMIT_REF==='ea/public-storefront-launch-preview-20261217' ? '/ea-storefront/launch#offerings' : '/ea-storefront'}>Explore all offerings</Link>
+      </header>
       <h1>{product.title}</h1>
       <p>{product.desc}</p>
       <p>{product.price}</p>
