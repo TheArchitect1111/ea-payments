@@ -45,8 +45,8 @@ function unseal(cfg:Settings,path:string,bytes:Buffer){
  d.setAAD(Buffer.from(path));d.setAuthTag(bytes.subarray(-16));
  return Buffer.concat([d.update(bytes.subarray(12,-16)),d.final()]);
 }
-async function write(cfg:Settings,path:string,bytes:Buffer){
- await put(path,seal(cfg,path,bytes),{access:'private',token:cfg.token,contentType:'application/octet-stream',addRandomSuffix:false,allowOverwrite:true});
+async function write(cfg:Settings,path:string,bytes:Buffer,overwrite=true){
+ await put(path,seal(cfg,path,bytes),{access:'private',token:cfg.token,contentType:'application/octet-stream',addRandomSuffix:false,allowOverwrite:overwrite});
 }
 async function read(cfg:Settings,path:string){
  const b=await get(path,{access:'private',token:cfg.token,useCache:false});
@@ -100,7 +100,11 @@ export async function POST(req:NextRequest){
   if(!typeMatches(file.type,bytes))return reply({error:'Unsupported or mismatched file.'},400);
   const data=asset.parse({slot,name:file.name.replace(/[\\/\u0000-\u001f]/g,'_').slice(0,160),mime:file.type,size:bytes.length,sha256:sha(bytes),category});
   const path=assetPath(prefix,slot);
-  await write(cfg,path,bytes);
+  const prior=await read(cfg,path);
+  if(prior && sha(prior)!==data.sha256) return reply({error:'This upload slot is occupied. Resume or delete your draft before replacing files.'},409);
+  if(!prior){
+   try{await write(cfg,path,bytes,false)}catch{const concurrent=await read(cfg,path);if(!concurrent||sha(concurrent)!==data.sha256)return reply({error:'Concurrent upload conflict. Resume your draft.'},409);}
+  }
   const restored=await read(cfg,path);
   if(!restored||sha(restored)!==data.sha256)throw Error('Write verification failed');
   return reply({asset:data,quarantined:true},201);
