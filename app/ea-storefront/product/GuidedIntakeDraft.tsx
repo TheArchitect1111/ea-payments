@@ -15,6 +15,9 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  const [message,setMessage]=useState('');
  const [reviewed,setReviewed]=useState(false);
  const [checked,setChecked]=useState(false);
+ const [aiConsent,setAiConsent]=useState(false);
+ const [followups,setFollowups]=useState<string[]>([]);
+ const [deleteConfirm,setDeleteConfirm]=useState(false);
  if(!spec||slug==='qr')return null;
  const q=spec.questions.length,review=q+1;
  const missing=missingIntake(slug,answers,assets,permission);
@@ -62,7 +65,17 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
    setMessage('Files staged privately. Save your draft to preserve the manifest.');
   }catch(e){setMessage(e instanceof Error?e.message:'Upload not verified.')}finally{setBusy(false)}
  }
- function change(index:number,value:string){setAnswers(prev=>prev.map((x,i)=>i===index?value:x));setReviewed(false);setChecked(false)}
+ async function reviewAI(){
+  if(!aiConsent||busy)return;
+  setBusy(true);setMessage('');setFollowups([]);
+  try{const r=await request('PATCH',JSON.stringify({slug,answers,consent:true}));setFollowups(r.questions);setMessage(r.questions.length?'Review these suggested follow-up questions. Add answers to the relevant requirements.':'AI returned no suggested questions. Factory readiness still requires separate certification.')}catch(e){setMessage(e instanceof Error?e.message:'AI review unavailable.')}finally{setBusy(false)}
+ }
+ async function removeDraft(){
+  if(!deleteConfirm||busy)return;
+  setBusy(true);setMessage('');
+  try{await request('DELETE');setAnswers(spec!.questions.map(()=>''));setAssets([]);setPermission(false);setReviewed(false);setChecked(false);setFollowups([]);setAiConsent(false);setDeleteConfirm(false);setStep(0);setMessage('Private draft and its files were deleted.')}catch(e){setMessage(e instanceof Error?e.message:'Deletion not verified.')}finally{setBusy(false)}
+ }
+ function change(index:number,value:string){setAnswers(prev=>prev.map((x,i)=>i===index?value:x));setReviewed(false);setChecked(false);setFollowups([])}
  return <section aria-label="Detailed project intake" className="ea-detailed-intake" style={{background:'#f5f8fc',border:'1px solid #cfdeed',borderRadius:20,padding:'clamp(16px,4vw,28px)',marginTop:20}}>
  <style>{`
  .ea-detailed-intake button{min-height:44px;padding:10px 16px;border:1px solid #b6c8df;border-radius:10px;background:white;color:#142c4a;font-weight:650;cursor:pointer}
@@ -87,7 +100,7 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  <label style={{display:'block',marginTop:16}}>Material type<select value={category} disabled={busy} onChange={e=>setCategory(e.target.value)}>{spec.assets.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
  <label style={{display:'block',marginTop:16}}>Choose your files<input type="file" multiple accept="image/png,image/jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" disabled={!permission||busy||assets.length>=MAX} onChange={e=>{void upload(e.target.files);e.target.value=''}} style={{display:'block',maxWidth:'100%',marginTop:10}}/></label>
  <ul>{assets.map(a=><li key={a.slot}>{a.name} · {a.category} · {Math.ceil(a.size/1024)} KB</li>)}</ul>
- <p>Uploaded files remain private. This preview does not yet offer permanent file deletion.</p></>}
+ <p>Uploaded files remain private. To remove the saved draft and its staged files, use the deletion control below.</p></>}
  </div>}
  {step===review&&<div style={{marginTop:20}}><h3>Review your requirements</h3><dl>{spec.questions.map((question,i)=><div key={question}><dt><strong>{question}</strong></dt><dd>{answers[i]||'Not provided'}</dd></div>)}</dl>
  <p>{assets.length} staged file(s).</p>
@@ -95,8 +108,10 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  <label><input type="checkbox" checked={checked} disabled={busy||missing.length>0} onChange={e=>setChecked(e.target.checked)}/> I have reviewed and confirmed these details.</label>
  <div className="actions"><button className="primary" disabled={busy||!checked||missing.length>0} onClick={()=>save(true)}>Confirm and save requirements</button></div>
  {reviewed&&<p>Your requirements were confirmed and saved. Production remains disabled.</p>}</div>}
+ {step===review&&<div style={{borderTop:'1px solid #cfdeed',paddingTop:16}}><h4>Optional intelligent follow-up</h4><p>For test information only: this sends the written answers (not your attached files) to EA’s configured AI provider for a completeness review.</p><label><input type="checkbox" checked={aiConsent} disabled={busy} onChange={e=>setAiConsent(e.target.checked)}/> I authorize this AI review of my answers.</label><div className="actions"><button disabled={busy||!aiConsent} onClick={reviewAI}>Suggest follow-up questions</button></div>{followups.length>0&&<ul>{followups.map((x,i)=><li key={i}>{x}</li>)}</ul>}</div>}
  <p role="status" aria-live="polite">{message}</p>
  <div className="actions">{step>0&&<button disabled={busy} onClick={()=>setStep(step-1)}>Back</button>}
  {step<review&&<button className="primary" disabled={busy||(step<q&&answers[step].trim().length<3)} onClick={()=>setStep(step+1)}>{step===q?'Review details':'Continue'}</button>}</div>
+ <details style={{marginTop:16}}><summary>Delete private draft and files</summary><p>Deletes this offering's saved draft and staged files for your account. This cannot be undone.</p><label><input type="checkbox" checked={deleteConfirm} disabled={busy} onChange={e=>setDeleteConfirm(e.target.checked)}/> Confirm deletion</label><div className="actions"><button disabled={busy||!deleteConfirm} onClick={removeDraft}>Delete this draft</button></div></details>
  </section>
 }
