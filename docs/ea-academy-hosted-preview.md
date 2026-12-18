@@ -1,0 +1,9 @@
+# Academy hosted preview adapter
+
+Status: contract implemented, not connected to a hosted database. Contract tests use a synthetic SQL client; SQL semantics and RLS are not verified. Use the existing pg dependency and a dedicated least-privilege Academy preview login with verified TLS and a pinned project reference. No fallback to other project credentials. The caller must use a verified Vercel Preview environment, authenticated EA session, active platform membership, explicitly provisioned class role grant, and the actual assertPreviewIdentity function. Never accept context or role grants from client JSON. The server connection must be kept private. No hosted payments are admitted; order-bearing state is denied until globally unique payment references and verified sandbox events are implemented.
+
+Database design to review and test in an isolated project: private ea_academy_preview schema with runtime_identity(project_ref, singleton), class_state(organization_id primary key, portal_slug unique, revision bigint, body jsonb), class_grants(organization_id, portal_slug, membership_id, role, active). Validate tenant and state JSON at the database boundary, force RLS on tenant tables, grant SELECT and scoped UPDATE(body,revision) only to a non-owner dedicated runtime role, use transaction-local tenant scope, revoke API roles, no runtime provisioning rights. Verify isolation and role privilege boundaries with actual SQL tests before wiring any route. A tenant scope setting is trusted server context, not independent user authentication. Do not apply a migration to existing EA Mastery or AYF projects.
+
+Remaining: approved isolated preview database, schema and runtime role setup, actual TLS connection, protected portal routes, hosted browser tests, Stripe test-mode integration and final certification. No production changes.
+
+Run node scripts/test-class-brick-hosted-preview.mjs.
