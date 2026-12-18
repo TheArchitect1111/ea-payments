@@ -18,3 +18,7 @@ Run: node scripts/class-brick-local/test-portal-workspace-integration.mjs
 Tested Git blob IDs: portal-workspace.mjs d6b68a4ffbd22b0f6aeb1cbe36606629b58e62ce; test script cf24c3dfb4a79958b1c43cbfd3395264fb0cc547.
 
 Hosted blocker: connected Vercel API denied environment-variable metadata access (403, request iad1:iad1:iad1:sfo1::bnc4c-1797628272599-9393b1650229). No authenticated Vercel CLI is installed in the current workspace. Runtime login remains disabled; administrator must securely provision only the dedicated role and branch-scoped preview credentials. Do not reconfigure existing Mastery credentials, production variables or access controls.
+
+## Protected lesson authoring and access
+
+Instructor and organization admin can write plain-text course lessons in their authorized scope. Publishing via the hosted workspace requires content for every lesson. An active student may open a published lesson and self-report completion only after opening its content. This is not assessment evidence. Pending/revoked or other-tenant students cannot retrieve the lesson. Published content is immutable in this version. Existing approved course catalog is not a complete lesson curriculum; no real content was invented or seeded. 18 synthetic domain assertions passed (actual SQL/browser checks still outstanding). Run node scripts/test-class-brick-lessons.mjs. Hosted integration and rendering unverified until credentials are configured.
