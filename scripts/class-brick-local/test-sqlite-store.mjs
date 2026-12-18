@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openSyntheticClassStore } from './sqlite-store.mjs';
+const dir=mkdtempSync(join(tmpdir(),'class-brick-'));
+const file=join(dir,'class.db'), backup=join(dir,'backup.db');
+const a={organizationId:'recSyntheticAlpha',portalSlug:'synthetic-alpha'},b={organizationId:'recSyntheticBeta',portalSlug:'synthetic-beta'};
+let store,second,restored,n=0;
+const check=(v,m)=>{assert.ok(v,m);n++};
+const rejects=(f)=>{assert.throws(f);n++};
+try {
+  store=openSyntheticClassStore(file);store.provision(a);store.provision(b);
+  check(store.read(a).revision===0,'initial revision');
+  rejects(()=>store.provision(a));
+  rejects(()=>store.provision({organizationId:'recRealTenant',portalSlug:'real'}));
+  check(store.read({...a,portalSlug:b.portalSlug})===null,'wrong slug denied');
+  const one=store.read(a);one.state.courses.push({id:'course-one'});
+  check(store.compareAndSwap(a,0,one.state),'first commit');
+  check(!store.compareAndSwap(a,0,one.state),'stale revision rejected');
+  rejects(()=>store.compareAndSwap(a,1,{...one.state,organizationId:b.organizationId}));
+  check(store.read(b).state.courses.length===0,'tenant data isolated');
+  second=openSyntheticClassStore(file);
+  const x=store.read(a),y=second.read(a);x.state.courses.push({id:'course-two'});y.state.courses.push({id:'course-three'});
+  check(store.compareAndSwap(a,x.revision,x.state),'first writer wins');
+  check(!second.compareAndSwap(a,y.revision,y.state),'second writer stale');
+  const retry=second.read(a);retry.state.courses.push({id:'course-three'});
+  check(second.compareAndSwap(a,retry.revision,retry.state),'retry preserves first write');
+  check(store.read(a).state.courses.length===3,'no lost update');
+  store.backup(backup);second.close();second=undefined;store.close();store=undefined;
+  store=openSyntheticClassStore(file);
+  check(store.read(a).revision===3,'revision persisted after reopen');
+  check(store.read(a).state.courses.length===3,'data persisted after reopen');
+  restored=openSyntheticClassStore(backup);
+  check(restored.read(a).state.courses.length===3,'backup restored');
+  check(restored.read(b).state.courses.length===0,'restored tenant isolation');
+  console.log(JSON.stringify({status:'PASS',assertions:n,engine:'Node SQLite',scope:'synthetic local database only'}));
+} finally {restored?.close();second?.close();store?.close();rmSync(dir,{recursive:true,force:true});}
