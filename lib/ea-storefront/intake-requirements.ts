@@ -31,7 +31,7 @@ export function intakeRequirements(slug:string) {
 }
 export function missingIntake(slug:string, answers:string[], assets:Pick<IntakeAsset,'mime'|'category'>[], permission:boolean) {
  const spec=intakeRequirements(slug); if(!spec) return ['Select a valid offering.'];
- const missing=spec.questions.flatMap((q,i)=> typeof answers[i]!=='string'||answers[i].trim().length<3 ? [q] : []);
+ const missing:string[]=spec.questions.flatMap((q,i)=> typeof answers[i]!=='string'||answers[i].trim().length<3 ? [q] : []);
  const images=assets.filter(a=>a.mime==='image/jpeg'||a.mime==='image/png').length;
  if(images<spec.minImages) missing.push(`Add ${spec.minImages} authorized photograph(s).`);
  if(assets.length&&!permission) missing.push('Confirm permission to use the attached materials.');

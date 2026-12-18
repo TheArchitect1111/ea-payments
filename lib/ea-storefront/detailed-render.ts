@@ -106,7 +106,7 @@ async function memoryBook(d:DetailedDraft,sources:DetailedSource[]){
 async function headshots(d:DetailedDraft,sources:DetailedSource[]){
  if(sources.some(s=>s.meta.category!=='portrait'||!imageMime(s.meta.mime)))fail('Select authorized portrait photographs only.');
  const size=d.answers[0].match(/\b(\d{3,4})\s*[x×]\s*(\d{3,4})\b/i);
- if(!size)fail('Enter exact output dimensions such as 600 x 800 in the first answer.');
+ if(!size)return fail('Enter exact output dimensions such as 600 x 800 in the first answer.');
  const width=Number(size[1]),height=Number(size[2]);
  if(width<320||height<320||width>2400||height>2400)fail('Choose dimensions from 320 to 2400 pixels.');
  if(d.answers[1].trim().toLowerCase()!=='keep original wardrobe and background')fail('This proof preserves original wardrobe and background. Enter that preference exactly; other styling is not supported yet.');
