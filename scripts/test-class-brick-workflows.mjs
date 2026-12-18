@@ -1,0 +1,40 @@
+import { prepareIntake, draftCommercialQuote, summarizeOutcomeEvidence, createOptimisticTransaction } from '../lib/class-brick/workflows.mjs';
+async function checkWorkflowFunctions(f) {
+  let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++};
+  async function rejects(fn){let denied=false;try{await fn()}catch{denied=true}check(denied,"Expected rejection")}
+  const i={kind:"individual",consent:true,name:"Synthetic",email:"LEARNER@EXAMPLE.TEST",courseIds:["a"],goals:"Learn",delivery:"virtual"};
+  check(f.prepareIntake(i,["a"]).email==="learner@example.test","normalized email");
+  await rejects(()=>f.prepareIntake({...i,consent:false},["a"]));
+  await rejects(()=>f.prepareIntake({...i,courseIds:["foreign"]},["a"]));
+  await rejects(()=>f.prepareIntake({...i,ssn:"synthetic"},["a"]));
+  await rejects(()=>f.prepareIntake({...i,courseIds:[]},["a"]));
+  const org={...i,kind:"institutional",courseIds:[],organization:"Example organization",participants:25,audience:"Staff"};
+  check(f.prepareIntake(org,["a"]).reviewRequired,"institutional approval gate");
+  await rejects(()=>f.prepareIntake({...org,participants:0},["a"]));
+  const config={status:"approved",version:"synthetic-v1",offers:[{id:"synthetic",status:"approved",currency:"usd",unitAmount:100,maxQuantity:25}]};
+  check(f.draftCommercialQuote(config,{offerId:"synthetic",quantity:2}).subtotal===200,"quote calculation");
+  check(f.draftCommercialQuote(config,{offerId:"synthetic",quantity:2}).paymentEnabled===false,"no payment");
+  await rejects(()=>f.draftCommercialQuote({...config,status:"draft"},{offerId:"synthetic",quantity:2}));
+  await rejects(()=>f.draftCommercialQuote(config,{offerId:"synthetic",quantity:26}));
+  await rejects(()=>f.draftCommercialQuote(config,{offerId:"foreign",quantity:1}));
+  const e={recordId:"e1",category:"demonstrated-knowledge",period:"baseline",metric:"quiz",unit:"percent",value:50,sourceRef:"synthetic-fixture",provenance:"synthetic"};
+  const result=f.summarizeOutcomeEvidence([e,{...e,recordId:"e2",value:80},{...e,recordId:"e3",period:"post-class",value:90},{...e,recordId:"e4",provenance:"observed",value:30}]);
+  check(result.recordCount===4&&result.groups.length===3&&result.groups[0].mean===65,"separate groups");
+  check(result.containsSynthetic,"synthetic flag");
+  await rejects(()=>f.summarizeOutcomeEvidence([e,e]));
+  await rejects(()=>f.summarizeOutcomeEvidence([{...e,value:101}]));
+  check(f.summarizeOutcomeEvidence([]).groups.length===0,"no invented evidence");
+  const t={organizationId:"recTest",portalSlug:"test"};
+  let saved={revision:0,state:{...t,version:1,courses:[],enrollments:[]}},conflicts=0;
+  const tx=f.createOptimisticTransaction({read:async()=>JSON.parse(JSON.stringify(saved)),compareAndSwap:async(_scope,rev,state)=>{if(saved.revision!==rev){conflicts++;return false}saved={revision:rev+1,state:JSON.parse(JSON.stringify(state))};return true}});
+  await Promise.all([tx(t,s=>{s.courses.push({id:"a"});return "a"}),tx(t,s=>{s.courses.push({id:"b"});return "b"})]);
+  check(saved.revision===2&&saved.state.courses.length===2&&conflicts>=1,"concurrent updates retained");
+  await rejects(()=>tx(t,s=>{s.organizationId="recForeign"}));
+  check(saved.state.organizationId===t.organizationId,"tenant unchanged");
+  await rejects(()=>tx({...t,organizationId:"recForeign"},s=>s.courses));
+  const stuck=f.createOptimisticTransaction({read:async()=>saved,compareAndSwap:async()=>false,maxAttempts:2});
+  await rejects(()=>stuck(t,s=>s.courses.push({id:"c"})));
+  check(saved.state.courses.length===2,"failed transaction leaves state intact");
+  return n;
+}
+console.log('Class Brick workflow checks passed:', await checkWorkflowFunctions({prepareIntake,draftCommercialQuote,summarizeOutcomeEvidence,createOptimisticTransaction}));
