@@ -1,0 +1,41 @@
+import { createLearningDelivery } from '../lib/class-brick/learning-delivery.mjs';
+async function checkDelivery(create){
+  const t={organizationId:"recSyntheticAcademy",portalSlug:"synthetic-academy"},b={organizationId:"recSyntheticOther",portalSlug:"synthetic-other"};
+  let s={...t,version:1,courses:[{id:"course1",title:"Synthetic course",instructorId:"t1",published:true,lessonIds:["a","b"]}],enrollments:[{studentId:"s1",courseId:"course1",status:"pending",completed:[]}]};
+  const actors={teacher:{...t,actorId:"t1",active:true,role:"instructor"},otherTeacher:{...t,actorId:"t2",active:true,role:"instructor"},student:{...t,actorId:"s1",active:true,role:"student"},otherStudent:{...t,actorId:"s2",active:true,role:"student"},foreign:{...b,actorId:"s1",active:true,role:"student"}};
+  const d=create({tenant:t,authenticate:async x=>actors[x],transact:async(_scope,op)=>{const next=JSON.parse(JSON.stringify(s));const r=await op(next);s=next;return r},clock:()=>"2026-12-18T20:00:00.000Z"});
+  const input={courseId:"course1",version:"v1",instructorName:"Synthetic instructor",overview:"Synthetic lesson",objectives:["Learn one concept"],schedule:"Synthetic schedule",requiredMaterials:"None",technicalRequirements:"Browser",supportInstructions:"Contact instructor",policyVersion:"draft-fixture",assessmentIds:["quiz"],passingPercent:80};
+  let count=0;const ok=(v,m)=>{if(!v)throw Error(m);count++};async function deny(fn){let denied=false;try{await fn()}catch{denied=true}ok(denied,"Expected denial")}
+  await deny(()=>d.configure("student",input));
+  await deny(()=>d.configure("otherTeacher",input));
+  await deny(()=>d.configure("teacher",{...input,passingPercent:0}));
+  ok((await d.configure("teacher",input)).version==="v1","policy");
+  await deny(()=>d.configure("teacher",input));
+  await deny(()=>d.welcomeKit("student","course1"));
+  await deny(()=>d.recordAssessment("teacher",{courseId:"course1",studentId:"s1",assessmentId:"quiz",score:90,evidenceId:"ev1"}));
+  s.enrollments[0].status="active";
+  ok((await d.welcomeKit("student","course1")).deliveryStatus==="prepared-not-sent","welcome");
+  await deny(()=>d.welcomeKit("foreign","course1"));
+  await deny(()=>d.welcomeKit("otherStudent","course1"));
+  await deny(()=>d.issueCertificate("student","course1"));
+  s.enrollments[0].completed=["a","b"];
+  await deny(()=>d.issueCertificate("student","course1"));
+  const score={courseId:"course1",studentId:"s1",assessmentId:"quiz",score:70,evidenceId:"ev1"};
+  await deny(()=>d.recordAssessment("student",score));
+  await deny(()=>d.recordAssessment("otherTeacher",score));
+  ok(!(await d.recordAssessment("teacher",score)).replayed,"record assessment");
+  ok((await d.recordAssessment("teacher",score)).replayed,"idempotent");
+  await deny(()=>d.recordAssessment("teacher",{...score,score:90}));
+  await deny(()=>d.issueCertificate("student","course1"));
+  await d.recordAssessment("teacher",{...score,score:95,evidenceId:"ev2"});
+  const cert=await d.issueCertificate("student","course1");ok(cert.accredited===false&&cert.kind==="certificate-of-completion"&&!cert.replayed,"completion certificate");
+  ok((await d.issueCertificate("student","course1")).replayed,"certificate replay");
+  ok((await d.ownCertificate("student","course1")).studentId==="s1","own certificate");
+  await deny(()=>d.ownCertificate("otherStudent","course1"));
+  await deny(()=>d.recordAssessment("teacher",{...score,score:20,evidenceId:"ev3"}));
+  s.enrollments[0].status="revoked";
+  await deny(()=>d.ownCertificate("student","course1"));
+  await deny(()=>d.issueCertificate("student","course1"));
+  return count;
+}
+console.log('Class Brick learning delivery checks passed:',await checkDelivery(createLearningDelivery));
