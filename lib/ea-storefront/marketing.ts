@@ -2,7 +2,10 @@
 export function marketingPreview() {
   return process.env.VERCEL_ENV === 'preview' &&
     process.env.VERCEL_TARGET_ENV !== 'production' &&
-    process.env.VERCEL_GIT_COMMIT_REF === 'ea/final-storefront-launch-20261219';
+    [
+      'ea/final-storefront-launch-20261219',
+      'ea/stack-integration-repair-20261219'
+    ].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '');
 }
 
 export async function marketingEnabled() {
