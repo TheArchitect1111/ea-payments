@@ -4,7 +4,9 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import {
   canonicalReviewJson,
   createMarketingReviewerRegistration,
+  isMarketingReleaseApprovalRequired,
   loadTrustedMarketingReviewers,
+  requireMarketingCandidateBinding,
   validateEACPReleaseBinding,
   verifyCandidateBoundMarketingApproval,
 } from '../lib/eacp-marketing-review.mjs';
@@ -89,6 +91,21 @@ test('registered independent reviewer signs the exact candidate and deployment',
   assert.equal(result.publicKeyFingerprint, registeredReviewers[0].publicKeyFingerprint);
   assert.match(result.statementSha256, /^[a-f0-9]{64}$/);
   assert.match(result.signatureSha256, /^[a-f0-9]{64}$/);
+});
+
+test('marketing release intent remains gated when candidate pins are omitted', () => {
+  const unboundMarketingLaunch = {
+    client: 'Efficiency Architects',
+    goal: 'Launch the certified public marketing website',
+    deliverable: 'Public marketing website',
+    notes: 'Candidate-bound independent EA Guard review.',
+  };
+  assert.equal(isMarketingReleaseApprovalRequired(unboundMarketingLaunch), true);
+  assert.throws(() => requireMarketingCandidateBinding(unboundMarketingLaunch), error =>
+    error.code === 'EACP_MARKETING_CANDIDATE_BINDING_REQUIRED');
+  assert.equal(isMarketingReleaseApprovalRequired({
+    goal: 'Build a private training application', deliverable: 'Application', notes: 'Internal workflow',
+  }), false);
 });
 
 test('missing signature is rejected', () => {
