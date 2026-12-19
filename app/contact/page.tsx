@@ -1,3 +1,5 @@
+import { getStorefrontProduct } from '@/lib/ea-storefront/catalog';
+import { marketingEnabled } from '@/lib/ea-storefront/marketing';
 import Link from 'next/link';
 import ContactForm from './ContactForm';
 import '../landing.css';
@@ -7,7 +9,9 @@ export const metadata = {
   description: 'Contact Efficiency Architects for a discovery conversation, assessment support, or partnership inquiry.',
 };
 
-export default function ContactPage() {
+export default async function ContactPage({searchParams}:{searchParams:Promise<{offering?:string}>}) {
+  const slug = (await searchParams).offering;
+  const product = typeof slug === 'string' && await marketingEnabled() ? getStorefrontProduct(slug) : null;
   return (
     <main className="pl-site pl-contact-page">
       <header className="pl-nav pl-nav-light">
@@ -22,11 +26,10 @@ export default function ContactPage() {
         <p className="pl-kicker">Contact Us</p>
         <h1>Start with a conversation.</h1>
         <p className="pl-contact-lead">
-          Whether you are ready for an Operational MRI&trade;, exploring a discovery call, or simply need clarity on
-          next steps, we are here to help.
+          {product ? <>Tell us your goals for <strong>{product.title}</strong>. Leave out sensitive information and private files. <Link href={'/ea-storefront/product/'+product.slug}>Back to details</Link></> : 'Tell us what you want to accomplish and how we can help.'}
         </p>
         <div className="pl-contact-grid">
-          <ContactForm />
+          <ContactForm key={product?.slug} offering={product?.title} />
           <aside className="pl-contact-aside">
             <h2>Other ways to connect</h2>
             <ul>
