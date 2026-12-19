@@ -64,3 +64,7 @@ For production checks covered by `config/ea-scrapling-manifest.json`, use the pi
 
 See `SCRAPLING-INTEGRATION.md` for the operational contract.
 <!-- SCRAPLING:END -->
+
+## EA Stack First v1
+
+Before EA work, read docs/ea-stack-v1.md and retrieve the index at the same commit. Define an observable outcome, query defaultCapabilityRegistry.discoverStack with authorized project artifacts, and record the selected resources and prior strategy gaps. Reuse, enhance, integrate, then build. Block acceptance without independent rendered evidence at 9/10 or better and all existing governance gates.

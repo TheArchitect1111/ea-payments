@@ -57,7 +57,7 @@ const passed = evaluateExecutionContract(contract, [
 ]);
 assert.equal(passed.status, 'passed');
 assert.equal(passed.deliveryAllowed, true);
-assert.equal(executionContractAllowsDelivery(contract, passed), true);
+assert.equal(executionContractAllowsDelivery(contract, passed), false);
 
 const fakeBuilder = {
   id: 'fake',
@@ -73,11 +73,12 @@ const fakeBuilder = {
 };
 
 const wrapped = wrapBuilderWithExecutionContract(fakeBuilder);
-const result = wrapped.build(workOrder, {}, '2026-08-22T10:00:00.000Z');
+assert.throws(()=>wrapped.build(workOrder,{}),/Unregistered builder/);
+const result = wrapBuilderWithExecutionContract({...fakeBuilder,id:'website'}).build(workOrder, {}, '2026-08-22T10:00:00.000Z');
 assert.equal(result.ok, true);
 assert.equal(result.deliveryBlocked, true);
-assert.equal(result.deliveryBlockReason, 'execution_verification_pending');
-assert.equal(result.reviewGates.length, 1);
+assert.equal(result.deliveryBlockReason, 'mandatory_build_verification_pending');
+assert.equal(result.reviewGates.length, 3);
 assert.equal(result.reviewGates[0].gateId, 'execution-verification');
 assert.equal(result.reviewGates[0].required, true);
 assert.equal(result.reviewGates[0].status, 'pending');

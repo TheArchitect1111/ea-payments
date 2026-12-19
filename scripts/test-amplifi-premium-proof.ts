@@ -17,20 +17,27 @@ const cases = [
 
 for (const sample of cases) {
   const verdict = premiumJury(sample.text,{brandTerms:sample.terms,platform:'instagram'});
-  assert.equal(verdict.passed,true,`${sample.id} premium sample failed: ${verdict.score.violations.join(', ')}`);
-  assert.ok(verdict.score.payForIt>=8.5,`${sample.id} missed Pay-For-It threshold`);
-  assert.ok(verdict.score.specificity>=7.5,`${sample.id} missed specificity`);
+  console.log(sample.id, verdict.score.overall, verdict.score.payForIt, verdict.passed);
+  assert.equal(verdict.threshold,9);
+  assert.equal(verdict.passed,false,sample.id+' requires fresh evidence for promotion');
+  assert.equal(verdict.passed,verdict.verdict==='approval-eligible');
+  if(verdict.score.overall<9||verdict.score.payForIt<9)assert.equal(verdict.passed,false);
 }
 
+const strong=premiumJury('Which clay would you choose? Before Saturday, try a sample at Cedar Studio. Six seats remain for our morning pottery workshop.',{threshold:7,brandTerms:['Cedar Studio','clay','Saturday','pottery','workshop','morning']});
+assert.equal(strong.threshold,9);
+assert.equal(strong.passed,true);
 const generic='Unlock your potential and elevate your business with our seamless game-changing solution. Learn more today.';
 const genericScore=scorePremiumWriting(generic,['business'],'instagram');
 assert.ok(genericScore.violations.includes('generic-ai-language'),'Generic AI language was not rejected.');
 assert.ok(!premiumJury(generic,{brandTerms:['business'],platform:'instagram'}).passed,'Generic content incorrectly passed the jury.');
 
 const premiumVisual=evaluatePremiumVisual({conceptStrength:9,originality:8.8,brandSpecificity:9,visualImpact:9.2,composition:9,typography:8.8,realism:9.1,platformFit:9,technicalQuality:9.2,payForIt:9});
-assert.equal(premiumVisual.passed,true,'Premium visual should pass.');
+assert.equal(premiumVisual.passed,false,'Sub-nine dimensions cannot pass.');
+assert.equal(evaluatePremiumVisual({...premiumVisual.score, originality:9, typography:9}, 7).passed,true);
+assert.equal(evaluatePremiumVisual({...premiumVisual.score, originality:9, typography:9}, 7).threshold,9);
 const weakVisual=evaluatePremiumVisual({conceptStrength:6,originality:6,brandSpecificity:5,visualImpact:6,composition:6,typography:6,realism:6,platformFit:7,technicalQuality:7,payForIt:5});
 assert.equal(weakVisual.passed,false,'Weak visual incorrectly passed.');
 assert.ok(weakVisual.repairs.length>=5,'Weak visual did not produce repair guidance.');
 
-console.log(`Amplifi premium proof contract passed: ${cases.length}/10 sectors accepted; generic copy rejected; visual gate distinguishes premium from weak creative.`);
+console.log(`Amplifi premium proof contract passed: ${cases.length} historical samples evaluated; generic copy rejected; visual gate distinguishes premium from weak creative.`);

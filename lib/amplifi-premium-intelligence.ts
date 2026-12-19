@@ -53,8 +53,8 @@ export function buildPremiumIdeaTournament(input:{goal:string;audience:string;br
 }
 
 export function premiumJury(text:string,opts:{brandTerms?:string[];platform?:string;threshold?:number}={}){
- const threshold=opts.threshold??8.5;const score=scorePremiumWriting(text,opts.brandTerms||[],opts.platform||'instagram');
+ const threshold=Math.max(9,opts.threshold??9);const score=scorePremiumWriting(text,opts.brandTerms||[],opts.platform||'instagram');
  const jurors={creativeDirector:avg([score.originality,score.stopPower,score.payForIt]),brandEditor:avg([score.specificity,score.voice,score.brandFit]),socialEditor:avg([score.stopPower,score.engagement,score.platformFit]),audienceEditor:avg([score.engagement,score.value,score.clarity])};
- const hardFail=score.originality<7.5||score.specificity<7.5||score.stopPower<7.8||score.engagement<7.8||score.value<7.8||score.brandFit<7.5||score.payForIt<threshold||Object.values(jurors).some(x=>x<7.5);
- return{passed:!hardFail&&score.overall>=threshold,threshold,score,jurors,verdict:hardFail?'regenerate':'approval-eligible'};
+ const hardFail=score.violations.length>0||score.originality<7.5||score.specificity<7.5||score.stopPower<7.8||score.engagement<7.8||score.value<7.8||score.brandFit<7.5||score.payForIt<threshold||Object.values(jurors).some(x=>x<7.5);
+ return{passed:!hardFail&&score.overall>=threshold,threshold,score,jurors,verdict:(hardFail||!(score.overall>=threshold))?'regenerate':'approval-eligible'};
 }
