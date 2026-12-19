@@ -41,6 +41,7 @@
     "verify-airtable": "node scripts/verify-airtable-schema.mjs",
     "test:airtable-read-hardening": "node scripts/test-airtable-read-hardening.mjs",
     "verify:eacp": "node scripts/verify-eacp-readiness.mjs",
+    "test:eacp-marketing-review": "node --import tsx --test tests/eacp-marketing-review.test.mjs tests/eacp-marketing-approval-service.test.mjs",
     "verify:factory-launch": "node scripts/verify-factory-launch.mjs",
     "verify:os-taxonomy": "node scripts/verify-os-taxonomy.mjs",
     "test:factory-orchestrator": "node scripts/test-factory-orchestrator.mjs",
