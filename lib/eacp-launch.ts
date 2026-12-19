@@ -14,6 +14,11 @@ import {
   type SkinProjectType,
 } from './skin-factory';
 import { readEACPStore, updateEACPStore, type EACPStoreContext } from './eacp-store';
+import {
+  loadTrustedMarketingReviewers,
+  validateEACPReleaseBinding as validateReleaseBinding,
+  verifyCandidateBoundMarketingApproval,
+} from './eacp-marketing-review.mjs';
 
 export type EACPLaunchStatus =
   | 'draft'
@@ -40,7 +45,31 @@ export interface EACPLaunchInput {
   industry?: string;
   notes?: string;
   storefrontOrderId?: string;
+  releaseBinding?: EACPReleaseBindingInput;
 }
+
+export interface EACPReleaseBindingInput {
+  repository: string;
+  branch: string;
+  commitSha: string;
+  deploymentId: string;
+  deploymentUrl: string;
+}
+
+export interface EACPReleaseBinding extends EACPReleaseBindingInput {
+  preparedBy: string;
+}
+
+export type EACPVerifiedMarketingReview = {
+  statement: Record<string, unknown>;
+  signature: string;
+  statementSha256: string;
+  signatureSha256: string;
+  reviewerId: string;
+  keyId: string;
+  publicKeyFingerprint: string;
+  verifiedAt: string;
+};
 
 export interface EACPRepoRecommendation {
   id: string;
@@ -62,6 +91,8 @@ export interface EACPAuditEvent {
     | 'launch-created'
     | 'package-generated'
     | 'approval-requested'
+    | 'marketing-reviewer-registered'
+    | 'marketing-independent-review-verified'
     | 'approved'
     | 'rejected'
     | 'revision-requested'
@@ -90,6 +121,9 @@ export interface EACPApprovalRecord {
   reviewerName?: string;
   comments?: string;
   reviewAreas: string[];
+  independentReviewRequired?: boolean;
+  releaseBinding?: EACPReleaseBinding;
+  independentReview?: EACPVerifiedMarketingReview;
 }
 
 export interface EACPCodexHandoffRecord {
@@ -151,6 +185,8 @@ export interface EACPLaunchRecord {
   buildPackage: EACPBuildPackage;
   approvalRecord: EACPApprovalRecord;
   approvalQueue: EACPApprovalRecord;
+  releaseBinding?: EACPReleaseBinding;
+  independentReview?: EACPVerifiedMarketingReview;
   auditTrail: EACPAuditEvent[];
   codexHandoff?: EACPCodexHandoffRecord;
   deploymentPackage?: EACPDeploymentPackage;
@@ -195,7 +231,11 @@ export function parseEACPCommand(command: string): Partial<EACPLaunchInput> {
   return values;
 }
 
-export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPStoreContext): Promise<EACPLaunchRecord> {
+export async function createEACPLaunch(
+  input: EACPLaunchInput,
+  context?: EACPStoreContext,
+  actorEmail?: string,
+): Promise<EACPLaunchRecord> {
 
   const orderId = input.storefrontOrderId;
 
@@ -216,6 +256,23 @@ export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPSto
   }
 
   const normalized = normalizeLaunchInput(input);
+  let releaseBinding: EACPReleaseBinding | undefined;
+  if (input.releaseBinding) {
+    const invalidBindingFields = validateEACPReleaseBinding(input.releaseBinding);
+    const preparedBy = actorEmail?.trim().toLowerCase() || context?.actor.email.trim().toLowerCase() || '';
+    if (invalidBindingFields.length || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(preparedBy)) {
+      throw new TypeError('A valid candidate binding and authenticated creator identity are required.');
+    }
+    const deployment = new URL(input.releaseBinding.deploymentUrl);
+    releaseBinding = {
+      repository: input.releaseBinding.repository.trim(),
+      branch: input.releaseBinding.branch.trim(),
+      commitSha: input.releaseBinding.commitSha.toLowerCase(),
+      deploymentId: input.releaseBinding.deploymentId.trim(),
+      deploymentUrl: deployment.toString().replace(/\/$/, ''),
+      preparedBy,
+    };
+  }
   const timestamp = new Date().toISOString();
   const id = createLaunchId();
   const protocolLibrary = await getProtocolLibraryFromGitHub();
@@ -275,7 +332,11 @@ export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPSto
     status: 'queued',
     href: '/admin/ea-factory/approvals',
     queuedAt: timestamp,
-    reviewAreas: ['Executive Summary', 'Transformation Story', 'Project Brief', 'Skin Brief', 'Repo Recommendations', 'Codex Build Prompt'],
+    reviewAreas: [
+      'Executive Summary', 'Transformation Story', 'Project Brief', 'Skin Brief', 'Repo Recommendations', 'Codex Build Prompt',
+      ...(releaseBinding ? ['Marketing source commit', 'Protected Preview deployment', 'Inquiry receipt', 'Checkout and live-payment scope'] : []),
+    ],
+    ...(releaseBinding ? { independentReviewRequired: true, releaseBinding } : {}),
   };
 
   const auditTrail = [
@@ -304,6 +365,7 @@ export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPSto
     buildPackage,
     approvalRecord,
     approvalQueue: approvalRecord,
+    ...(releaseBinding ? { releaseBinding } : {}),
     auditTrail,
     links: {
       reviewPackage: `/admin/ea-factory/launches/${id}`,
@@ -323,6 +385,20 @@ export async function createEACPLaunch(input: EACPLaunchInput, context?: EACPSto
         launch=>launch.storefrontOrderId===orderId
       );
       if (existing) {
+        selectedRecord = existing;
+        return false;
+      }
+    }
+
+    if (releaseBinding) {
+      const existing = store.launches.find(launch => launch.releaseBinding?.deploymentId === releaseBinding?.deploymentId);
+      if (existing) {
+        if (existing.releaseBinding?.commitSha !== releaseBinding.commitSha ||
+            existing.releaseBinding?.repository !== releaseBinding.repository ||
+            existing.releaseBinding?.branch !== releaseBinding.branch ||
+            existing.releaseBinding?.deploymentUrl !== releaseBinding.deploymentUrl) {
+          throw new Error('This deployment is already bound to a different candidate.');
+        }
         selectedRecord = existing;
         return false;
       }
@@ -400,26 +476,60 @@ export async function reviewEACPRepos(launchId: string, input: RepoReviewInput, 
   return updated;
 }
 
-export async function decideEACPApproval(launchId: string, decision: EACPApprovalDecision, reviewerName: string, comments: string, context?: EACPStoreContext) {
+export async function decideEACPApproval(
+  launchId: string,
+  decision: EACPApprovalDecision,
+  reviewerName: string,
+  comments: string,
+  context?: EACPStoreContext,
+  authorization?: { actorEmail?: string; independentReview?: unknown },
+) {
   let updated: EACPLaunchRecord | undefined;
   await updateEACPStore((store) => {
     const launch = store.launches.find((item) => item.id === launchId);
     if (!launch) return false;
 
+    let verifiedReview: EACPVerifiedMarketingReview | undefined;
+    if (decision === 'approved' && launch.releaseBinding) {
+      verifiedReview = verifyCandidateBoundMarketingApproval({
+        launch,
+        attestation: authorization?.independentReview,
+        actorEmail: authorization?.actorEmail,
+        registeredReviewers: store.marketingReviewers ?? [],
+        trustedReviewers: loadTrustedMarketingReviewers(),
+      }) as EACPVerifiedMarketingReview;
+    }
+
     const now = new Date().toISOString();
     const approval = store.approvals.find((item) => item.launchId === launchId) ?? launch.approvalRecord;
+    const effectiveReviewerName = launch.releaseBinding
+      ? verifiedReview?.reviewerId ?? authorization?.actorEmail?.trim().toLowerCase() ?? reviewerName
+      : reviewerName;
     approval.status = decision;
     approval.decidedAt = now;
-    approval.reviewerName = reviewerName;
+    approval.reviewerName = effectiveReviewerName;
     approval.comments = comments;
+    if (launch.releaseBinding) approval.independentReviewRequired = true;
+    if (verifiedReview) approval.independentReview = verifiedReview;
 
     launch.approvalRecord = approval;
     launch.approvalQueue = approval;
+    if (verifiedReview) launch.independentReview = verifiedReview;
     launch.status = decision === 'approved' ? 'approved' : decision;
     launch.updatedAt = now;
     const auditEvents = [
-      audit(launch.id, decision, statusLabel(decision), comments || `Launch ${statusLabel(decision).toLowerCase()}.`, reviewerName),
+      audit(launch.id, decision, statusLabel(decision), comments || `Launch ${statusLabel(decision).toLowerCase()}.`, effectiveReviewerName),
     ];
+
+    if (verifiedReview) {
+      auditEvents.push(audit(
+        launch.id,
+        'marketing-independent-review-verified',
+        'Independent marketing review verified',
+        `Verified signed review ${verifiedReview.statementSha256} for the bound candidate and deployment.`,
+        verifiedReview.reviewerId,
+      ));
+    }
 
     if (decision === 'approved') {
       const handoff = createCodexHandoff(launch);
@@ -480,6 +590,10 @@ export function validateEACPLaunchInput(input: Partial<EACPLaunchInput>) {
   return missing;
 }
 
+export function validateEACPReleaseBinding(binding: Partial<EACPReleaseBindingInput>) {
+  return validateReleaseBinding(binding) as string[];
+}
+
 export function friendlyLaunchCorrection(missing: string[]) {
   return `I need ${missing.join(', ')} before I can launch EACP. Try: EACP Client: Bob Rumball Centre Goal: Training Transformation Deliverable: Website + Portal + Learning Hub Notes: Convert videos, SOPs, policies, and PowerPoints into modular learning.`;
 }
@@ -523,7 +637,7 @@ export function statusLabel(status: string) {
   return status.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
 }
 
-function normalizeLaunchInput(input: EACPLaunchInput): Required<Omit<EACPLaunchInput, 'storefrontOrderId'>> {
+function normalizeLaunchInput(input: EACPLaunchInput): Required<Omit<EACPLaunchInput, 'storefrontOrderId' | 'releaseBinding'>> {
   const partial = {
     client: input.client.trim(),
     goal: input.goal.trim(),
@@ -544,7 +658,7 @@ function inferIndustry(input: EACPLaunchInput) {
   return 'General';
 }
 
-function selectProtocols(protocols: EAFactoryProtocol[], input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>) {
+function selectProtocols(protocols: EAFactoryProtocol[], input: Required<Omit<EACPLaunchInput, 'storefrontOrderId' | 'releaseBinding'>>) {
   const blob = `${input.goal} ${input.deliverable} ${input.industry} ${input.notes}`.toLowerCase();
   const desired = new Set(['master', 'skin']);
 
@@ -574,7 +688,7 @@ function selectProtocols(protocols: EAFactoryProtocol[], input: Required<Omit<EA
   return unique.size > 0 ? Array.from(unique.values()) : fallback;
 }
 
-function recommendRepositories(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>, protocolNames: string[]): EACPRepoRecommendation[] {
+function recommendRepositories(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId' | 'releaseBinding'>>, protocolNames: string[]): EACPRepoRecommendation[] {
   const query = `${input.industry} ${input.goal} ${input.deliverable} ${input.notes}`;
   const matches = searchRepositories(query);
   const candidates = matches.length > 0 ? matches : searchRepositories('', '', false, true);
@@ -620,7 +734,7 @@ function protocolOverlap(repoProtocols: string[], selectedProtocols: string[]) {
   return repoProtocols.filter((protocol) => selected.some((item) => item.includes(protocol.toLowerCase()) || protocol.toLowerCase().includes(item))).length;
 }
 
-function normalizeChassisModules(projectModules: string[], input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>): ChassisModule[] {
+function normalizeChassisModules(projectModules: string[], input: Required<Omit<EACPLaunchInput, 'storefrontOrderId' | 'releaseBinding'>>): ChassisModule[] {
   const allowed = new Set<string>(CHASSIS_MODULE_OPTIONS);
   const modules = new Set<string>(['Navigation shell', 'Dashboard home', 'Update Hub', 'Search', 'Permissions & roles']);
   const blob = `${input.goal} ${input.deliverable} ${input.industry} ${input.notes}`.toLowerCase();
@@ -648,7 +762,7 @@ function normalizeProjectTypeLabel(deliverable: string) {
   return 'Website';
 }
 
-function normalizeSkinProjectType(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>): SkinProjectType {
+function normalizeSkinProjectType(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId' | 'releaseBinding'>>): SkinProjectType {
   const blob = `${input.deliverable} ${input.goal} ${input.industry}`.toLowerCase();
   if (blob.includes('training') || blob.includes('learning')) return 'training-experience';
   if (blob.includes('member')) return 'membership-experience';
@@ -661,7 +775,7 @@ function normalizeSkinProjectType(input: Required<Omit<EACPLaunchInput, 'storefr
   return 'website';
 }
 
-function desiredEmotion(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>) {
+function desiredEmotion(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId' | 'releaseBinding'>>) {
   const blob = `${input.goal} ${input.industry}`.toLowerCase();
   if (blob.includes('training')) return 'confidence';
   if (blob.includes('growth')) return 'momentum';
@@ -670,7 +784,7 @@ function desiredEmotion(input: Required<Omit<EACPLaunchInput, 'storefrontOrderId
 }
 
 function buildCodexBuildPrompt(
-  input: Required<Omit<EACPLaunchInput, 'storefrontOrderId'>>,
+  input: Required<Omit<EACPLaunchInput, 'storefrontOrderId' | 'releaseBinding'>>,
   protocolNames: string[],
   projectBrief: EAFactoryProjectBrief,
   skinBrief: SkinBriefRecord,
