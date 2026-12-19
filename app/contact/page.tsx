@@ -16,6 +16,7 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
     <main className="pl-site pl-contact-page">
       <header className="pl-nav pl-nav-light">
         <Link href="/" className="pl-brand" aria-label="Efficiency Architects home">
+          <img src="/ea-logo.png" width={54} height={54} alt="" style={{borderRadius:0}} />
           <span>Efficiency Architects</span>
         </Link>
         <Link href="/assessment" className="pl-nav-link">
@@ -23,10 +24,10 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
         </Link>
       </header>
       <section className="pl-contact-shell">
-        <p className="pl-kicker">Contact Us</p>
+        <p className="pl-kicker" style={{color:'#24518c'}}>Contact Us</p>
         <h1>Start with a conversation.</h1>
         <p className="pl-contact-lead">
-          {product ? <>Tell us your goals for <strong>{product.title}</strong>. Leave out sensitive information and private files. <Link href={'/ea-storefront/product/'+product.slug}>Back to details</Link></> : 'Tell us what you want to accomplish and how we can help.'}
+          {product ? <>Tell us your goals for <strong>{product.title}</strong>. Leave out sensitive information and private files. <Link style={{textDecoration:'underline'}} href={'/ea-storefront/product/'+product.slug}>Back to details</Link></> : 'Tell us what you want to accomplish and how we can help.'}
         </p>
         <div className="pl-contact-grid">
           <ContactForm key={product?.slug} offering={product?.title} />

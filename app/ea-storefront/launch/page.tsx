@@ -46,11 +46,16 @@ export default async function LaunchPreview() {
         .ea-public-launch .hero-visual{width:100%;height:100%;min-height:490px;position:relative;overflow:hidden}
         .ea-public-launch .hero-visual img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}
         .ea-public-launch .hero-visual img{object-fit:contain}
+        .ea-public-launch h1,.ea-public-launch h2,.ea-public-launch h3{font-weight:750}
+        .ea-public-launch .hero .lead{margin-bottom:16px}
+        .ea-public-launch .hero .small,.ea-public-launch .tile .small{margin-top:12px}
+        .ea-public-launch .tile h3{margin-bottom:10px}
+        .ea-public-launch footer a:not(.cta){text-decoration:underline}
         .ea-public-launch .hero h1 span{display:block;color:#1858ba}
         .ea-public-launch :focus-visible{outline:3px solid #973b00;outline-offset:4px}
         .ea-public-launch .nav img{object-fit:contain;width:76px;height:76px}
         .ea-public-launch .brand{display:flex;align-items:center;gap:12px;font-weight:750;text-decoration:none;font-size:17px}
-        @media(max-width:700px){.ea-public-launch .hero-layout{display:flex;flex-direction:column;width:100%;min-height:0}.ea-public-launch .hero-visual{order:-1;min-height:0;aspect-ratio:2/1}.ea-public-launch .hero-copy{padding:14px 20px 34px;width:100%}.ea-public-launch .hero-copy h1{font-size:clamp(36px,10vw,52px)}.ea-public-launch .hero .lead{font-size:17px}.ea-public-launch .hero .cta{width:100%}.ea-public-launch .brand{font-size:14px}}
+        @media(max-width:700px){.ea-public-launch .hero-layout{display:flex;flex-direction:column;width:100%;min-height:0}.ea-public-launch .hero-visual{order:-1;min-height:0;aspect-ratio:1024/614}.ea-public-launch .hero-copy{padding:14px 20px 34px;width:100%}.ea-public-launch .hero-copy h1{font-size:clamp(36px,10vw,52px)}.ea-public-launch .hero .lead{font-size:17px}.ea-public-launch .hero .cta{width:100%}.ea-public-launch .brand{font-size:14px}}
         .ea-public-launch h1{font-size:clamp(38px,6vw,72px);letter-spacing:-.055em;line-height:1.05;margin:12px 0 20px;max-width:800px}
         .ea-public-launch h2{font-size:clamp(28px,4vw,42px);line-height:1.15;letter-spacing:-.04em;margin:0 0 12px}
         .ea-public-launch h3{font-size:22px;line-height:1.25;margin:0 0 10px}

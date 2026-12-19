@@ -13,7 +13,11 @@ for(const slug of slugs){
  const blank=spec.questions.map(()=> '');
  assert.ok(missingIntake(slug,blank,[],false).length>=spec.questions.length,slug);
  const answered=spec.questions.map((_,i)=>'Synthetic detailed answer '+i);
- const photos=Array.from({length:spec.minImages},()=>({mime:'image/jpeg',category:'photo'}));
+ const category=['headshots','media-kit'].includes(slug)?'portrait':'photo';
+ const photos=Array.from({length:spec.minImages},()=>({mime:'image/jpeg',category}));
+ if(spec.minImages)for(const other of ['logo','source document']){
+  assert.ok(missingIntake(slug,answered,photos.map(p=>({...p,category:other})),true).length,slug);
+ }
  assert.deepEqual(missingIntake(slug,answered,photos,true),[],slug);
  if(spec.minImages)assert.ok(missingIntake(slug,answered,[],true).length,slug);
  assert.ok(missingIntake(slug,answered,[{mime:'image/jpeg',category:'photo'}],false).length,slug);
