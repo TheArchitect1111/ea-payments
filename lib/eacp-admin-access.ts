@@ -15,7 +15,7 @@ import {
 } from '@/lib/factory-preview-master-admin';
 
 type EACPAdminAccess =
-  | { ok: true; context?: EACPStoreContext }
+  | { ok: true; context?: EACPStoreContext; actorEmail: string }
   | { ok: false; status: number; error: string };
 
 export async function requireEACPAdminAction(request: NextRequest): Promise<EACPAdminAccess> {
@@ -24,6 +24,7 @@ export async function requireEACPAdminAction(request: NextRequest): Promise<EACP
     if (!preview.ok) return preview;
     return {
       ok: true,
+      actorEmail: preview.scope.actor.email.trim().toLowerCase(),
       context: {
         organizationId: preview.scope.previewOrganizationId,
         actor: { email: preview.scope.actor.email },
@@ -34,7 +35,11 @@ export async function requireEACPAdminAction(request: NextRequest): Promise<EACP
   const auth = await requireAdminActionFromRequest(request, 'admin:manage');
   if (!auth.ok) return auth;
   try {
-    return { ok: true, context: eacpStoreContextForAdmin(auth.user) };
+    return {
+      ok: true,
+      actorEmail: auth.user.email?.trim().toLowerCase() ?? '',
+      context: eacpStoreContextForAdmin(auth.user),
+    };
   } catch (error) {
     if (error instanceof EACPPreviewContextRequiredError) {
       return { ok: false, status: error.status, error: error.message };
