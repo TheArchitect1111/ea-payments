@@ -3,7 +3,6 @@ import { marketingEnabled } from '@/lib/ea-storefront/marketing';
 import Link from 'next/link';
 import ContactForm from './ContactForm';
 import { buildStudioPlan } from '@/lib/studio/production';
-import { marketingPreview } from '@/lib/ea-storefront/marketing';
 import './premium-contact.css';
 
 export const metadata = {
@@ -13,8 +12,9 @@ export const metadata = {
 
 export default async function ContactPage({searchParams}:{searchParams:Promise<{offering?:string}>}) {
   const slug = (await searchParams).offering;
-  const product = typeof slug === 'string' && await marketingEnabled() ? getStorefrontProduct(slug) : null;
-  if (marketingPreview()) {
+  const marketing = await marketingEnabled();
+  const product = typeof slug === 'string' && marketing ? getStorefrontProduct(slug) : null;
+  if (marketing) {
     // Draft composition: existing approved storefront assets and Studio plan.
     // READY_TO_RENDER is not approval or independent premium certification.
     const assets = [
