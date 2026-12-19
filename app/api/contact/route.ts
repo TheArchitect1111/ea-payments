@@ -21,6 +21,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Name, email, and message are required.' }, { status: 400 });
     }
 
+    if (name.length > 160 || organization.length > 200 || message.length > 4000 ||
+        email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        /[\r\n]/.test(name + organization + intent) || intent.length > 100) {
+      return NextResponse.json({error:'Check the contact details and message length.'},{status:400});
+    }
     const result = await sendInternalNotification({
       subject: `Website contact — ${name}`,
       title: 'New contact request',
@@ -35,7 +40,7 @@ export async function POST(request: Request) {
     });
 
     if (!result.ok) {
-      return NextResponse.json({ error: result.error ?? 'Unable to send message.' }, { status: 502 });
+      return NextResponse.json({ error: 'Unable to send message. Please email us directly.' }, { status: 502 });
     }
 
     return NextResponse.json({ ok: true });
