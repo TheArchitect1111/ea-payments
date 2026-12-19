@@ -2,7 +2,7 @@ import { getStorefrontProduct } from '@/lib/ea-storefront/catalog';
 import { marketingEnabled } from '@/lib/ea-storefront/marketing';
 import Link from 'next/link';
 import ContactForm from './ContactForm';
-import '../landing.css';
+import './premium-contact.css';
 
 export const metadata = {
   title: 'Contact — Efficiency Architects',
@@ -13,7 +13,7 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
   const slug = (await searchParams).offering;
   const product = typeof slug === 'string' && await marketingEnabled() ? getStorefrontProduct(slug) : null;
   return (
-    <main className="pl-site pl-contact-page">
+    <main className="ea-contact-premium">
       <header className="pl-nav pl-nav-light">
         <Link href="/" className="pl-brand" aria-label="Efficiency Architects home">
           <img src="/ea-logo.png" width={54} height={54} alt="" style={{borderRadius:0}} />
