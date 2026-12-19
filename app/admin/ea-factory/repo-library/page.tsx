@@ -1,3 +1,4 @@
+import stack from '@/config/ea-stack-index.json';
 import { NAVY, GOLD } from '@/lib/design-system';
 import Link from 'next/link';
 import AdminLogin from '../../master/AdminLogin';
@@ -75,6 +76,18 @@ export default async function RepoLibraryPage({ searchParams }: PageProps) {
             Filter
           </button>
         </form>
+        <details className="bg-white p-5">
+          <summary>EA Stack v{stack.version} creative resources and capabilities</summary>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[...stack.assets, ...stack.capabilities].filter(item => [item.id,item.source,'label' in item ? item.label : item.purpose].join(' ').toLowerCase().includes(query.toLowerCase())).map(item =>
+              <li key={item.id} className="break-words py-3">
+                {'thumbnail' in item && item.thumbnail && <img loading="lazy" width="160" src={item.thumbnail} alt="" />}
+                <strong>{item.id}</strong>
+                <p>{'label' in item ? [item.label,item.format,item.approval,item.certification].join(' / ') : item.purpose+' / '+item.status}</p>
+                <small>{item.source} / {item.license}</small>
+              </li>)}
+          </ul>
+        </details>
 
         <section className="grid gap-4 lg:grid-cols-3">
           {repositories.map((repo) => (

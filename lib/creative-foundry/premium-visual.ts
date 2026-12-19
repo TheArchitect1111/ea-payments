@@ -111,7 +111,8 @@ export function assertPremiumVisualProviderReadiness(plan: PremiumVisualPlan) {
   }
 }
 
-export function evaluatePremiumVisual(input: Omit<PremiumVisualScore, 'overall'>, threshold = 8.5): PremiumVisualGate {
+export function evaluatePremiumVisual(input: Omit<PremiumVisualScore, 'overall'>, threshold = 9): PremiumVisualGate {
+  threshold = Number.isFinite(threshold) ? Math.max(9, threshold) : 9;
   const clean = Object.fromEntries(Object.entries(input).map(([key, value]) => [key, clamp(value)])) as Omit<PremiumVisualScore, 'overall'>;
   const overall = average(Object.values(clean));
   const score: PremiumVisualScore = { ...clean, overall };
@@ -125,6 +126,7 @@ export function evaluatePremiumVisual(input: Omit<PremiumVisualScore, 'overall'>
   if (score.realism < 8) { violations.push('realism-below-premium'); repairs.push('Repair anatomy, faces, hands, lighting, materials, logos and implausible details.'); }
   if (score.technicalQuality < 8.5) { violations.push('technical-quality-below-premium'); repairs.push('Repair resolution, compression, edge quality, crop and rendering defects.'); }
   if (score.payForIt < 8.5) { violations.push('pay-for-it-below-premium'); repairs.push('Re-art-direct the piece until it looks professionally commissioned rather than merely generated.'); }
+  if (['conceptStrength','originality','brandSpecificity','visualImpact','composition','typography','realism','platformFit','technicalQuality','payForIt'].some(key => !(clean[key as keyof typeof clean] >= 9))) violations.push('mandatory-dimension-below-nine');
   if (overall < threshold) violations.push('overall-below-premium-threshold');
 
   return { passed: violations.length === 0, threshold, score, violations, repairs };

@@ -103,7 +103,7 @@ const executionVerification = {
 assert.equal(executionContractAllowsDelivery(contract, executionVerification, {
   assetIntegrity: passedAssets,
   visualFidelity: passedVisual,
-}), true);
+}), false, 'Structural passes alone cannot authorize delivery');
 assert.equal(executionContractAllowsDelivery(contract, executionVerification, {
   assetIntegrity: failedAssets,
   visualFidelity: passedVisual,
