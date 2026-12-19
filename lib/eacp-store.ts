@@ -11,6 +11,15 @@ export type EACPStoreContext = {
   actor: { email: string };
 };
 
+export type EACPMarketingReviewerRecord = {
+  reviewerId: string;
+  keyId: string;
+  publicKeyFingerprint: string;
+  status: 'active';
+  registeredAt: string;
+  registeredBy: string;
+};
+
 export type EACPStoreData = {
   version: number;
   updatedAt: string;
@@ -18,6 +27,7 @@ export type EACPStoreData = {
   approvals: EACPApprovalRecord[];
   codexHandoffs: EACPCodexHandoffRecord[];
   auditEvents: EACPAuditEvent[];
+  marketingReviewers: EACPMarketingReviewerRecord[];
 };
 
 const DEFAULT_STORE: EACPStoreData = {
@@ -27,6 +37,7 @@ const DEFAULT_STORE: EACPStoreData = {
   approvals: [],
   codexHandoffs: [],
   auditEvents: [],
+  marketingReviewers: [],
 };
 
 const STORE_FILE_NAME = process.env.EACP_STORE_FILE_NAME || 'eacp-store.json';
@@ -259,6 +270,7 @@ function normalizeStore(parsed: Partial<EACPStoreData>): EACPStoreData {
     approvals: Array.isArray(parsed.approvals) ? parsed.approvals : [],
     codexHandoffs: Array.isArray(parsed.codexHandoffs) ? parsed.codexHandoffs : [],
     auditEvents,
+    marketingReviewers: Array.isArray(parsed.marketingReviewers) ? parsed.marketingReviewers : [],
   };
 }
 
