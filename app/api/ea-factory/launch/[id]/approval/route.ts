@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { decideEACPApproval, type EACPApprovalDecision } from '@/lib/eacp-launch';
 import { EACPPersistenceConfigurationError, EACPPreviewContextRequiredError, EACPStoreConflictError } from '@/lib/eacp-store';
 import { requireEACPAdminAction } from '@/lib/eacp-admin-access';
+import { EACPMarketingReviewError } from '@/lib/eacp-marketing-review.mjs';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest, { params }: PageProps) {
     decision?: EACPApprovalDecision;
     reviewerName?: string;
     comments?: string;
+    independentReview?: unknown;
   } | null;
 
   if (!body?.decision || !DECISIONS.has(body.decision)) {
@@ -31,7 +33,10 @@ export async function POST(request: NextRequest, { params }: PageProps) {
   const comments = body.comments?.trim() || '';
   let launch;
   try {
-    launch = await decideEACPApproval(id, body.decision, reviewerName, comments, auth.context);
+    launch = await decideEACPApproval(id, body.decision, reviewerName, comments, auth.context, {
+      actorEmail: auth.actorEmail,
+      independentReview: body.independentReview,
+    });
   } catch (error) {
     if (error instanceof EACPStoreConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
@@ -41,6 +46,9 @@ export async function POST(request: NextRequest, { params }: PageProps) {
     }
     if (error instanceof EACPPreviewContextRequiredError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    if (error instanceof EACPMarketingReviewError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     throw error;
   }
