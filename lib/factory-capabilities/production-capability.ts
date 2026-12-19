@@ -1,3 +1,4 @@
+import { beforeBuild } from '../factory-stack.mjs';
 /**
  * ProductionController — reads pending WorkOrders, dispatches Builder Registry.
  * Phase 7: WebsiteBuilder only. No portal/learning/report builders.
@@ -61,13 +62,6 @@ export async function executeProduction(context: ProjectContext): Promise<Capabi
     builders: registry.list().map((b) => b.id),
   });
 
-  await setProjectContextStatus(
-    projectId,
-    'BUILDING',
-    'production',
-    'ProductionController dispatching builders',
-  );
-
   try {
     const allDrafts: ArtifactDraft[] = [];
     const builderRuns: Array<Record<string, unknown>> = [];
@@ -103,6 +97,8 @@ export async function executeProduction(context: ProjectContext): Promise<Capabi
         workOrderType: workOrder.type,
       });
 
+      const discovery = beforeBuild(workOrder, { projectId, artifacts: context.artifacts }, builder.id);
+      if (!discovery.knowledge.length || !workOrder.provenance.sourceArtifactIds.some((id:string) => discovery.knowledge.includes(id))) throw new Error('Project discovery sources unavailable');
       const result = builder.build(workOrder, {
         artifacts: context.artifacts,
         projectId,

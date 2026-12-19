@@ -62,7 +62,7 @@ assert.ok(migrated.nav[0]);
 
 // --- resolveIndustryNav: hide when not entitled ---
 {
-  const enabled = new Set(['dashboard', 'events']);
+  const enabled = new Set<import('../lib/modules/registry').ModuleId>(['dashboard', 'events']);
   const resolved = resolveIndustryNav({
     slug: 'demo-client',
     pack: SAMPLE_PLACEHOLDER_PACK,
@@ -79,7 +79,7 @@ assert.ok(migrated.nav[0]);
 
 // --- role filter ---
 {
-  const enabled = new Set(['billing', 'dashboard']);
+  const enabled = new Set<import('../lib/modules/registry').ModuleId>(['billing', 'dashboard']);
   const asGuest = resolveIndustryNav({
     slug: 'x',
     pack: EA_EXECUTIVE_PACK,
@@ -191,7 +191,7 @@ assert.equal(
 // --- CX flag off/on parity of destinations ---
 setFlag(false);
 assert.equal(isUniversalNavPacksEnabled(), false);
-const legacy = buildClientExperienceNav('demo-client');
+const legacy = await buildClientExperienceNav('demo-client');
 assert.equal(legacy.length, 5);
 assert.deepEqual(
   legacy.map((i) => i.id),

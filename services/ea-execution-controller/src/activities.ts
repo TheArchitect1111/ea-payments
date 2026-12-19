@@ -1,3 +1,4 @@
+import {stackReceipt} from './stack.js';
 import { createHash } from 'node:crypto';
 import type { EAJob, GateResult } from './workflows.js';
 import { evaluatePolicy } from './policy.js';
@@ -13,8 +14,8 @@ export async function validateManifest(job: EAJob): Promise<string[]> {
   if (!job.nextSteps?.length) throw new Error('nextSteps are required');
   return ['manifest:validated', 'artifact:bound', 'next-steps:declared'];
 }
-export async function compilePlan(job: EAJob): Promise<string[]> { return [`plan:${job.deliverable}`]; }
-export async function executeExistingEAStack(job: EAJob): Promise<string[]> { return [`stack:delegated:${job.id}`, `artifact:${job.artifactId}`]; }
+export async function compilePlan(job: EAJob): Promise<string[]> { const plan=stackReceipt(job,await loadAuthoritativeGateEvidence(),'plan'); return ['stack-plan:'+createHash('sha256').update(plan).digest('hex')]; }
+export async function executeExistingEAStack(job: EAJob): Promise<string[]> { await compilePlan(job); return [`stack:delegated:${job.id}`, `artifact:${job.artifactId}`]; }
 
 function receipt(job: EAJob, evidence: string[]) {
   return createHash('sha256').update(`${job.id}|${job.artifactId}|${evidence.join('|')}`).digest('hex');
@@ -27,7 +28,11 @@ function policyInput(job: EAJob, targetState: string, assessment: ReturnType<typ
     quality:{unverified_identity_asset:false,duplicate_image_source:false} };
 }
 async function evaluateBound(job: EAJob, target: string, decisionPath?: string): Promise<GateResult> {
-  const assessment=assessGateEvidence(await loadAuthoritativeGateEvidence());
+  const gate=await loadAuthoritativeGateEvidence();
+  stackReceipt(job,gate,'review');
+  const assessment=assessGateEvidence(gate);
+  const missing=['functional','desktopVisual','mobileVisual','creativeCritic'].filter(name=>gate.gates[name]?.status!=='PASS'||!gate.gates[name]?.proof?.trim());
+  if(missing.length||!assessment.pass)return {pass:false,repairable:true,failedGates:[...new Set([...missing,...assessment.failedGates])],evidence:assessment.evidence};
   const decision=await evaluatePolicy(policyInput(job,target,assessment), decisionPath);
   const evidence=[...assessment.evidence,...decision.deny.map(reason=>`policy-deny:${reason}`)];
   return { pass:decision.allowed, repairable:!decision.allowed&&assessment.repairable, rollback:assessment.rollback, evidence, failedGates:assessment.failedGates, artifactId:job.artifactId, receiptId:decision.allowed?receipt(job,evidence):undefined };

@@ -15,7 +15,7 @@ export { createBuilderRegistry, defaultBuilderRegistry, websiteBuilder, portalBu
 const PRODUCTION_BUILDERS = [websiteBuilder, portalBuilder, learningBuilder, knowledgeBuilder, reportBuilder];
 let bootstrapped = false;
 
-export function registerProductionBuilder(registry, builder) {
+export function registerProductionBuilder(registry: ReturnType<typeof createBuilderRegistry>, builder: (typeof PRODUCTION_BUILDERS)[number]) {
   const wrapped = wrapBuilderWithExecutionContract(builder);
   registry.register(wrapped);
   return wrapped;

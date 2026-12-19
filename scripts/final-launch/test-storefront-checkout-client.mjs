@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readCheckoutScope,checkoutBody,approvedCheckoutBody,stripeTestUrl} from '../../lib/run6/storefront-checkout-client.mjs';
+const release={origin:'https://ea-payments-fixture-the-architects-projects-cc813778.vercel.app',commit:'a'.repeat(40),branch:'ea/dual-launch-integration-20261215',deployment:'dpl_fixture'};
+const fixture={scope:'653-disposable-preview',lane:'payment',checkout:'approved-test-only',disposable:true,production:false,externalDelivery:false,sinkOnly:true,privateDispatch:true,refund:true,tenant:'alpha',operator:'fixture-operator',approver:'fixture-reviewer',expires:'2030-01-01T00:00:00Z',marker:'ea653-fixture000',subjectHash:'c'.repeat(64),release:{...release,tree:'b'.repeat(40)},order:{requestId:'00000000-0000-4000-8000-000000000001',offering:'brand-identity',amount:100,inputs:[{label:'Name',value:'Fixture'}]}};
+const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+fixture.requests=['checkout','status','delivery','refund'].map(a=>hash(checkoutBody(fixture,a)));
+const envelope=s=>({payload:Buffer.from(JSON.stringify(s)).toString('base64url'),signature:'localParserFixture'});
+const parse=s=>readCheckoutScope(envelope(s),release,'brand-identity',Date.parse('2026-12-16'));
+const s=parse(fixture);
+for(const a of ['checkout','status','delivery','refund'])assert.equal(hash(await approvedCheckoutBody(s,a)),hash(checkoutBody(fixture,a)));
+await assert.rejects(approvedCheckoutBody({...s,requests:[]},'refund'));
+assert.throws(()=>checkoutBody(s,'publish'));
+for(const patch of [{production:true},{externalDelivery:true},{disposable:false},{sinkOnly:false},{privateDispatch:false},{refund:false},{checkout:'live'},{expires:'2020-01-01'},{tenant:'foreign'},{approver:fixture.operator},{release:{...fixture.release,deployment:'dpl_wrong'}},{order:{...fixture.order,amount:501}},{order:{...fixture.order,offering:'qr'}}])assert.throws(()=>parse({...fixture,...patch}));
+assert.equal(stripeTestUrl('https://checkout.stripe.com/c/pay/cs_test_fixture'),'https://checkout.stripe.com/c/pay/cs_test_fixture');
+for(const u of ['https://checkout.stripe.com/c/pay/cs_live_fixture','https://example.com/c/pay/cs_test_fixture','https://fake@checkout.stripe.com/c/pay/cs_test_fixture','javascript:alert(1)'])assert.throws(()=>stripeTestUrl(u));
+console.log('Sandbox checkout client scope and test URL checks passed; no hosted authorization or certification credit.');

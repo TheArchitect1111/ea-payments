@@ -120,7 +120,7 @@ export async function persistFactoryFulfillment(input: FactoryFulfillmentInput):
   if (!project) throw new Error('Factory project not found while saving fulfillment proof.');
 
   const fulfillment = buildFactoryFulfillmentRecord(input, project.client);
-  const nextStatus = fulfillment.status === 'verified' ? 'COMPLETE' : 'UNDER_REVIEW';
+  const nextStatus: import('@/lib/factory-project-store').FactoryPipelineStatus = fulfillment.status === 'verified' ? 'COMPLETE' : 'UNDER_REVIEW';
   const now = new Date().toISOString();
   const saved = await saveFactoryProject({
     ...project,

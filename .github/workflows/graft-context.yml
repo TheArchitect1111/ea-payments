@@ -4,9 +4,11 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'docs/sql/ea-qr-preview-campaigns.sql'
       - "AGENTS.md"
       - ".gitignore"
       - ".github/workflows/graft-context.yml"
+      - ".github/workflows/ea-factory-preview-acceptance.yml"
       - "**/*.js"
       - "**/*.mjs"
       - "**/*.cjs"

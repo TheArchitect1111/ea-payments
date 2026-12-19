@@ -6,10 +6,11 @@ import { z } from 'zod';
 export async function GET(req:NextRequest){
  const auth=await guardPortalApi(req,{realm:'portal'});if(!auth.ok)return portalApiUnauthorized(auth);
  const slug=portalTenant(auth.session).portalSlug,kind=ContentKind.safeParse(req.nextUrl.searchParams.get('kind'));
+ if(!slug)return Response.json({error:'Tenant required'},{status:403});
  if(!kind.success)return Response.json({error:'Invalid content module'},{status:400});
  const initial=await portalContentDefault(slug,kind.data);
  if(!initial)return Response.json({error:'Module not installed'},{status:404});
- const org=initial.organizationId,role=['staff','admin','owner'].includes(auth.session.role)?'staff':'member';
+ const org=initial.organizationId,role=['staff','admin','owner'].includes(auth.session.role ?? '')?'staff':'member';
  const key=req.nextUrl.searchParams.get('key')||initial.key;
  try{if(req.nextUrl.searchParams.get('list')==='1')return Response.json({ok:true,items:await listContent({organizationId:org,portalSlug:slug},kind.data,role)});
  return Response.json({ok:true,content:await readContent({organizationId:org,portalSlug:slug},kind.data,key,role)}); }
@@ -17,8 +18,9 @@ export async function GET(req:NextRequest){
 }
 export async function POST(req:NextRequest){
  const auth=await guardPortalApi(req,{realm:'portal'});if(!auth.ok)return portalApiUnauthorized(auth);
- if(!['staff','admin','owner'].includes(auth.session.role))return Response.json({error:'Staff only'},{status:403});
+ if(!['staff','admin','owner'].includes(auth.session.role ?? ''))return Response.json({error:'Staff only'},{status:403});
  const slug=portalTenant(auth.session).portalSlug;
+ if(!slug)return Response.json({error:'Tenant required'},{status:403});
  const parsed=z.object({kind:ContentKind,action:z.enum(['save','finish','generate']),key:z.string(),
    title:z.string().optional(),visibility:z.enum(['staff','member']).optional(),
    body:z.string().optional(),source:z.string().optional(),mediaType:z.string().optional(),artifact:z.string().optional(),sourceKind:z.enum(['documents','resources']).optional()}).strict().safeParse(await req.json());

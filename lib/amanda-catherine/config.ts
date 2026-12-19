@@ -274,7 +274,6 @@ export const AMANDA_OFFERS = [
     courseId: 'clinical-fat-loss-injectables',
     delivery: ['in-person', 'virtual'],
   },
-,
   {
     id: 'test-firm-foundation',
     name: '[TEST $1] Firm Foundation',

@@ -21,7 +21,7 @@ export type FactoryWorkerId =
 export type FactoryWorkerDescriptor = {
   id: FactoryWorkerId;
   label: string;
-  phase: 1 | 2 | 3;
+  phase: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** Pipeline statuses this worker may write when implemented. */
   advancesTo: FactoryPipelineStatus[];
   implemented: boolean;

@@ -114,6 +114,8 @@ export async function POST(req: Request) {
   if (!auth.ok) return portalApiUnauthorized(auth);
   const tenant = portalTenant(auth.session);
   const session = auth.session;
+  const email = session.email;
+  if (!email) return NextResponse.json({ok:false,error:'Authenticated identity required.'},{status:401});
 
   const client = await getClientByPortalSlug(tenant.portalSlug);
   if (!client) {
@@ -169,7 +171,7 @@ export async function POST(req: Request) {
   if (result.record?.id) {
     try {
       await bridgeCapturedRecord({slug:tenant.portalSlug,kind:'simplifi',
-        identity:result.record.id,requestId:result.record.id,email:session.email,
+        identity:result.record.id,requestId:result.record.id,email,
         name:parsed.prospectName || result.record.title || 'Simplifi capture',
         payload:{captureRecordId:result.record.id,sourceUrl:parsed.input.url || null},route:true});
     } catch (error) {

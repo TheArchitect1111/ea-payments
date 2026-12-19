@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 
 import { NextResponse } from 'next/server';
 
-import { resolveSessionFromRequest } from '@/lib/auth';
+import { resolveSessionFromRequest } from '@/lib/auth/session';
 
 import {
 
@@ -126,7 +126,7 @@ export async function requireAdminSessionFromRequest(
 
   const session = await resolveSessionFromRequest(req, { realm: 'admin' });
 
-  const user = adminUserFromUnified(session) ?? parseAdminSession(req.cookies.get(EA_ADMIN_COOKIE)?.value);
+  const user = adminUserFromUnified(session);
 
   if (!user) {
 

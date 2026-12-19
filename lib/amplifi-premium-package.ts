@@ -114,7 +114,7 @@ export function scoreAmplifiPremiumPackage(posts: PremiumCampaignPost[]) {
   if (ctaQuality < 1) violations.push('cta-missing');
   if (visualQuality < 1) violations.push('visual-direction-missing');
   if (uniqueness < 1) violations.push('duplicate-headlines');
-  return { threshold: 8.5, overall, passed: overall >= 8.5 && violations.length === 0, violations, regenerateOnFailure: true };
+  return { threshold: 9, overall, passed: overall >= 9 && violations.length === 0, violations, regenerateOnFailure: true };
 }
 
 export function buildAmplifiPremiumPackage(posts: PremiumCampaignPost[]) {

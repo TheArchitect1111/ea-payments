@@ -2,11 +2,8 @@ name: EA Comms Brick verification
 on:
   push:
     branches: [feature/ea-comms-brick-20261018]
+  # Required check: run on every PR rather than leaving unrelated changes pending.
   pull_request:
-    paths:
-      - 'src/chassis/ea-comms-brick/**'
-      - 'package.json'
-      - '.github/workflows/ea-comms-brick.yml'
 permissions:
   contents: read
 jobs:

@@ -2,8 +2,8 @@ export const billingAdapter = {
   id: 'billing', 
   async health(ctx?:any){ 
     const hasStripe = !!process.env.STRIPE_SECRET_KEY || ctx?.mode==='contract';
-    if(!hasStripe && ctx?.mode==='live') return { status: 503, evidence: 'Billing STRIPE_SECRET missing — live check requires real provider' };
-    return {status:200,evidence:`Billing 200 PASS provider=${hasStripe?'stripe':'simulated'} tenant=${ctx?.clientId||'generic'}`}; 
+    if(!hasStripe && ctx?.mode==='live') return { status: 503 as const, evidence: 'Billing STRIPE_SECRET missing — live check requires real provider' };
+    return {status: 200 as const,evidence:`Billing 200 PASS provider=${hasStripe?'stripe':'simulated'} tenant=${ctx?.clientId||'generic'}`}; 
   }, 
   price(){return {amountCad:100,contractId:'strategy-call'};}, 
   async checkout(o:any){ 
@@ -19,8 +19,8 @@ export function createBillingAdapter(p:any){
     id:'billing', 
     async health(ctx?:any){ 
       const hasStripe = !!process.env.STRIPE_SECRET_KEY || ctx?.mode==='contract';
-      if(!hasStripe && ctx?.mode==='live') return { status: 503, evidence: `Billing STRIPE_SECRET missing live FAIL` };
-      return {status:200,evidence:`Billing ${a}==$${a} PASS via ${k} tenant=${ctx?.clientId||'generic'} provider=${hasStripe?'stripe':'simulated'}`}; 
+      if(!hasStripe && ctx?.mode==='live') return { status: 503 as const, evidence: `Billing STRIPE_SECRET missing live FAIL` };
+      return {status: 200 as const,evidence:`Billing ${a}==$${a} PASS via ${k} tenant=${ctx?.clientId||'generic'} provider=${hasStripe?'stripe':'simulated'}`}; 
     }, 
     price(){return {amountCad:a*100,contractId:k};}, 
     async checkout(o:any){ 

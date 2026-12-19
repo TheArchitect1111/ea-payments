@@ -143,9 +143,12 @@ export async function publishThroughGateway(input: {
   if (profileKey) {
     try {
       const connected = await getGatewayConnections(portalSlug);
-      const requested = platforms?.length ? platforms : connected as AmplifiPublishTarget[];
+      const requested = platforms ?? (connected as AmplifiPublishTarget[]);
       if (!requested.length) {
         return [{ ok: false, provider: 'ayrshare', error: 'Connect at least one social account before publishing.' }];
+      }
+      if (requested.some(platform => !connected.includes(platform))) {
+        return [{ok:false,provider:'ayrshare',error:'Requested channels are not connected. No post was published.'}];
       }
       const payload = await ayrshareRequest('/api/post', portalSlug, {
         method: 'POST',
@@ -179,12 +182,21 @@ export async function publishThroughGateway(input: {
   }
 
   const nativeAccounts = (await loadAmplifiConnections(portalSlug)).filter(
-    (account) => (account as NativeAccount & { provider: string }).provider !== GATEWAY_PROVIDER,
+    (account) => String(account.provider) !== GATEWAY_PROVIDER,
   );
   if (!nativeAccounts.length) {
     return [{ ok: false, provider: 'native', error: 'Connect at least one social account before publishing.' }];
   }
-  return Promise.all(nativeAccounts.map(async (account) => {
+  if (scheduleDate) {
+    return [{ ok: false, provider: 'native', error: 'Native scheduling is unavailable. No post was published.' }];
+  }
+  const selected = platforms
+    ? nativeAccounts.filter(account => platforms.includes(account.platform))
+    : nativeAccounts;
+  if (!selected.length || platforms?.some(platform => !selected.some(account => account.platform === platform))) {
+    return [{ ok: false, provider: 'native', error: 'Requested channels are not connected. No post was published.' }];
+  }
+  return Promise.all(selected.map(async (account) => {
     const result = await publishNative(account, text, mediaUrl);
     return {
       ok: result.ok,

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 export type GateEvidence = {
+  stack?: {statement:string;signature:string};
   sourceCommit?: string;
   status: string;
   completedAt?: string;

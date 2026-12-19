@@ -15,7 +15,15 @@ export function assembleWebsitePage(
       return { instance, definition };
     });
 
-  return { page, resolved, missingSectionIds };
+  const editPolicy: WebsiteAssembly['editPolicy'] = page.editPolicy ?? {
+    mode: 'full-page', editableSectionIds: 'all',
+    allowSectionCreate: true, allowSectionDelete: true, allowSectionReorder: true,
+    allowSectionToggle: true, allowPageSettings: true, allowNavigation: true,
+    allowBrand: true, allowSeo: true,
+    allowedRoles: ['client-owner', 'client-admin', 'ea-admin'],
+  };
+  return { page, resolved, missingSectionIds, editPolicy,
+    editableSectionIds: [...new Set(page.sections.map(section => section.sectionId))] };
 }
 
 /** Suggest a classic landing-chassis page order as a WebsitePageManifest. */

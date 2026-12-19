@@ -2,14 +2,6 @@ name: EA Client Protection Gate
 
 on:
   pull_request:
-    paths:
-      - 'app/portal/**'
-      - 'app/api/health/**'
-      - 'lib/amanda-catherine/**'
-      - 'lib/platform-guardian.ts'
-      - 'config/production-protection.json'
-      - 'scripts/test-production-protection.mjs'
-      - '.github/workflows/**'
   push:
     branches: [master]
     paths:

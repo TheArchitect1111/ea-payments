@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { brickHash, readBrickRecord, writeBrickRecord, type BrickTenant } from './durable';
 import { loadTenantInstall } from '@/lib/modules/tenant-install';
+import { buildContentReport } from './content-report.mjs';
+import { ContentInput } from './content-input';
 export const ContentKind=z.enum(['documents','resources','dashboard','reports']);
 export type ContentKind=z.infer<typeof ContentKind>;
-const ContentInput=z.object({key:z.string().regex(/^[a-z0-9-]{1,80}$/),title:z.string().trim().min(1).max(200),
-  visibility:z.enum(['staff','member']),body:z.string().max(250000).optional(),
-  source:z.string().max(500).optional(),mediaType:z.string().max(100).optional()}).strict();
 type ContentRow=BrickTenant & z.infer<typeof ContentInput> & {kind:ContentKind;id:string;version:1;state:'ready'|'queued'|'complete';artifact?:string};
 export type ContentRole='staff'|'member';
 const rowId=(t:BrickTenant,k:ContentKind,key:string)=>'content-'+brickHash([t.organizationId,k,key]);
@@ -52,8 +51,7 @@ export async function generateReport(t:BrickTenant,key:string,sourceKind:'docume
  const row=await readContent(t,'reports',key,'staff');
  const source=await listContent(t,sourceKind,'staff');
  const artifact='/portal/'+t.portalSlug+'/reports/'+key;
- const body=JSON.stringify({source:sourceKind,tenant:t.organizationId,
-   sourceCount:source.length,sourceKeys:source.map(item=>item.key).sort()});
+ const body=JSON.stringify(buildContentReport(t.organizationId,sourceKind,source));
  if(row.state==='complete'){
    if(row.artifact!==artifact||row.body!==body)throw Error('Report source changed; new job key required');
    return row;

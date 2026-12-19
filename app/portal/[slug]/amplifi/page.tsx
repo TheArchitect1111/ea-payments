@@ -6,13 +6,18 @@ import { PortalShell } from '@/lib/chassis/PortalShell';
 import { PortalModuleChromeStrip } from '@/lib/chassis/PortalChromeContext';
 import { requirePortalModule } from '@/lib/modules/portal-modules';
 import AmplifiPortalExperience from './AmplifiPortalExperience';
+import FactorySyntheticProjectPanel from '@/app/portal/components/FactorySyntheticProjectPanel';
+import { factoryProjectWorkflowMode, resolveFactoryWorkflowProjectId } from '@/lib/factory-synthetic-project-access.mjs';
 import '../ea-portal.css';
 import './amplifi-portal.css';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AmplifiPortalPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function AmplifiPortalPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ factoryProjectId?: string | string[] }> }) {
   const { slug } = await params;
+  const query = await searchParams;
+  const workflowMode = factoryProjectWorkflowMode();
+  const projectId = resolveFactoryWorkflowProjectId(query?.factoryProjectId);
   const { client } = await requirePortalModule(slug, 'amplifi');
 
   let captures: Awaited<ReturnType<typeof getPortalCaptures>> = [];
@@ -31,6 +36,7 @@ export default async function AmplifiPortalPage({ params }: { params: Promise<{ 
     <PortalShell slug={slug} active="amplifi" firstName={firstName}>
       <main className="ep-main ep-main-amplifi">
         <PortalModuleChromeStrip />
+        {projectId ? <FactorySyntheticProjectPanel slug={slug} moduleId="amplifi" projectId={projectId} storageMode={workflowMode!} /> : null}
         {!slug.startsWith('amanda-catherine') ? <FinalBrickPanel kind="amplifi" title="amplifi workspace" /> : null}
         <AmplifiPortalExperience experience={experience} slug={slug} loadError={loadError} />
       </main>

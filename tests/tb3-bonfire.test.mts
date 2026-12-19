@@ -31,56 +31,29 @@ test('valid HMAC only, rejects malformed, wrong secret and unsigned input',()=>{
  assert.equal(api.bonfireSignatureValid(raw,sign,'wrong'),false);
  assert.equal(api.bonfireSignatureValid(raw,null,secret),false);
 });
-test('TB3 $1: same-row canonical Billing paid order, tracking, Member entitlement, dashboard/report and replay',async()=>{
- state.rows.clear();state.writes.clear();state.entitlements.clear();state.persist=true;
- await api.installCommerce(tenant,'billing',{offers:[{id:'tb3-tee',title:'TB3 T-Shirt',amount:100,currency:'usd'}],
-  confirmationSubject:'Merch order',confirmationHtml:'Thank you'});
- const first=await api.ingestVerifiedBonfireOrder(order('order-1'));
- const twice=await api.ingestVerifiedBonfireOrder(order('order-1'));
- assert.equal(first.replay,false);assert.equal(twice.replay,true);
- assert.equal(first.sale.payment_reference,'order-1');
- assert.equal(first.sale.payment_status,'paid');
- assert.equal(state.writes.get(first.sale.id),1);
- const canonical=[...state.rows.entries()].find(([key,row])=>key.startsWith('commerce-order-')&&row.payment_reference==='order-1');
- assert.ok(canonical,'real Billing order missing');
- assert.equal(canonical![1].payment_status,'paid');
- assert.equal(state.writes.get(canonical![0]),1);
- assert.ok([...state.rows.values()].some(x=>x.event==='payment_confirmed'&&x.source==='bonfire'));
- assert.equal(state.entitlements.get(tenant.organizationId+':member')?.status,'active');
- const second=await api.ingestVerifiedBonfireOrder(order('order-2'));
- assert.equal(second.replay,false);
- const report=await api.tb3BonfireReport();assert.equal(report.count,2);
- assert.equal(report.gross_cents,200);assert.equal(report.memberEnabled,true);
- assert.equal(report.orders.every(x=>x.organizationId===tenant.organizationId),true);
- await assert.rejects(api.ingestVerifiedBonfireOrder({...order('order-1'),amount_cents:200}),/conflict/i);
- assert.equal((await api.listTb3BonfireSales()).length,2);
-});
-test('fail-closed storage and offer matching',async()=>{
- await assert.rejects(api.ingestVerifiedBonfireOrder({...order('order-new-unknown-offer'),product_id:'unknown'}),/configured Billing offer/);
- state.persist=false;
- await assert.rejects(api.ingestVerifiedBonfireOrder(order('order-3')),/durable unavailable/);
- state.persist=true;
+
+test('TB3 rejects Bonfire ingestion without writes or entitlement changes',async()=>{
+ state.rows.clear();
+ state.writes.clear();
+ state.entitlements.clear();
+ await assert.rejects(
+   api.ingestVerifiedBonfireOrder(order('order-1')),
+   /Printful/
+ );
+ assert.equal(state.rows.size,0);
+ assert.equal(state.writes.size,0);
+ assert.equal(state.entitlements.size,0);
 });
 
-test('Bonfire seller CSV: 2 x $1 paid records, Member, Dashboard/Reports readback and duplicate reimport',async()=>{
- state.rows.clear();state.writes.clear();state.entitlements.clear();state.persist=true;
- await api.installCommerce(tenant,'billing',{offers:[{id:'tb3-tee',title:'TB3 T-Shirt',amount:100,currency:'usd'}],
-  confirmationSubject:'Merch sale',confirmationHtml:'Thank you'});
+test('TB3 rejects Bonfire CSV imports without side effects',async()=>{
  const csv='Order ID,Product ID,Product,Amount,Customer,Email,Date\n'+
-  'csv-order-1,tb3-tee,TB3 T-Shirt,1.00,Buyer One,one@example.com,2026-10-11\n'+
-  'csv-order-2,tb3-tee,TB3 T-Shirt,1.00,Buyer Two,two@example.com,2026-10-11\n';
- const a=await api.importBonfireCsv(csv);assert.deepEqual(a,{imported:2,replayed:0,total:2});
- const b=await api.importBonfireCsv(csv);assert.deepEqual(b,{imported:0,replayed:2,total:2});
- const orders=[...state.rows.entries()].filter(([k,v])=>k.startsWith('commerce-order-')&&v.source==='bonfire-csv');
- assert.equal(orders.length,2);
- assert.ok(orders.every(([k,v])=>v.payment_status==='paid'&&v.payment_reference.startsWith('csv-order-')));
- assert.ok(orders.every(([k,v])=>state.writes.get(k)===1));
- const report=await api.tb3BonfireReport();
- assert.equal(report.count,2);assert.equal(report.gross_cents,200);assert.equal(report.memberEnabled,true);
- assert.ok(report.orders.every(x=>x.tracking==='Bonfire CSV'&&x.order_date==='2026-10-11'&&x.organizationId===tenant.organizationId));
- assert.equal(state.entitlements.get(tenant.organizationId+':member')?.status,'active');
- await assert.rejects(api.importBonfireCsv(csv.replace('csv-order-1,tb3-tee,TB3 T-Shirt,1.00','csv-order-1,tb3-tee,TB3 T-Shirt,2.00')),/conflict|matching/i);
+ 'csv-order-1,tb3-tee,TB3 T-Shirt,1.00,Buyer,buyer@example.com,2026-10-11';
+ await assert.rejects(api.importBonfireCsv(csv),/Printful/);
+ assert.equal(state.rows.size,0);
+ assert.equal(state.writes.size,0);
+ assert.equal(state.entitlements.size,0);
 });
+
 test('seller CSV parser rejects malformed dates, unregistered amounts and quote escapes',()=>{
  assert.throws(()=>api.parseBonfireCsv('Order ID,Product\n1,test'),/Missing required/);
  const header='Order ID,Product ID,Product,Amount,Customer,Email,Date\n';

@@ -5,6 +5,7 @@ import { PortalModuleChromeStrip } from '@/lib/chassis/PortalChromeContext';
 import { getConnectOrg } from '@/lib/connect-store';
 import { requirePortalModule } from '@/lib/modules/portal-modules';
 import { roleAtLeast, normalizeRole } from '@/lib/rbac';
+import { cardFeatureEnabled } from '@/src/bricks/ea-connect-digital-cards/runtime.mjs';
 import ConnectKitClient from './ConnectKitClient';
 import ConnectTaskBoard from './ConnectTaskBoard';
 import WarmIntroductionBuilder from './WarmIntroductionBuilder';
@@ -53,6 +54,14 @@ export default async function PortalConnectKitPage({
           <ConnectTaskBoard canManage={canManage} />
 
           <WarmIntroductionBuilder canManage={canManage} />
+
+          {canManage && cardFeatureEnabled(slug) && (
+            <p style={{ marginTop: 24 }}>
+              <Link href={`/portal/${slug}/connect/cards`} className="underline" style={{ color: '#1B2B4D' }}>
+                Manage your digital business card
+              </Link>
+            </p>
+          )}
 
           <p style={{ marginTop: 24, fontSize: 14, color: '#64748b' }}>
             Public capture:{' '}

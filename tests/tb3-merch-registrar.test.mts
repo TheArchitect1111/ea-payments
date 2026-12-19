@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
-import {writeFileSync,unlinkSync,readFileSync} from 'node:fs';
+import {writeFileSync,unlinkSync,readFileSync,existsSync} from 'node:fs';
 const events:any[]=[];
 (globalThis as any).__tb3MerchRegistrar=events;
 const mock:Record<string,string>={
@@ -23,35 +23,20 @@ writeFileSync(tmp,result.outputFiles[0].text);
 const api=await import('../'+tmp);unlinkSync(tmp);
 const sale={order_id:'bonfire-id-234',offerId:'tb3-tee',customer:'TB3 Buyer',
  customer_email:'buyer@example.org',payment_reference:'bonfire-id-234'};
-test('Bonfire seller CSV auto-wire registers unpaid checkout, never falsely verifies purchase',async()=>{
+
+test('TB3 rejects legacy Bonfire CSV tracking',async()=>{
  events.length=0;
- await api.trackTb3MerchSale(sale,false);
- assert.equal(events.length,1);
- assert.equal(events[0].e.brick_type,'checkout');
- assert.equal(events[0].e.payment_status,'unpaid');
- assert.equal(events[0].e.status,'seller_attested_paid');
- assert.equal(events[0].e.client_id,'tarris');
- assert.equal(events[0].proof,undefined);
+ await assert.rejects(api.trackTb3MerchSale(sale,false),/Printful/);
+ assert.equal(events.length,0);
 });
-test('signed Bonfire paid callback produces matching trusted proof before payment event',async()=>{
+test('TB3 rejects legacy Bonfire provider callbacks',async()=>{
  events.length=0;
- await api.trackTb3MerchSale(sale,true);
- assert.equal(events.length,2);
- assert.equal(events[0].e.brick_type,'checkout');
- assert.equal(events[1].e.brick_type,'payments');
- assert.equal(events[1].e.payment_status,'paid');
- assert.equal(events[1].proof.payment_provider,'bonfire');
- assert.equal(events[1].proof.payment_reference,sale.order_id);
- assert.equal(events[1].proof.registration_id,events[0].e.registration_id);
- assert.equal(events[1].proof.client_id,'tarris');
+ await assert.rejects(api.trackTb3MerchSale(sale,true),/Printful/);
+ assert.equal(events.length,0);
 });
-test('signed webhooks and seller CSV only reach tracker through TB3 helper and universal registrar',()=>{
- const webhook=readFileSync('app/api/tb3/bonfire/webhook/route.ts','utf8');
+test('Legacy TB3 Bonfire webhook is absent and CSV endpoint is disabled',()=>{
+ assert.equal(existsSync('app/api/tb3/bonfire/webhook/route.ts'),false);
  const csv=readFileSync('app/api/bricks/bonfire-csv-import/route.ts','utf8');
- for(const source of [webhook,csv]){
-  assert.match(source,/trackTb3MerchSale\(/);
-  assert.doesNotMatch(source,/pushToTrackingPortal\(|confirmTrackingPayment\(|storeTrackingPayment\(/);
- }
- const adapter=readFileSync('lib/tb3/brick-events.ts','utf8');
- assert.match(adapter,/registerBrickEvent\(/);
+ assert.match(csv,/status:410/);
+ assert.doesNotMatch(csv,/importBonfireCsv|trackTb3MerchSale/);
 });

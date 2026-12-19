@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "productionEligible": false,
+  "checkoutEnabled": false,
+  "offerings": [
+    {
+      "slug": "business-launch-kit",
+      "proposedCapabilities": [
+        "factory",
+        "design-studio"
+      ],
+      "proposedPrice": "$49 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "brand-identity",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "marketing-design",
+      "proposedCapabilities": [
+        "design-studio",
+        "amplifi"
+      ],
+      "proposedPrice": "$29 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "presentations",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "$29 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "career-kit",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "$49 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "headshots",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "$39 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "portfolio",
+      "proposedCapabilities": [
+        "factory",
+        "landing"
+      ],
+      "proposedPrice": "$49 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "media-kit",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "websites",
+      "proposedCapabilities": [
+        "factory",
+        "landing"
+      ],
+      "proposedPrice": "Quote after scope review",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "automation",
+      "proposedCapabilities": [
+        "factory"
+      ],
+      "proposedPrice": "Quote after scope review",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "portals",
+      "proposedCapabilities": [
+        "factory",
+        "chassis"
+      ],
+      "proposedPrice": "Quote after scope review",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "customer-acquisition",
+      "proposedCapabilities": [
+        "amplifi"
+      ],
+      "proposedPrice": "Quote after scope review",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "qr",
+      "proposedCapabilities": [
+        "connect"
+      ],
+      "proposedPrice": "Free proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "digital-card",
+      "proposedCapabilities": [
+        "connect"
+      ],
+      "proposedPrice": "Free proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "invitations",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "$19 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "celebration-kit",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "$29 proposed",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "memory-book",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "vision-board",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "greeting-cards",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "digital-art",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "planners",
+      "proposedCapabilities": [
+        "design-studio"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    },
+    {
+      "slug": "resources",
+      "proposedCapabilities": [
+        "resources"
+      ],
+      "proposedPrice": "Price pending",
+      "implementationStatus": "REQUIRES_VERIFICATION",
+      "commercialStatus": "DISABLED"
+    }
+  ]
+}

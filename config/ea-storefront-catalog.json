@@ -1,0 +1,563 @@
+{
+  "source": "EA_Storefront_Design_Baseline_v1.html",
+  "sha256": "5ba2607cd896ef42911dc40de7c348fdc1b6dadff80008822ee58d44356baf17",
+  "status": "design-baseline-only",
+  "checkoutEnabled": false,
+  "families": {
+    "business": {
+      "name": "EA Business",
+      "title": "Bring your business to life.",
+      "desc": "From a first idea to a polished brand, create the materials you need to introduce your business and attract customers.",
+      "audience": "Entrepreneurs, small businesses and independent creators.",
+      "alt": "Two women proudly opening their business"
+    },
+    "professional": {
+      "name": "EA Professional",
+      "title": "Make your next move with confidence.",
+      "desc": "Present your experience and talents in a way that feels distinctly yours, whether you are changing careers, speaking or building your reputation.",
+      "audience": "Professionals, job seekers, speakers, coaches and athletes.",
+      "alt": "Two confident professionals at work"
+    },
+    "solutions": {
+      "name": "EA Digital Solutions",
+      "title": "Work smarter. Live more.",
+      "desc": "Technology that helps simplify your daily operations, connect your business and create more time for what matters. EA designs websites, digital tools and systems around the way you work.",
+      "audience": "Businesses, service providers and organizations.",
+      "alt": "Cafe owner managing his business on a tablet"
+    },
+    "life": {
+      "name": "EA Life",
+      "title": "Make meaningful moments extraordinary.",
+      "desc": "Bring a personal touch to celebrations, relationships and memories with beautiful, coordinated creations designed around the people and moments that matter.",
+      "audience": "Individuals, couples and families.",
+      "alt": "Family celebrating together"
+    },
+    "collection": {
+      "name": "EA Digital Collection",
+      "title": "Find something beautiful. Make it yours.",
+      "desc": "Shop ready-to-download resources or quickly personalize a design for yourself or someone you love. No physical shipping required.",
+      "audience": "Anyone looking for a useful or meaningful digital creation.",
+      "alt": "Couple sharing a digital creation"
+    }
+  },
+  "products": [
+    {
+      "slug": "business-launch-kit",
+      "cats": [
+        "business"
+      ],
+      "title": "Business Launch Kit",
+      "desc": "Start with a coordinated identity and the materials to introduce your business.",
+      "style": "brand",
+      "who": "New businesses and independent creators",
+      "includes": [
+        "Logo concept and color/typography guide",
+        "Digital business card design",
+        "Coordinated launch graphics",
+        "Simple brand usage guide"
+      ],
+      "kind": "Personalized package",
+      "price": "$49 proposed",
+      "inputs": [
+        "Business name and description",
+        "Audience and brand personality",
+        "Preferred colors and existing assets"
+      ],
+      "delivery": "Digital design files and a usage guide."
+    },
+    {
+      "slug": "brand-identity",
+      "cats": [
+        "business"
+      ],
+      "title": "Brand identity",
+      "desc": "Build a recognizable look that reflects your business.",
+      "style": "brand",
+      "who": "Businesses launching or refreshing their identity",
+      "includes": [
+        "Logo concepts within the package scope",
+        "Color and type system",
+        "Brand reference sheet"
+      ],
+      "kind": "Personalized package",
+      "price": "Price pending",
+      "inputs": [
+        "Business name",
+        "Audience",
+        "Style and existing brand assets"
+      ],
+      "delivery": "Digital logo and brand files; exact formats confirmed before purchase."
+    },
+    {
+      "slug": "marketing-design",
+      "cats": [
+        "business",
+        "collection"
+      ],
+      "title": "Marketing design collection",
+      "desc": "Promote your work with coordinated flyers and social graphics.",
+      "style": "brand",
+      "who": "Businesses and independent creators",
+      "includes": [
+        "Campaign-aligned graphic designs",
+        "Channel-specific sizes",
+        "Downloadable files"
+      ],
+      "kind": "Personalized package",
+      "price": "$29 proposed",
+      "inputs": [
+        "Campaign goal",
+        "Brand assets",
+        "Offer, dates and copy"
+      ],
+      "delivery": "Digital graphics for the specified channels."
+    },
+    {
+      "slug": "presentations",
+      "cats": [
+        "business",
+        "professional"
+      ],
+      "title": "Presentations & proposals",
+      "desc": "Communicate ideas, services and expertise with a polished deck.",
+      "style": "career",
+      "who": "Business owners, speakers and professionals",
+      "includes": [
+        "Structured presentation",
+        "Coordinated visual design",
+        "Downloadable presentation or PDF, as specified"
+      ],
+      "kind": "Personalized package",
+      "price": "$29 proposed",
+      "inputs": [
+        "Topic and audience",
+        "Source content and goals",
+        "Brand and visual preferences"
+      ],
+      "delivery": "Presentation file or PDF according to the selected package."
+    },
+    {
+      "slug": "career-kit",
+      "cats": [
+        "professional"
+      ],
+      "title": "Professional Career Kit",
+      "desc": "Present your experience clearly when pursuing a new opportunity.",
+      "style": "career",
+      "who": "Job seekers and career changers",
+      "includes": [
+        "Tailored r\u00e9sum\u00e9",
+        "Cover letter draft",
+        "LinkedIn profile copy"
+      ],
+      "kind": "Personalized package",
+      "price": "$49 proposed",
+      "inputs": [
+        "Work history and achievements",
+        "Target role",
+        "Existing r\u00e9sum\u00e9 if available"
+      ],
+      "delivery": "Editable and PDF career documents, subject to package specification."
+    },
+    {
+      "slug": "headshots",
+      "cats": [
+        "professional"
+      ],
+      "title": "Professional headshots",
+      "desc": "Create a polished professional portrait from authorized source photos.",
+      "style": "career",
+      "who": "Professionals, executives and job seekers",
+      "includes": [
+        "Portrait selection",
+        "Professional styling and backgrounds",
+        "Digital image files"
+      ],
+      "kind": "Personalized imagery",
+      "price": "$39 proposed",
+      "inputs": [
+        "Authorized photos",
+        "Preferred look",
+        "Intended use"
+      ],
+      "delivery": "Digital portraits; identity preservation and image quality must pass review."
+    },
+    {
+      "slug": "portfolio",
+      "cats": [
+        "professional"
+      ],
+      "title": "Professional portfolio",
+      "desc": "Show your capabilities, accomplishments and personality in one place.",
+      "style": "career",
+      "who": "Professionals, coaches, speakers and creators",
+      "includes": [
+        "Professional biography",
+        "Selected work and achievements",
+        "Portfolio design"
+      ],
+      "kind": "Personalized package",
+      "price": "$49 proposed",
+      "inputs": [
+        "Biography and work samples",
+        "Achievements and audience",
+        "Authorized photographs"
+      ],
+      "delivery": "Digital portfolio PDF; hosted options scoped separately."
+    },
+    {
+      "slug": "media-kit",
+      "cats": [
+        "professional"
+      ],
+      "title": "Speaker & athlete media kits",
+      "desc": "Give partners and organizers a clear view of your value.",
+      "style": "career",
+      "who": "Speakers, coaches, athletes and representatives",
+      "includes": [
+        "Biography and achievements",
+        "Relevant metrics supplied by customer",
+        "Media-ready contact and profile sections"
+      ],
+      "kind": "Personalized package",
+      "price": "Price pending",
+      "inputs": [
+        "Verified achievements",
+        "Authorized photos and brand assets",
+        "Contact information"
+      ],
+      "delivery": "Digital media kit; no invented credentials or metrics."
+    },
+    {
+      "slug": "websites",
+      "cats": [
+        "solutions",
+        "business"
+      ],
+      "title": "Websites & landing pages",
+      "desc": "Give customers a clear place to discover, understand and contact your business.",
+      "style": "web",
+      "who": "Businesses and organizations",
+      "includes": [
+        "Mobile-responsive design",
+        "Clear calls to action",
+        "Defined content and functionality scope",
+        "Handover and access guide"
+      ],
+      "kind": "Scoped digital service",
+      "price": "Quote after scope review",
+      "inputs": [
+        "Business goals",
+        "Content and brand assets",
+        "Required actions and integrations"
+      ],
+      "delivery": "Published website after approval and certification; hosting terms scoped separately."
+    },
+    {
+      "slug": "automation",
+      "cats": [
+        "solutions"
+      ],
+      "title": "Business workflow automation",
+      "desc": "Reduce repetitive administration through connected workflows.",
+      "style": "web",
+      "who": "Businesses with repeatable manual tasks",
+      "includes": [
+        "Workflow discovery",
+        "Approved automation map",
+        "Integration and failure-handling plan",
+        "Testing and handover"
+      ],
+      "kind": "Scoped digital service",
+      "price": "Quote after scope review",
+      "inputs": [
+        "Current process",
+        "Systems used",
+        "Permissions and approval rules"
+      ],
+      "delivery": "Configured workflow following integration and acceptance testing."
+    },
+    {
+      "slug": "portals",
+      "cats": [
+        "solutions"
+      ],
+      "title": "Customer & admin portals",
+      "desc": "Give customers and teams a clear, secure place to manage information.",
+      "style": "web",
+      "who": "Service providers and organizations",
+      "includes": [
+        "Role-based workspace",
+        "Defined customer and admin features",
+        "Secure access and usage guidance"
+      ],
+      "kind": "Scoped digital service",
+      "price": "Quote after scope review",
+      "inputs": [
+        "User roles",
+        "Required features",
+        "Data and privacy requirements"
+      ],
+      "delivery": "Portal access after security and functional verification."
+    },
+    {
+      "slug": "customer-acquisition",
+      "cats": [
+        "solutions",
+        "business"
+      ],
+      "title": "Customer acquisition",
+      "desc": "Plan and measure campaigns that help prospective customers find your business.",
+      "style": "web",
+      "who": "Businesses seeking new customers",
+      "includes": [
+        "Campaign strategy and creative scope",
+        "Landing page or lead intake configuration",
+        "Measurement and reporting plan"
+      ],
+      "kind": "Scoped digital service",
+      "price": "Quote after scope review",
+      "inputs": [
+        "Target customer",
+        "Offer and marketing goals",
+        "Approved channels and budget"
+      ],
+      "delivery": "Campaign setup according to approved scope; results are not guaranteed."
+    },
+    {
+      "slug": "qr",
+      "cats": [
+        "solutions",
+        "business"
+      ],
+      "title": "Branded QR codes",
+      "desc": "Make your chosen destination easy to reach with a scan.",
+      "style": "web",
+      "who": "Anyone sharing a website or other destination",
+      "includes": [
+        "Branded QR code",
+        "Digital image file",
+        "Scan verification"
+      ],
+      "kind": "Proposed free tool",
+      "price": "Free proposed",
+      "inputs": [
+        "Destination URL",
+        "Optional authorized logo"
+      ],
+      "delivery": "Downloadable QR image after scan verification."
+    },
+    {
+      "slug": "digital-card",
+      "cats": [
+        "solutions",
+        "business",
+        "professional"
+      ],
+      "title": "Digital business card",
+      "desc": "Share your contact details through a mobile-friendly digital card.",
+      "style": "web",
+      "who": "Professionals and business owners",
+      "includes": [
+        "Mobile-friendly contact card",
+        "Shareable link and QR code",
+        "Contact-saving option where supported"
+      ],
+      "kind": "Proposed free tool",
+      "price": "Free proposed",
+      "inputs": [
+        "Name and contact details",
+        "Optional photo and logo"
+      ],
+      "delivery": "Shareable card after publishing is certified."
+    },
+    {
+      "slug": "invitations",
+      "cats": [
+        "life",
+        "collection"
+      ],
+      "title": "Personalized invitations",
+      "desc": "Invite the people you love to a meaningful occasion in your own style.",
+      "style": "invite",
+      "who": "Individuals, couples and event hosts",
+      "includes": [
+        "Personalized invitation design",
+        "Customer-approved event wording",
+        "Shareable digital file"
+      ],
+      "kind": "Personalized download",
+      "price": "$19 proposed",
+      "inputs": [
+        "Occasion, date, time and location",
+        "Names and wording",
+        "Style and optional photographs"
+      ],
+      "delivery": "Digital invitation; hosted RSVP functionality not included in the base concept."
+    },
+    {
+      "slug": "celebration-kit",
+      "cats": [
+        "life",
+        "collection"
+      ],
+      "title": "Celebration collections",
+      "desc": "Create a coordinated look for the entire celebration.",
+      "style": "invite",
+      "who": "People planning milestones and events",
+      "includes": [
+        "Personalized invitation",
+        "Coordinated menu and welcome sign",
+        "Thank-you card designs"
+      ],
+      "kind": "Personalized package",
+      "price": "$29 proposed",
+      "inputs": [
+        "Occasion and details",
+        "Visual style",
+        "Guest-facing wording"
+      ],
+      "delivery": "Coordinated downloadable digital files; printing is not included."
+    },
+    {
+      "slug": "memory-book",
+      "cats": [
+        "life",
+        "collection"
+      ],
+      "title": "Memory books & tributes",
+      "desc": "Preserve photographs and stories in a meaningful digital keepsake.",
+      "style": "memory",
+      "who": "Families, couples and people honoring milestones",
+      "includes": [
+        "Photo-led page designs",
+        "Personalized stories and captions",
+        "Digital keepsake layout"
+      ],
+      "kind": "Personalized download",
+      "price": "Price pending",
+      "inputs": [
+        "Authorized photos",
+        "Story and captions",
+        "Desired tone and format"
+      ],
+      "delivery": "Digital keepsake PDF, subject to package scope."
+    },
+    {
+      "slug": "vision-board",
+      "cats": [
+        "life",
+        "collection"
+      ],
+      "title": "Vision boards & personal growth",
+      "desc": "Give your aspirations a visual and practical form.",
+      "style": "download",
+      "who": "People planning personal goals",
+      "includes": [
+        "Personalized aspiration imagery",
+        "Reflection prompts",
+        "Goal-planning pages where selected"
+      ],
+      "kind": "Personalized download",
+      "price": "Price pending",
+      "inputs": [
+        "Goals and preferences",
+        "Authorized photos if used",
+        "Desired style"
+      ],
+      "delivery": "Digital visual or planning files; no promised life outcomes."
+    },
+    {
+      "slug": "greeting-cards",
+      "cats": [
+        "collection",
+        "life"
+      ],
+      "title": "Greeting cards",
+      "desc": "Send a personal message for a birthday, thank-you or special moment.",
+      "style": "invite",
+      "who": "Anyone wanting a meaningful digital greeting",
+      "includes": [
+        "Personalized message and design",
+        "Shareable digital file"
+      ],
+      "kind": "Personalized download",
+      "price": "Price pending",
+      "inputs": [
+        "Recipient and occasion",
+        "Message and preferred style"
+      ],
+      "delivery": "Digital card; no physical mailing."
+    },
+    {
+      "slug": "digital-art",
+      "cats": [
+        "collection",
+        "life"
+      ],
+      "title": "Personalized digital artwork",
+      "desc": "Create a personal piece of art from your preferences or authorized imagery.",
+      "style": "memory",
+      "who": "Individuals and gift buyers",
+      "includes": [
+        "Artwork concept",
+        "Digital artwork file",
+        "Intended-use dimensions"
+      ],
+      "kind": "Personalized download",
+      "price": "Price pending",
+      "inputs": [
+        "Art direction",
+        "Authorized reference imagery",
+        "Intended use"
+      ],
+      "delivery": "Digital artwork file, not a physical print."
+    },
+    {
+      "slug": "planners",
+      "cats": [
+        "collection",
+        "life"
+      ],
+      "title": "Journals & planners",
+      "desc": "Make space for your priorities with useful, beautifully organized pages.",
+      "style": "download",
+      "who": "People organizing goals and routines",
+      "includes": [
+        "Planning or reflection pages",
+        "Selected layout and style",
+        "Downloadable PDF"
+      ],
+      "kind": "Personalized or ready-made download",
+      "price": "Price pending",
+      "inputs": [
+        "Choose ready-made or personalized",
+        "Goals and preferred layout if personalized"
+      ],
+      "delivery": "Digital planner or journal."
+    },
+    {
+      "slug": "resources",
+      "cats": [
+        "collection",
+        "business",
+        "professional"
+      ],
+      "title": "Guides, workbooks & templates",
+      "desc": "Find ready-made resources to support business, career and personal growth.",
+      "style": "download",
+      "who": "Independent learners, professionals and creators",
+      "includes": [
+        "Finished digital resource",
+        "Instructions for use",
+        "Editable fields where specified"
+      ],
+      "kind": "Instant download concept",
+      "price": "Price pending",
+      "inputs": [
+        "Select the resource"
+      ],
+      "delivery": "Downloadable file; no personalized work required."
+    }
+  ]
+}

@@ -14,7 +14,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
   // Read back tenant-specific durable defaults after module authorization.
   const certifiedContent = slug.toLowerCase().startsWith('amanda-catherine')
     ? null : await portalContentDefault(slug, 'documents');
-  const staff = ['staff','admin','owner'].includes(session.role);
+  const staff = ['staff','admin','owner'].includes(session.role ?? '');
   const savedContent = certifiedContent ? await listContent(
     {organizationId:certifiedContent.organizationId,portalSlug:slug},'documents',
     staff?'staff':'member') : [];

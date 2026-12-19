@@ -224,8 +224,8 @@ export async function createFactoryProject(
         ...project.activity,
         {
           at: failedAt,
-          from: 'CREATED',
-          to: 'FAILED',
+          from: 'CREATED' as const,
+          to: 'FAILED' as const,
           worker: 'control-plane-bridge',
           detail: bridge.error || 'Control Plane registration failed',
         },

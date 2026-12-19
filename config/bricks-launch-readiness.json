@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "status": "PENDING_OPERATIONAL_CERTIFICATION",
+  "productionEligible": false,
+  "baseCommit": "4623e0045b4a19893c98ed9062fc33bef79ab5bf",
+  "qrAgentSource": "fdb428b63b07a2cdae8c6f21e59a32a009e07975",
+  "canonicalModules": 23,
+  "legacyGate": {
+    "scope": "14 legacy chassis adapters; retained for compatibility; not a 23-module operational certificate"
+  },
+  "requiredOperationalEvidence": [
+    "exact candidate SHA",
+    "all 23 module IDs",
+    "two independent tenant lifecycles",
+    "tenant isolation",
+    "durable persistence",
+    "configured provider acceptance",
+    "production test-route denial",
+    "monitoring and rollback"
+  ],
+  "commercialEvidence": "PENDING",
+  "productionPromotion": "NOT_AUTHORIZED"
+}

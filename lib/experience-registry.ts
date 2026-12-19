@@ -74,6 +74,7 @@ export type CapabilityId =
   | 'documents'
   | 'learning'
   | 'events'
+  | 'shared-calendar'
   | 'resources'
   | 'billing'
   | 'settings'
@@ -495,7 +496,7 @@ export const CAPABILITY_REGISTRY: CapabilityDefinition[] = [
     showOnDashboardHub: false,
     orbPolicy: 'route-to-activity',
     routePatterns: ['/apply', '/applications'],
-    osLifecycle: 'convert',
+    osLifecycle: 'act',
   },
   {
     id: 'operations-reports',

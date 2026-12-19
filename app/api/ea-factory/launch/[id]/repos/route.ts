@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { reviewEACPRepos } from '@/lib/eacp-launch';
-import { EACPPersistenceConfigurationError, EACPStoreConflictError } from '@/lib/eacp-store';
-import {
-  adminAuthJsonError,
-  requireAdminActionFromRequest,
-} from '@/lib/admin-session-guard';
+import { EACPPersistenceConfigurationError, EACPPreviewContextRequiredError, EACPStoreConflictError } from '@/lib/eacp-store';
+import { requireEACPAdminAction } from '@/lib/eacp-admin-access';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -14,8 +11,8 @@ type PageProps = {
 };
 
 export async function POST(request: NextRequest, { params }: PageProps) {
-  const auth = await requireAdminActionFromRequest(request, 'admin:manage');
-  if (!auth.ok) return adminAuthJsonError(auth);
+  const auth = await requireEACPAdminAction(request);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { id } = await params;
   const body = await request.json().catch(() => null) as Parameters<typeof reviewEACPRepos>[1] | null;
@@ -26,13 +23,16 @@ export async function POST(request: NextRequest, { params }: PageProps) {
 
   let launch;
   try {
-    launch = await reviewEACPRepos(id, body);
+    launch = await reviewEACPRepos(id, body, auth.context);
   } catch (error) {
     if (error instanceof EACPStoreConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
     if (error instanceof EACPPersistenceConfigurationError) {
       return NextResponse.json({ error: error.message }, { status: 503 });
+    }
+    if (error instanceof EACPPreviewContextRequiredError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
     throw error;
   }

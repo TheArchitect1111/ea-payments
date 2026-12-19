@@ -23,5 +23,5 @@ export async function GET(request: NextRequest) {
   const force = request.nextUrl.searchParams.get('force') === '1';
   const result = await runIntelligenceWorkflow({ portalSlug, force });
 
-  return NextResponse.json({ ok: result.ok, ...result });
+  return NextResponse.json(result);
 }

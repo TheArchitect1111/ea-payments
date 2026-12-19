@@ -21,6 +21,7 @@ const CREATIVE_STUDIO_TABLE = process.env.AIRTABLE_CREATIVE_STUDIO_TABLE ?? 'Cre
 const CTP_SUBMISSIONS_TABLE = process.env.AIRTABLE_CTP_SUBMISSIONS_TABLE ?? 'CTP Submissions';
 
 type AirtableFieldDef = {
+  description?: string;
   name: string;
   type: string;
   options?: Record<string, unknown>;

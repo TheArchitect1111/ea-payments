@@ -301,14 +301,14 @@ await gate('ADV-P-3', async () => {
   const a = await repo.createImportJob({
     organizationId: ORG,
     idempotencyKey: `imp-${stamp}`,
-    source: 'csv',
+    source: 'staff-import',
     rowCount: 2,
     actorEmail: 'cert@example.test',
   });
   const b = await repo.createImportJob({
     organizationId: ORG,
     idempotencyKey: `imp-${stamp}`,
-    source: 'csv',
+    source: 'staff-import',
     rowCount: 2,
     actorEmail: 'cert@example.test',
   });

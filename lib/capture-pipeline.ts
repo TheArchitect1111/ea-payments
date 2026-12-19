@@ -307,7 +307,7 @@ async function runCapturePipeline(
     record = withGuidance ?? record;
   }
 
-  const resultRecord = {
+  const resultRecord: CaptureRecord = {
     ...(record ?? {
       id: recordId,
       captureId: recordId,

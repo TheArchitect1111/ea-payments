@@ -19,19 +19,19 @@ export default defineConfig({
   projects: [
     {
       name: 'ece-mobile-390',
-      use: { viewport: { width: 390, height: 844 }, ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
     },
     {
       name: 'ece-tablet-768',
-      use: { viewport: { width: 768, height: 1024 }, ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 } },
     },
     {
       name: 'ece-laptop-1440',
-      use: { viewport: { width: 1440, height: 900 }, ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'ece-desktop-1920',
-      use: { viewport: { width: 1920, height: 1080 }, ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } },
     },
   ],
 });

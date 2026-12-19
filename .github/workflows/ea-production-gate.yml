@@ -41,7 +41,49 @@ jobs:
         with:
           name: ea-staging-contract-evidence
           path: artifacts/ea-staging
+  operational-evidence:
+    if: github.ref == 'refs/heads/master' && startsWith(github.event.head_commit.message, '[EA-LIVE-CANDIDATE]')
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Retrieve release-specific evidence from an independently selected run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ vars.EA_EVIDENCE_RUN_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "ea-operational-$GITHUB_SHA" --dir "$RUNNER_TEMP/ea-proof"
+      - name: Verify signed evidence against checkout and external pins
+        env:
+          REVIEW_KEY: ${{ vars.EA_EVIDENCE_PUBLIC_KEY }}
+          ORIGIN: ${{ vars.EA_EVIDENCE_ORIGIN }}
+          DEPLOYMENT: ${{ vars.EA_EVIDENCE_DEPLOYMENT }}
+          ALPHA: ${{ vars.EA_EVIDENCE_ALPHA_PROJECT }}
+          BETA: ${{ vars.EA_EVIDENCE_BETA_PROJECT }}
+          HASH_A: ${{ vars.EA_EVIDENCE_ALPHA_HASH }}
+          HASH_B: ${{ vars.EA_EVIDENCE_BETA_HASH }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf '%s\n' "$REVIEW_KEY" > "$RUNNER_TEMP/reviewer.pem"
+          node scripts/final-launch/verify-operational-evidence.mjs \
+            --bundle "$RUNNER_TEMP/ea-proof" --trusted-key "$RUNNER_TEMP/reviewer.pem" \
+            --commit "$GITHUB_SHA" --tree "$(git rev-parse 'HEAD^{tree}')" \
+            --origin "$ORIGIN" --deployment "$DEPLOYMENT" \
+            --alpha-project "$ALPHA" --beta-project "$BETA" \
+            --alpha-delivery-sha "$HASH_A" --beta-delivery-sha "$HASH_B"
   gate-and-promote:
+    needs: [staging-contract, operational-evidence]
     if: github.ref == 'refs/heads/master' && startsWith(github.event.head_commit.message, '[EA-LIVE-CANDIDATE]')
     runs-on: ubuntu-latest
     steps:
@@ -54,6 +96,20 @@ jobs:
           cache: npm
       - name: Install deps
         run: npm ci
+      - name: Require independent operational certification for all 23 modules
+        run: |
+          node - <<'NODE'
+          const gate = require('./config/bricks-launch-readiness.json');
+          // A source-controlled inventory record cannot certify hosted operations.
+          // Run 2 must supply and verify independently generated release evidence.
+          if (gate.productionEligible !== true || gate.status !== 'OPERATIONALLY_CERTIFIED') {
+            console.error('BLOCKED: 23-module operational certification is outstanding.');
+            process.exit(1);
+          }
+          // Do not allow a manually edited status field to substitute for an independent verifier.
+          console.error('BLOCKED: production hold remains in force pending independent review and explicit owner authorization.');
+          process.exit(1);
+          NODE
       - name: Run LEGO 14-brick and print full log
         shell: bash
         run: |

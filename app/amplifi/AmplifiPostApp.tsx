@@ -379,8 +379,8 @@ export default function AmplifiPostApp({
   const toggleCampaignPlatform = (platform: string) => setCampaignPlatforms((current) => current.includes(platform) ? current.filter((item) => item !== platform) : [...current, platform]);
 
   const saveCampaignSchedule = async () => {
-    if (generatedCampaign?.architecture?.mode !== 'portfolio') {
-      setCampaignScheduled(true);
+    if (!generatedCampaign?.id || generatedCampaign.durable !== true) {
+      setMessage('This campaign has not been saved durably. Nothing has been scheduled.');
       return;
     }
     if (!generatedCampaign.id) {
@@ -856,7 +856,8 @@ export default function AmplifiPostApp({
           else setMessage(statusData.task.error || 'Video generation failed.');
         }
       };
-      window.setTimeout(() => void poll(data.task.taskId).catch((error: unknown) => {
+      const videoTaskId = data.task.taskId;
+      window.setTimeout(() => void poll(videoTaskId).catch((error: unknown) => {
         setVideoBusy(false); setMessage(error instanceof Error ? error.message : 'Video status check failed.');
       }), 1000);
     } catch (error) {

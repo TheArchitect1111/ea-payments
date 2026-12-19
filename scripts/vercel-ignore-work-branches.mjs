@@ -1,21 +1,26 @@
 #!/usr/bin/env node
-// Vercel ignoreCommand — fail-closed but report correctly
-import { execSync } from 'child_process';
-try{
-  const branch = process.env.VERCEL_GIT_COMMIT_REF || '';
-  const msg = execSync('git log -1 --pretty=%B').toString();
-  // If gate failed, skip deploy but report as skipped not success
-  if(msg.includes('EA-LIVE-CANDIDATE') && process.env.VERCEL_ENV==='production'){
-    console.log('EA-LIVE-CANDIDATE — checking gate...');
-    // Let build proceed to gate check
-    process.exit(1); // 1 = don't ignore, build it
-  }
-  if(branch.startsWith('fix/') || branch.startsWith('feat/')) {
-    console.log(`Skipping preview for work branch ${branch} — report as SKIPPED not SUCCESS`);
+import { spawnSync } from 'node:child_process';
+
+const branch = process.env.VERCEL_GIT_COMMIT_REF || '';
+const target = process.env.VERCEL_TARGET_ENV || process.env.VERCEL_ENV || '';
+
+if (branch === 'master' && target === 'production') {
+  const verification = spawnSync(process.execPath, ['scripts/verify-production-gate.mjs'], {
+    stdio: 'inherit',
+  });
+  if (verification.status !== 0) {
+    console.log('[EA Build Space] Production deployment blocked by mandatory gate.');
     process.exit(0);
   }
-  process.exit(1); // Build everything else
-}catch(e){
-  console.log('Ignore check failed, building to be safe:', e.message);
-  process.exit(1);
+} else if (target === 'production') {
+  console.log('[EA Build Space] Production deployment requires the guarded master branch.');
+  process.exit(0);
 }
+
+if (['work/', 'fix/', 'feat/'].some((prefix) => branch.startsWith(prefix))) {
+  console.log(`[EA Build Space] Ignoring Vercel Preview deployment for local-only branch: ${branch}`);
+  process.exit(0);
+}
+
+console.log(`[EA Build Space] Vercel deployment allowed for branch: ${branch || '(unknown)'} target: ${target || '(unknown)'}`);
+process.exit(1);

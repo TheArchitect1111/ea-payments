@@ -45,14 +45,12 @@ export async function GET(
     return new Response('Share link not found', { status: 404 });
   }
 
-  const range = request.headers.get('range');
   const result = await get(pathname, {
     access: 'private',
     useCache: true,
-    headers: range ? { range } : undefined,
   });
 
-  if (!result || (result.statusCode !== 200 && result.statusCode !== 206)) {
+  if (!result || result.statusCode !== 200) {
     return new Response('File not found', { status: 404 });
   }
 
@@ -62,8 +60,7 @@ export async function GET(
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Cache-Control', 'public, max-age=300');
   headers.set('ETag', result.blob.etag);
-  headers.set('Accept-Ranges', 'bytes');
-  if (!range && result.blob.size) {
+  if (result.blob.size) {
     headers.set('Content-Length', String(result.blob.size));
   }
 

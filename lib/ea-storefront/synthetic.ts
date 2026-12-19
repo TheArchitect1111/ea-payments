@@ -1,0 +1,52 @@
+export const samples: Record<string, string[]> = {
+  'business-launch-kit': ['Cedar Studio', 'Open studio weekend', 'Sage #326456'],
+  'brand-identity': ['Cedar Studio', 'Independent ceramic artists', 'Sage #326456'],
+  'marketing-design': ['Clay workshop', 'Cedar', 'Open studio on May 10'],
+  presentations: [
+    'Cedar Studio',
+    'Spring program\nSaturday workshops for beginners\n\nClass format\nBuild a cup by hand. Return for glazing.',
+    'Minimal',
+  ],
+  'career-kit': [
+    'Led a small ceramics studio and taught weekend workshops.',
+    'Studio Manager',
+    'Experience with hand building and glazing.',
+  ],
+  headshots: ['Synthetic color swatch', 'Natural', 'Test only'],
+  portfolio: ['Cedar Studio\nHandmade ceramics', 'Stoneware\nGlazed bowls and serving pieces', 'Test image'],
+  'media-kit': ['Cedar Studio opened an independent ceramics workshop.', 'Swatch', 'cedar@example.invalid'],
+  websites: [
+    'Cedar Studio\nBuild your first cup by hand',
+    'Cedar Studio runs weekend pottery workshops.\nWe make ceramics accessible to first-time makers.\nNew ceramic artists and local families.\nA shared kiln makes a first project possible.\nStudents leave with a handmade cup.',
+    'Open my workspace',
+  ],
+  automation: [
+    'Receive inquiry;Check class space;Confirm seat',
+    'Studio calendar',
+    'Owner approval before confirmation',
+  ],
+  portals: [
+    'Workshop members',
+    'Confirm schedule;Review materials;Choose a glaze',
+    'Only share your own records.',
+  ],
+  'customer-acquisition': [
+    'New ceramic artists',
+    'Weekend class registration\nBuild a cup by hand.\nhttps://example.invalid/classes',
+    'LinkedIn;No paid placements',
+  ],
+  qr: ['https://example.invalid/cedar', 'Cedar'],
+  'digital-card': ['Cedar Studio\ncedar@example.invalid\n+1 202 555 0120', 'Cedar'],
+  invitations: ['May 10 at 2 PM, Cedar Studio', 'Open studio', 'Sage #326456'],
+  'celebration-kit': ['May 10 at Cedar Studio', 'Sage', 'Studio opening'],
+  'memory-book': [
+    'Color study',
+    'First firing\nOur first bowls came out of the kiln.\n\nOpening day\nWe set a table for the neighborhood.',
+    'Warm',
+  ],
+  'vision-board': ['Teach a class\n\nOpen a studio', 'Swatch', 'Minimal'],
+  'greeting-cards': ['Thank you', 'For sharing your craft.'],
+  'digital-art': ['Copper rings #bb7439', 'Swatch', 'Wall print'],
+  planners: ['Personalized', 'Order clay;Prepare wheels;Open registration'],
+  resources: ['Weekly planner'],
+};

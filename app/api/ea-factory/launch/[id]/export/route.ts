@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { exportEACPLaunchJson, exportEACPLaunchMarkdown, getEACPLaunch } from '@/lib/eacp-launch';
-import {
-  adminAuthJsonError,
-  requireAdminActionFromRequest,
-} from '@/lib/admin-session-guard';
+import { EACPPersistenceConfigurationError } from '@/lib/eacp-store';
+import { requireEACPAdminAction } from '@/lib/eacp-admin-access';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,11 +11,17 @@ type PageProps = {
 };
 
 export async function GET(request: NextRequest, { params }: PageProps) {
-  const auth = await requireAdminActionFromRequest(request, 'admin:manage');
-  if (!auth.ok) return adminAuthJsonError(auth);
+  const auth = await requireEACPAdminAction(request);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { id } = await params;
-  const launch = await getEACPLaunch(id);
+  let launch;
+  try {
+    launch = await getEACPLaunch(id, auth.context);
+  } catch (error) {
+    if (error instanceof EACPPersistenceConfigurationError) return NextResponse.json({ error: error.message }, { status: 503 });
+    throw error;
+  }
   if (!launch) {
     return NextResponse.json({ error: 'Launch not found.' }, { status: 404 });
   }

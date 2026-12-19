@@ -26,7 +26,7 @@ function mapMembership(record: AirtableRecord): Membership {
     userEmail: String(f['User Email'] ?? '').toLowerCase(),
     organizationId: String(f['Organization Id'] ?? ''),
     role: normalizeRole(String(f['Role'] ?? 'guest')),
-    status: (String(f['Status'] ?? 'active').toLowerCase() as MembershipStatus) || 'active',
+    status: String(f['Status'] ?? '').toLowerCase() as MembershipStatus,
   };
 }
 

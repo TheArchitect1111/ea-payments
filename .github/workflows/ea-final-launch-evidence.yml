@@ -1,0 +1,112 @@
+name: EA Principal · Preview closure audit
+on:
+  push:
+    branches: [ea/final-launch-evidence-20261213]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  closure-audit:
+    name: Source verification and Preview backlog (no promotion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 32
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Recover previous successful source checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Only a successful push audit of an ancestor on this exact branch
+          # is eligible. No operational evidence is reused here.
+          mkdir -p "$RUNNER_TEMP/source-receipt"
+          prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ea-final-launch-evidence.yml/runs?branch=ea%2Ffinal-launch-evidence-20261213&event=push&status=success&per_page=15" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .head_sha != \"$GITHUB_SHA\") | [.id,.head_sha,.run_attempt] | @tsv" | head -n 1) || exit 0
+          [[ -n "$prior" ]] || exit 0
+          read -r id sha attempt <<< "$prior"
+          [[ "$id" =~ ^[1-9][0-9]*$ && "$sha" =~ ^[0-9a-f]{40}$ && "$attempt" =~ ^[1-9][0-9]*$ ]] || exit 0
+          git merge-base --is-ancestor "$sha" "$GITHUB_SHA" || exit 0
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "ea-646-closure-$sha-$attempt" --dir "$RUNNER_TEMP/source-receipt" || exit 0
+          [[ -f "$RUNNER_TEMP/source-receipt/checks.json" ]] || exit 0
+          printf '%s\n' "$sha" > "$RUNNER_TEMP/source-receipt/expected-head"
+          printf '%s\n' "$id" > "$RUNNER_TEMP/source-receipt/expected-run"
+      - name: Load independently selected evidence when available
+        env:
+          RUN_ID: ${{ vars.EA_EVIDENCE_RUN_ID }}
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_KEY: ${{ vars.EA_EVIDENCE_PUBLIC_KEY }}
+        run: |
+          set -eu
+          if [[ -z "$RUN_ID" || -z "$REVIEW_KEY" ]]; then
+            echo 'No signed operational bundle selected. Computing remaining work only.'
+            exit 0
+          fi
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          release=$(node -p "require('./config/closure/ea-646.json').release.commit")
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "ea-operational-$release" --dir "$RUNNER_TEMP/bundle"
+          printf '%s\n' "$REVIEW_KEY" > "$RUNNER_TEMP/reviewer.pem"
+      - name: Run 2 and Run 4 · Evaluate and persist the decision
+        if: always()
+        run: |
+          set -eu
+          args=()
+          if [[ -f "$RUNNER_TEMP/reviewer.pem" ]]; then
+            args=(--bundle "$RUNNER_TEMP/bundle" --trusted-key "$RUNNER_TEMP/reviewer.pem")
+          fi
+          if [[ -f "$RUNNER_TEMP/source-receipt/expected-head" && -f "$RUNNER_TEMP/source-receipt/expected-run" ]]; then
+            args+=(--prior-source "$RUNNER_TEMP/source-receipt")
+          fi
+          node scripts/final-launch/run-closure.mjs --plan "${args[@]}"
+      - name: Execute authorized protected Preview read-only checks
+        if: always()
+        env:
+          EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -eu
+          previous="$RUNNER_TEMP/source-receipt/protected-preflight.json"
+          previous_head="$RUNNER_TEMP/source-receipt/expected-head"
+          if [[ -f "$previous" && -f "$previous_head" ]] &&
+            git diff --quiet "$(cat "$previous_head")" HEAD -- scripts/final-launch/protected-preflight.mjs scripts/final-launch/hosted-observations.mjs config/closure/ea-646.json &&
+            node -e 'const fs=require("node:fs");const p=JSON.parse(fs.readFileSync(process.argv[1]));const r=require("./config/closure/ea-646.json").release;if(p.scope!=="unsigned-protected-readonly-observations"||JSON.stringify(p.release)!==JSON.stringify(r)||p.productionAuthorized!==false||p.certificationCredit!==0||p.observations?.length!==8||!p.observations.every(x=>x.outcome==="OBSERVED_PASS"))process.exit(1)' "$previous"; then
+            mkdir -p artifacts/ea-646
+            cp "$previous" artifacts/ea-646/protected-preflight.json
+            echo 'Retained exact-release protected preflight observations, original timestamps and trace unchanged.'
+          else
+            node scripts/final-launch/protected-preflight.mjs
+          fi
+      - name: Decode actual protected Preview QR image independently
+        if: always()
+        env:
+          EA_CERTIFICATION_RUN_ENABLED: ${{ vars.EA_CERTIFICATION_RUN_ENABLED }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -eu
+          previous="$RUNNER_TEMP/source-receipt"
+          if [[ -f "$previous/qr-decode.json" && -f "$previous/qr-decode.png" && -f "$previous/expected-head" ]] &&
+            git diff --quiet "$(cat "$previous/expected-head")" HEAD -- scripts/final-launch/qr-decode.mjs scripts/final-launch/protected-preflight.mjs config/closure/ea-646.json &&
+            node -e 'const fs=require("node:fs"),c=require("node:crypto");const p=JSON.parse(fs.readFileSync(process.argv[1]));const r=require("./config/closure/ea-646.json").release;if(p.scope!=="unsigned-hosted-qr-decode"||p.status!=="OBSERVED_PASS"||JSON.stringify(p.release)!==JSON.stringify(r)||p.decodedDestination!=="https://example.invalid/ea-646"||p.certificationCredit!==0||p.productionAuthorized!==false||p.imageSha256!==c.createHash("sha256").update(fs.readFileSync(process.argv[2])).digest("hex"))process.exit(1)' "$previous/qr-decode.json" "$previous/qr-decode.png"; then
+            mkdir -p artifacts/ea-646
+            cp "$previous/qr-decode.json" "$previous/qr-decode.png" artifacts/ea-646/
+            echo 'Retained verified QR decoding observation and image.'
+          else
+            if ! command -v zbarimg >/dev/null; then
+              timeout 90s sudo apt-get install -y -qq zbar-tools || echo 'Independent decoder installation unavailable.'
+            fi
+            node scripts/final-launch/qr-decode.mjs
+          fi
+      - name: Preserve evidence index and outstanding work
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ea-646-closure-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/ea-646/*.json
+            artifacts/ea-646/qr-decode.png
+          if-no-files-found: error
+          retention-days: 30

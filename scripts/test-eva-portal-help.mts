@@ -39,7 +39,7 @@ for (const [index, role] of questions) {
     assert.ok(result.totalSteps && result.totalSteps >= 1);
     // One step at a time: next response is only obtained with explicit continuation.
     if (result.nextStepIndex != null) {
-      const next = await guideOneStep({ portalId, role, question, entryKey: result.entryKey, stepIndex: result.nextStepIndex }, async evt => events.push(evt));
+      const next = await guideOneStep({ portalId, role, question, entryKey: result.entryKey, stepIndex: result.nextStepIndex }, async evt => { events.push(evt); });
       assert.equal(next.stepNumber, 2);
     }
   } else {
@@ -51,7 +51,7 @@ for (const [index, role] of questions) {
 }
 assert.equal(guidedCount, 4);
 assert.equal(events.length, 6);
-const privateAttempt = await guideOneStep({ portalId, role: 'student', question: 'Owner invoices', entryKey: 'ownerSidebar:3', stepIndex: 0 }, async evt => events.push(evt));
+const privateAttempt = await guideOneStep({ portalId, role: 'student', question: 'Owner invoices', entryKey: 'ownerSidebar:3', stepIndex: 0 }, async evt => { events.push(evt); });
 assert.equal(privateAttempt.status, 'unanswered');
 assert.equal(privateAttempt.logged, true);
 assert.deepEqual(makeUnansweredEvent('amanda-catherine','student','help me test@example.com','not found').question, 'help me [email]');

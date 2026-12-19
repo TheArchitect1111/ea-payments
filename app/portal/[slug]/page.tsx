@@ -19,6 +19,8 @@ import { resolvePortalWorkspaceChrome } from '@/lib/platform/portal-workspace';
 import { MetricBoxIcon, MetricUsersIcon } from '@/lib/chassis/PortalNavIcons';
 import { getCtpSubmissionForPortal } from '@/lib/ctp-submissions';
 import { resolveCtpClientLandingPath } from '@/lib/ctp-opportunity-routes';
+import FactorySyntheticProjectPanel from '@/app/portal/components/FactorySyntheticProjectPanel';
+import { factoryProjectWorkflowMode, resolveFactoryWorkflowProjectId } from '@/lib/factory-synthetic-project-access.mjs';
 import './ea-portal.css';
 
 export const dynamic = 'force-dynamic';
@@ -32,10 +34,15 @@ function barHeights(count: number): number[] {
 
 export default async function PortalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ factoryProjectId?: string | string[] }>;
 }) {
   const { slug } = await params;
+  const query = await searchParams;
+  const workflowMode = factoryProjectWorkflowMode();
+  const syntheticProjectId = resolveFactoryWorkflowProjectId(query?.factoryProjectId);
   const { client, session } = await requirePortalModule(slug, 'dashboard');
   // Read back tenant-specific durable defaults after module authorization.
   const certifiedContent = slug.toLowerCase().startsWith('amanda-catherine')
@@ -316,6 +323,9 @@ export default async function PortalPage({
   return (
     <PortalShell slug={slug} active="home" firstName={firstName} chrome={chrome}>
       <main className="ep-main">
+        {syntheticProjectId
+          ? <FactorySyntheticProjectPanel slug={slug} moduleId="dashboard" projectId={syntheticProjectId} storageMode={workflowMode!} />
+          : null}
         {orderDashboardSections(chrome.sectionOrder, blocks)}
       </main>
       {!client.passwordChanged && <PasswordChangeModal />}

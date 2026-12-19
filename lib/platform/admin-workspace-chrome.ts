@@ -96,6 +96,7 @@ export function resolveAdminWorkspaceChrome(): PortalWorkspaceChrome {
 
   return {
     platformClientId: 'ea',
+    themeId: theme?.id || 'ea-default-theme',
     cssVars,
     brandName: shell?.name || 'Efficiency Architects',
     workspaceName: shell?.workspaceName || 'EA Command Center',

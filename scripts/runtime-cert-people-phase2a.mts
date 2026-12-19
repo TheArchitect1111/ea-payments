@@ -185,9 +185,9 @@ await run(
     orgs: 'demo-client',
     expected: 'CX five destinations unchanged',
   },
-  () => {
+  async () => {
     delete process.env.UNIVERSAL_NAV_PACKS;
-    const nav = buildClientExperienceNav('demo-client');
+    const nav = await buildClientExperienceNav('demo-client');
     assert.equal(nav.length, 5);
     assert.deepEqual(
       nav.map((i) => i.id),

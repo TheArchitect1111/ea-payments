@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { runRecoveryMonitoringCycle } from '@/lib/recovery/monitoring';
+import { isFactoryPreviewStorageEnabled } from '@/lib/factory-synthetic-project-access.mjs';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -11,6 +12,9 @@ function authorizeCron(req: NextRequest): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  if (isFactoryPreviewStorageEnabled()) {
+    return Response.json({ error: 'Shared recovery monitor is unavailable in synthetic Preview.' }, { status: 404 });
+  }
   if (!authorizeCron(req)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   const result = await runRecoveryMonitoringCycle();
   return Response.json({

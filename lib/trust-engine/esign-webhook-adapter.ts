@@ -2,6 +2,7 @@
  * Normalize eSignatures.io (and Make-forwarded) payloads into Trust Engine events.
  * Incomplete/unknown payloads never mark documents as signed.
  */
+import { timingSafeEqual } from 'node:crypto';
 import { getEsignaturesTemplateConfig } from '@/lib/esignatures-config';
 
 export type NormalizedEsignKind = 'msa.sent' | 'msa.signed' | 'sow.sent' | 'sow.signed';
@@ -44,8 +45,7 @@ export function verifyEsignWebhookAuthenticity(input: {
 }): { ok: true } | { ok: false; reason: string } {
   const secret = process.env.ESIGNATURES_WEBHOOK_SECRET?.trim();
   if (!secret) {
-    // Not configured — authenticity check skipped (logged by caller in production reviews).
-    return { ok: true };
+    return { ok: false, reason: 'Webhook authentication is not configured' };
   }
 
   const get = (name: string) => {
@@ -58,7 +58,9 @@ export function verifyEsignWebhookAuthenticity(input: {
     get('x-webhook-secret') ||
     get('authorization')?.replace(/^Bearer\s+/i, '');
 
-  if (!provided || provided !== secret) {
+  const expectedBytes = Buffer.from(secret);
+  const actualBytes = Buffer.from(provided ?? '');
+  if (actualBytes.length !== expectedBytes.length || !timingSafeEqual(actualBytes, expectedBytes)) {
     return { ok: false, reason: 'Invalid or missing webhook secret' };
   }
   return { ok: true };
@@ -136,24 +138,14 @@ export function normalizeEsignWebhookPayload(
   );
 
   const statusL = lower(status);
-  const hintL = lower(documentTypeHint);
-  const isSigned =
-    statusL.includes('sign') ||
-    statusL.includes('complete') ||
-    statusL.includes('finished') ||
-    statusL === 'contract-signed' ||
-    statusL === 'document.signed';
-  const isSent =
-    statusL.includes('sent') ||
-    statusL.includes('delivered') ||
-    statusL === 'contract-sent' ||
-    statusL === 'document.sent';
+  const isSigned = ['signed', 'contract-signed', 'contract.signed', 'document.signed', 'msa.signed', 'sow.signed'].includes(statusL);
+  const isSent = ['sent', 'delivered', 'contract-sent', 'contract.sent', 'document.sent', 'msa.sent', 'sow.sent'].includes(statusL);
 
   let docFamily: 'msa' | 'sow' | null = null;
   if (templateId && msaTemplateId && templateId === msaTemplateId) docFamily = 'msa';
   else if (templateId && sowTemplateId && templateId === sowTemplateId) docFamily = 'sow';
-  else if (hintL.includes('msa') || hintL.includes('master services')) docFamily = 'msa';
-  else if (hintL.includes('sow') || hintL.includes('statement of work')) docFamily = 'sow';
+  if (msaTemplateId && msaTemplateId === sowTemplateId) docFamily = null;
+  if (docFamily && /^(msa|sow)\./.test(statusL) && !statusL.startsWith(docFamily + '.')) docFamily = null;
 
   if (!docFamily) {
     return {
@@ -186,11 +178,11 @@ export function normalizeEsignWebhookPayload(
   }
 
   if (isSigned) {
-    if (!signerEmail && !clientId) {
+    if (!signerEmail || !clientId || !timestamp || !Number.isFinite(Date.parse(timestamp))) {
       return {
         kind: null,
         valid: false,
-        reason: 'Signed event missing signer identity',
+        reason: 'Signed event missing signer identity or valid timestamp',
         clientId,
         organizationId,
         templateId,

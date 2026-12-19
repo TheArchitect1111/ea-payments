@@ -423,9 +423,9 @@ function planningArtifacts(projectId) {
   assert(production.includes('getByWorkOrderType') || production.includes('Builder'), 'dispatches builders');
   assert(production.includes('[factory-production] metrics'), 'logs metrics');
   assert(websiteBuilderSrc.includes("workOrderType: 'website'") || websiteBuilderSrc.includes("type !== 'website'"), 'website-only builder');
-  assert(!buildersIndex.includes('portalBuilder'), 'no portal builder registered');
-  assert(!buildersIndex.includes('learningBuilder'), 'no learning builder registered');
-  assert(!buildersIndex.includes('reportBuilder'), 'no report builder registered');
+  assert(buildersIndex.includes('portalBuilder'), 'portal builder registered');
+  assert(buildersIndex.includes('learningBuilder'), 'learning builder registered');
+  assert(buildersIndex.includes('reportBuilder'), 'report builder registered');
   assert(bootstrap.includes('productionCapability'), 'bootstrap registers production');
   assert(bootstrap.includes('bootstrapBuilderRegistry'), 'bootstrap builders with capabilities');
   assert(docs.includes('Builder Registry'), 'docs cover builder registry');

@@ -61,7 +61,10 @@ assert(
 
 const api = read('app/api/admin/factory/publish-website/route.ts');
 assert(api.includes('publishFactoryWebsite'), 'admin API must call publishFactoryWebsite');
-assert(api.includes('requireAdminActionFromRequest'), 'admin API must require admin auth');
+const scope = read('lib/factory-project-admin-scope.ts');
+assert(api.includes('await resolveFactoryProjectAdminScope(req)') && api.includes('if (!auth.ok)') && scope.includes("requireAdminActionFromRequest(request, 'admin:manage')") && scope.includes('requireFactoryPreviewAdminScope(request)'), 'admin API must require scoped admin auth');
+const bridge = read('lib/factory-publish-website.ts');
+assert(bridge.includes('inspectPremium(input.projectId, context.artifacts, target)') && bridge.indexOf('inspectPremium(input.projectId') < bridge.indexOf('await ensureOrganizationForPortal'), 'premium check before side effects');
 
 const projects = read('app/admin/ea-factory/projects/ProjectsClient.tsx');
 assert(projects.includes('Publish Future Website'), 'Factory desk must offer Publish Future Website');

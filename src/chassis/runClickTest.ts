@@ -23,13 +23,14 @@ export interface ClientConfig {
   catalogSource: CatalogSource;
   janeUrl: string;
   janeApiKey?: string;
+  billingInterval?: 'one-time' | 'monthly';
 }
 export async function runClickTest(clientConfig: ClientConfig, mode: 'live' | 'contract' = 'live') {
   if (!clientConfig.id || !/^[a-z0-9-]+$/.test(clientConfig.id)) throw Error('Valid client ID required');
   const courseId = Object.keys(clientConfig.prices)[0];
   if (!courseId || !Number.isSafeInteger(clientConfig.prices[courseId]) ||
       clientConfig.prices[courseId] <= 0) throw Error('Positive client price contract required');
-  const bricks: Brick[] = [
+  const bricks: Brick<{ amountCad: number; contractId: string } | import('./BrickInterface').NonPaymentPriceContract>[] = [
     authAdapter, lmsAdapter, createBillingAdapter(clientConfig.prices),
     createCatalogAdapter(clientConfig.catalogSource), menuAdapter,
     checkoutAdapter, welcomeAdapter, emailAdapter, entitlementAdapter,
