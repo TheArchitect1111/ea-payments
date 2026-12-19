@@ -138,6 +138,25 @@ function rejectedByService(review, actorEmail = reviewerId) {
   });
 }
 
+test('approval service rejects marketing release even when the caller omits candidate binding', async t => {
+  t.after(() => { try { rmSync(storePath); } catch {} });
+  seedStore();
+  const saved = readStore();
+  delete saved.launches[0].releaseBinding;
+  delete saved.launches[0].approvalRecord.releaseBinding;
+  saved.launches[0].approvalRecord.independentReviewRequired = true;
+  saved.launches[0].approvalQueue = structuredClone(saved.launches[0].approvalRecord);
+  delete saved.approvals[0].releaseBinding;
+  saved.approvals[0].independentReviewRequired = true;
+  writeFileSync(storePath, JSON.stringify(saved));
+
+  await assert.rejects(
+    decideEACPApproval(launchId, 'approved', 'Reviewer', '', undefined, { actorEmail: reviewerId }),
+    error => error.code === 'EACP_MARKETING_CANDIDATE_BINDING_REQUIRED',
+  );
+  assert.equal(readStore().launches[0].status, 'under-review');
+});
+
 test('EACP approval mutation rejects forged or unbound candidate attestations and persists only valid approval', async t => {
   t.after(() => { try { rmSync(storePath); } catch {} });
 
