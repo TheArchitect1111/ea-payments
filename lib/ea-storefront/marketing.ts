@@ -4,7 +4,8 @@ export function marketingPreview() {
     process.env.VERCEL_TARGET_ENV !== 'production' &&
     [
       'ea/final-storefront-launch-20261219',
-      'ea/stack-integration-repair-20261219'
+      'ea/stack-integration-repair-20261219',
+      'ea/guard-marketing-qr-fix-20261219'
     ].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '');
 }
 
