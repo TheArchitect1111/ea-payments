@@ -89,6 +89,9 @@ export default async function EACPLaunchesPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Link href="/admin/ea-factory/marketing-reviewers" className="rounded-full bg-white px-4 py-2 text-xs font-bold text-neutral-700 ring-1 ring-neutral-200">
+                Marketing Reviewers
+              </Link>
               <Link href="/admin/ea-factory" className="rounded-full bg-white px-4 py-2 text-xs font-bold text-neutral-700 ring-1 ring-neutral-200">
                 EA Factory
               </Link>
