@@ -29,6 +29,8 @@ Only public keys belong in this configuration. An implementation operator cannot
 
 The reviewer must not be the account that created the candidate-bound EACP record. Rejection and revision requests remain available without a signature; only an approval decision requires the independent signature. Unbound legacy EACP records are unchanged by this marketing-specific gate.
 
+Marketing website release intent is also classified from the persisted goal, deliverable, and notes, even when the optional release binding is omitted. Such a record remains pending and approval fails with `EACP_MARKETING_CANDIDATE_BINDING_REQUIRED` until an administrator adds exact candidate and protected Preview deployment pins. The same decision mutation is used by the admin route and other EACP launch entry points, so creating a marketing release through a generic path cannot remove the review requirement. Ordinary non-marketing EACP approvals retain their existing behavior.
+
 ## Signed statement
 
 The reviewer signs the UTF-8 bytes of JSON with recursively sorted object keys and unchanged array order. The statement object contains exactly these fields:
