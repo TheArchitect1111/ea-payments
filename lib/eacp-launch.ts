@@ -15,7 +15,9 @@ import {
 } from './skin-factory';
 import { readEACPStore, updateEACPStore, type EACPStoreContext } from './eacp-store';
 import {
+  isMarketingReleaseApprovalRequired,
   loadTrustedMarketingReviewers,
+  requireMarketingCandidateBinding,
   validateEACPReleaseBinding as validateReleaseBinding,
   verifyCandidateBoundMarketingApproval,
 } from './eacp-marketing-review.mjs';
@@ -256,6 +258,7 @@ export async function createEACPLaunch(
   }
 
   const normalized = normalizeLaunchInput(input);
+  const marketingReleaseApproval = Boolean(input.releaseBinding) || isMarketingReleaseApprovalRequired(normalized);
   let releaseBinding: EACPReleaseBinding | undefined;
   if (input.releaseBinding) {
     const invalidBindingFields = validateEACPReleaseBinding(input.releaseBinding);
@@ -334,9 +337,9 @@ export async function createEACPLaunch(
     queuedAt: timestamp,
     reviewAreas: [
       'Executive Summary', 'Transformation Story', 'Project Brief', 'Skin Brief', 'Repo Recommendations', 'Codex Build Prompt',
-      ...(releaseBinding ? ['Marketing source commit', 'Protected Preview deployment', 'Inquiry receipt', 'Checkout and live-payment scope'] : []),
+      ...(marketingReleaseApproval ? ['Marketing source commit', 'Protected Preview deployment', 'Inquiry receipt', 'Checkout and live-payment scope'] : []),
     ],
-    ...(releaseBinding ? { independentReviewRequired: true, releaseBinding } : {}),
+    ...(marketingReleaseApproval ? { independentReviewRequired: true, ...(releaseBinding ? { releaseBinding } : {}) } : {}),
   };
 
   const auditTrail = [
@@ -490,7 +493,9 @@ export async function decideEACPApproval(
     if (!launch) return false;
 
     let verifiedReview: EACPVerifiedMarketingReview | undefined;
-    if (decision === 'approved' && launch.releaseBinding) {
+    const marketingReviewRequired = isMarketingReleaseApprovalRequired(launch);
+    if (decision === 'approved' && marketingReviewRequired) {
+      requireMarketingCandidateBinding(launch);
       verifiedReview = verifyCandidateBoundMarketingApproval({
         launch,
         attestation: authorization?.independentReview,
@@ -502,14 +507,14 @@ export async function decideEACPApproval(
 
     const now = new Date().toISOString();
     const approval = store.approvals.find((item) => item.launchId === launchId) ?? launch.approvalRecord;
-    const effectiveReviewerName = launch.releaseBinding
+    const effectiveReviewerName = marketingReviewRequired
       ? verifiedReview?.reviewerId ?? authorization?.actorEmail?.trim().toLowerCase() ?? reviewerName
       : reviewerName;
     approval.status = decision;
     approval.decidedAt = now;
     approval.reviewerName = effectiveReviewerName;
     approval.comments = comments;
-    if (launch.releaseBinding) approval.independentReviewRequired = true;
+    if (marketingReviewRequired) approval.independentReviewRequired = true;
     if (verifiedReview) approval.independentReview = verifiedReview;
 
     launch.approvalRecord = approval;
