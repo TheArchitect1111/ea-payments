@@ -58,6 +58,17 @@ export default async function ApprovalsPlaceholderPage() {
                   </span>
                 </div>
                 <p className="mt-3 text-sm text-neutral-500">Queued {new Date(approval.queuedAt).toLocaleString()}</p>
+                {approval.releaseBinding ? (
+                  <div className="mt-3 break-all rounded bg-[#FAF8F3] p-3 font-mono text-[11px] text-neutral-600">
+                    <p>Repository: {approval.releaseBinding.repository}</p>
+                    <p>Branch: {approval.releaseBinding.branch}</p>
+                    <p>Commit: {approval.releaseBinding.commitSha}</p>
+                    <p>Deployment: {approval.releaseBinding.deploymentId}</p>
+                    <p>URL: {approval.releaseBinding.deploymentUrl}</p>
+                    <p>Prepared by: {approval.releaseBinding.preparedBy}</p>
+                    <p>Independent signature: {approval.independentReview ? 'verified' : 'required'}</p>
+                  </div>
+                ) : null}
                 <div className="mt-4 flex flex-wrap gap-2">
                   {approval.reviewAreas.map((area) => (
                     <span key={area} className="rounded-full border border-neutral-200 px-3 py-1 text-xs font-semibold text-neutral-600">
@@ -68,7 +79,7 @@ export default async function ApprovalsPlaceholderPage() {
                 <Link href={`/admin/ea-factory/launches/${approval.launchId}`} className="mt-5 inline-block text-sm font-bold" style={{ color: NAVY }}>
                   Review Package
                 </Link>
-                {approval.status === 'queued' ? <ApprovalActions launchId={approval.launchId} /> : null}
+                {approval.status === 'queued' ? <ApprovalActions launchId={approval.launchId} requiresIndependentReview={Boolean(approval.independentReviewRequired)} /> : null}
                 {approval.comments ? (
                   <p className="mt-4 text-sm leading-6 text-neutral-600">
                     <strong>{approval.reviewerName}</strong>: {approval.comments}
