@@ -28,10 +28,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 const vendorRoot = join(root, 'vendor');
 
-const osCandidates = [
-  resolve(root, '../../ea-operating-system/packages'),
-  resolve(root, '../ea-operating-system/packages'),
-];
+const osCandidates = process.env.EA_PLATFORM_SOURCE_PACKAGES
+  ? [resolve(process.env.EA_PLATFORM_SOURCE_PACKAGES)]
+  : [
+      resolve(root, '../../ea-operating-system/packages'),
+      resolve(root, '../ea-operating-system/packages'),
+    ];
 const osPackages = osCandidates.find((p) => existsSync(p));
 if (!osPackages) {
   throw new Error('ea-operating-system/packages not found. Tried:\n' + osCandidates.join('\n'));

@@ -1,3 +1,4 @@
+import { digest, inspectPremium } from './factory-premium.mjs';
 /**
  * Factory / OIB → live /sites/{slug} publish bridge.
  * Uses the unified publishWebsiteThroughDirectorGate only — no separate ED bypass.
@@ -303,6 +304,7 @@ export async function publishFactoryWebsite(input: {
     themeId = themeId || draft?.themeId;
   }
 
+
   const gate = assertWebsitePublishGate({
     businessName,
     headline,
@@ -332,6 +334,11 @@ export async function publishFactoryWebsite(input: {
       portalSlug,
       gate,
     };
+  }
+
+  const target = digest({portalSlug, pack, selectedId, directedStory, businessName, subhead, headline, ctaLabel, primaryColor, accentColor, themeId, industry:project.industry, url:project.url});
+  if (!context?.artifacts?.some(item => item.kind === 'website_site') || !inspectPremium(input.projectId, context.artifacts, target).every(item => item.accepted)) {
+    return {ok:false, error:'Independent Master Premium evidence required for this website before publication.'};
   }
 
   let orgId: string | undefined;
