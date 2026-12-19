@@ -60,7 +60,7 @@ export default async function ProductPage({
         <GuidedIntakeDraft slug={slug} title={product.title}/>
         {resolveOfferingWorkflow(slug) && <details style={{marginTop:24}}><summary>Existing limited manufacturing rehearsal (authorized testing only)</summary><p>This separate rehearsal accepts the older inputs and one image. It does not use the detailed draft or its files.</p><OfferingIntake workflow={resolveOfferingWorkflow(slug)!}/></details>}
       </> : resolveOfferingWorkflow(slug) && <OfferingIntake workflow={resolveOfferingWorkflow(slug)!}/>}
-      {slug==='qr' && <p><Link href="/qr-studio">Open QR Studio for named downloads</Link></p>}
+      {!marketing && slug==='qr' && <p><Link href="/qr-studio">Open QR Studio for named downloads</Link></p>}
       {process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='ea/dual-launch-integration-20261215' && !['qr','digital-card'].includes(slug) && <p><Link href={'/ea-storefront/product/'+slug+'/sandbox'}>Authorized sandbox checkout</Link></p>}
       {!marketing && <p>Preview only. Purchasing has not been activated.</p>}
     </main>

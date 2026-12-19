@@ -123,7 +123,7 @@ export default async function LaunchPreview() {
                       <p>{p.delivery}</p>
                       <p className="small">Designed for: {p.who}.</p>
                     </details>
-                    <a className="cta" href={marketing && p.slug==='qr' ? '/qr-studio' : '/ea-storefront/product/'+p.slug} aria-label={(p.slug === 'qr' ? 'Create your QR code' : 'Explore') + ': ' + p.title}>{p.slug === 'qr' ? 'Create your QR code' : 'Explore'}</a>
+                    <a className="cta" href={'/ea-storefront/product/'+p.slug} aria-label={(p.slug === 'qr' && !marketing ? 'Create your QR code' : 'Explore') + ': ' + p.title}>{p.slug === 'qr' && !marketing ? 'Create your QR code' : 'Explore'}</a>
                     <p className="small">{p.slug==='qr' ? 'Static QR code with PNG and SVG downloads.' : 'Review the details and discuss your goals with us.'}</p>
                     <a className="secondary" href={marketing ? '/contact?offering='+p.slug : inquiry(p.title)} aria-label={'Ask a question about '+p.title}>Ask a question</a>
                   </div>
