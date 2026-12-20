@@ -7,6 +7,7 @@ on:
       - 'lib/**'
       - 'src/**'
       - 'vendor/**'
+      - 'tests/proposal-*.test.mts'
       - 'config/capability-inventory.json'
       - 'config/module-certification-contract.json'
       - 'config/module-certification-evidence.json'
@@ -21,6 +22,7 @@ on:
       - 'lib/**'
       - 'src/**'
       - 'vendor/**'
+      - 'tests/proposal-*.test.mts'
       - 'config/capability-inventory.json'
       - 'config/module-certification-contract.json'
       - 'config/module-certification-evidence.json'
@@ -48,6 +50,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Verify client-first proposal safety with synthetic fixtures
+        run: >-
+          node --import tsx --test
+          tests/proposal-discovery-input.test.mts
+          tests/proposal-intake-routes.test.mts
+          tests/proposal-review-pilot.test.mts
       - name: Install Chromium for browser evidence
         run: npx playwright install --with-deps chromium
       - name: Validate module certification contract
