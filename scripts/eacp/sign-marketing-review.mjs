@@ -58,7 +58,8 @@ async function readHiddenPassphrase() {
       process.stdin.pause();
       process.stdin.removeListener('data', onData);
       process.stderr.write('\n');
-      error ? reject(error) : resolvePassphrase(value);
+      if (error) reject(error);
+      else resolvePassphrase(value);
     };
     const onData = chunk => {
       for (const byte of chunk) {
