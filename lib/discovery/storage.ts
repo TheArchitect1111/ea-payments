@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ProposalDiscoveryInput } from './proposal-intake';
 import { brickHash, readBrickRecord, writeBrickRecord, type BrickTenant } from '@/lib/bricks/durable';
 import { analyzeAssessment, OPERATIONAL_CHALLENGES } from '@/lib/analysis-engine';
 import { sendAuthEmail } from '@/lib/ea-auth-email';
@@ -7,7 +8,9 @@ export const DiscoveryInput = z.object({ requestId: z.string().regex(/^[a-zA-Z0-
   teamSize: z.number().int().min(1).max(100000), revenueRange: z.enum(['under_100k','100k_500k','500k_1m','1m_5m','5m_plus']),
   systemsCount: z.number().int().min(0).max(100), operationalChallenges: z.array(z.string()).max(15)
     .refine(xs => xs.every(x => OPERATIONAL_CHALLENGES.some(c => c.id === x)), 'Unknown challenge'),
-  complexity: z.enum(['low','medium','high']), goals: z.string().trim().max(4000).default('') }).strict();
+  complexity: z.enum(['low','medium','high']), goals: z.string().trim().max(4000).default(''),
+  proposalDiscovery: ProposalDiscoveryInput.optional(),
+}).strict();
 type Data = z.infer<typeof DiscoveryInput>;
 export type DiscoveryRow = BrickTenant & { id: string; email: string; input: Data; analysis: ReturnType<typeof analyzeAssessment>; confirmationSent: boolean };
 const installKey = (t: BrickTenant) => 'discovery-install-' + brickHash(t.organizationId);

@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { getAirtableApiKey } from './integration-env';
+import type { ProposalPilotRecord } from './discovery/proposal-pilot-types';
 import type { EACPApprovalRecord, EACPAuditEvent, EACPCodexHandoffRecord, EACPLaunchRecord } from './eacp-launch';
 import { createFactoryPreviewSupabaseStore } from './factory-preview-supabase-store.mjs';
 import { resolveFactoryPreviewOrganizationId } from './factory-synthetic-project-access.mjs';
@@ -28,6 +29,7 @@ export type EACPStoreData = {
   codexHandoffs: EACPCodexHandoffRecord[];
   auditEvents: EACPAuditEvent[];
   marketingReviewers: EACPMarketingReviewerRecord[];
+  proposalReviewPilots?: ProposalPilotRecord[];
 };
 
 const DEFAULT_STORE: EACPStoreData = {
@@ -271,6 +273,7 @@ function normalizeStore(parsed: Partial<EACPStoreData>): EACPStoreData {
     codexHandoffs: Array.isArray(parsed.codexHandoffs) ? parsed.codexHandoffs : [],
     auditEvents,
     marketingReviewers: Array.isArray(parsed.marketingReviewers) ? parsed.marketingReviewers : [],
+    ...(Array.isArray(parsed.proposalReviewPilots) ? { proposalReviewPilots: parsed.proposalReviewPilots } : {}),
   };
 }
 

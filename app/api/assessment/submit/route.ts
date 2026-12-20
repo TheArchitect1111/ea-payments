@@ -1,3 +1,4 @@
+import { isClientFirstReleasePilot } from '@/lib/discovery/proposal-release-pilot';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { analyzeAssessment, OPERATIONAL_CHALLENGES } from '@/lib/analysis-engine';
@@ -131,20 +132,27 @@ function deriveSystemsCount(currentSystems: string): number {
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
+  if (isClientFirstReleasePilot({
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
+  })) {
+    return NextResponse.json({
+      ok: false,
+      error: 'Use the authenticated intake in this proposal review preview.',
+      code: 'CLIENT_FIRST_PROPOSAL_INTAKE_ONLY',
+    }, { status: 409 });
+  }
   const rawText = await req.text();
-  console.log('[assessment/submit] raw body:', rawText);
 
   // Outer catch ensures the client always receives JSON, never an HTML error page.
   try {
     let body: Record<string, unknown>;
     try {
       body = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
-    } catch (err) {
-      console.error('[assessment/submit] failed to parse body:', err);
+    } catch {
+      console.error('[assessment/submit] malformed JSON');
       return NextResponse.json({ ok: false, error: 'Invalid request body.' }, { status: 400 });
     }
-
-    console.log('[assessment/submit] parsed body:', JSON.stringify(body));
 
     // Bundled into one object (see note below on the `scope` object) rather
     // than bare sequential consts, for the same Turbopack-safety reason.

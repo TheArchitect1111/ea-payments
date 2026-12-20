@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardBrick } from '@/lib/bricks/access';
+import { CLIENT_WORDS_QUESTIONS } from '@/lib/discovery/client-words';
+import { ProposalDiscoveryInput } from '@/lib/discovery/proposal-intake';
 import { brickHash } from '@/lib/bricks/durable';
 import { bridgeCapturedRecord, resolveCaptureTenant } from '@/lib/bricks/capture-entry-bridge';
 import { createPortalFormSubmission } from '@/lib/portal-forms/store';
@@ -93,6 +96,22 @@ export async function POST(req: NextRequest) {
   }
 
   const payload = body.payload ? { ...body.payload } : undefined;
+  const clientWordsRaw = payload?.proposalDiscovery;
+  const clientWords = clientWordsRaw === undefined ? null : ProposalDiscoveryInput.safeParse(clientWordsRaw);
+  if (clientWords) {
+    if (kind !== 'intake' || slug.startsWith('amanda-catherine') || !clientWords.success) {
+      return NextResponse.json({ error: 'Invalid in-your-own-words intake details.' }, { status: 400 });
+    }
+    if (req.headers.get('origin') !== req.nextUrl.origin) {
+      return NextResponse.json({ error: 'Same-origin request required.' }, { status: 403 });
+    }
+    const access = await guardBrick(req, slug, 'intake');
+    if (!access.ok) return access.response;
+    if (email.toLowerCase() !== access.session.email?.trim().toLowerCase()) {
+      return NextResponse.json({ error: 'Use the email on your portal account.' }, { status: 403 });
+    }
+    payload!.proposalDiscovery = clientWords.data;
+  }
   if (slug === 'amanda-catherine' && kind === 'application') {
     const validationError = validateAmandaApplication(payload);
     if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
@@ -111,7 +130,7 @@ export async function POST(req: NextRequest) {
 
   const captureKind = kind === 'application' ? 'applications' : 'intake';
   const certifiedTenant = slug === 'amanda-catherine' ? null : await resolveCaptureTenant(slug, captureKind);
-  const idempotencyId = certifiedTenant
+  const idempotencyId = certifiedTenant || clientWords?.success
     ? 'pfs_' + brickHash([slug,kind,email.toLowerCase(),name,payload ?? null])
     : undefined;
   let submission;
@@ -124,7 +143,7 @@ export async function POST(req: NextRequest) {
       phone: body.phone,
       notes: body.notes,
       payload,
-      requireDurable: Boolean(certifiedTenant) || (slug === 'amanda-catherine' && kind === 'application'),
+      requireDurable: Boolean(clientWords) || Boolean(certifiedTenant) || (slug === 'amanda-catherine' && kind === 'application'),
       idempotencyId,
     });
   } catch {
@@ -132,6 +151,13 @@ export async function POST(req: NextRequest) {
       { error: 'Application storage is temporarily unavailable. Please try again.' },
       { status: 503 },
     );
+  }
+
+  if (clientWords?.success) {
+    const restored = ProposalDiscoveryInput.safeParse(submission.payload?.proposalDiscovery);
+    if (!restored.success || CLIENT_WORDS_QUESTIONS.some(([key]) => restored.data[key] !== clientWords.data[key])) {
+      return NextResponse.json({ error: 'Your intake wording could not be verified. Please try again.' }, { status: 503 });
+    }
   }
 
   // Write canonical tenant capture before acknowledging the existing public form.
@@ -209,7 +235,7 @@ export async function POST(req: NextRequest) {
     : null;
   return NextResponse.json({
     ok: true,
-    submission,
+    submission: clientWords ? { id: submission.id, status: submission.status } : submission,
     confirmation: route ? { title: route.confirmation, nextStep: route.reviewStep } : undefined,
     email_delivery: route ? { client: amandaClientEmailSent, owner: amandaOwnerLeadSent } : undefined,
     storage: route ? 'durable' : undefined,

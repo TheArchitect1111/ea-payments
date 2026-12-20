@@ -10,6 +10,7 @@ import {
 import type { CtpAdminSubmissionView } from '@/lib/ctp-admin-view';
 import { buildCtpAdminSubmissionView } from '@/lib/ctp-admin-view';
 import { sendProposalEmail } from '@/lib/email';
+import { CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED, isClientFirstReleasePilot } from '@/lib/discovery/proposal-release-pilot';
 import { emitPulseEvent } from '@/lib/pulse-bus';
 import {
   getCtpSubmissionById,
@@ -109,7 +110,16 @@ export async function sendCtpProposalFromDesk(submissionId: string): Promise<{
   view?: CtpAdminSubmissionView;
   emailWarning?: string;
   error?: string;
+  code?: typeof CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED;
 }> {
+  if (isClientFirstReleasePilot(process.env)) {
+    return {
+      ok: false,
+      error: 'Proposal delivery is held on this Preview until the review workflow is connected.',
+      code: CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED,
+    };
+  }
+
   const submission = await getCtpSubmissionById(submissionId);
   if (!submission) return { ok: false, error: 'CTP submission not found.' };
   if (!submission.proposalId?.trim()) {

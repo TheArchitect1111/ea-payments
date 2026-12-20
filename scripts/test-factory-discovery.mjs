@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 const failures = [];
 
+
 function assert(condition, message) {
   if (!condition) failures.push(message);
 }
@@ -365,6 +366,13 @@ function researchFixture(projectId = 'proj-disc-1') {
   assert(bootstrap.includes('discoveryCapability'), 'bootstrap registers discovery');
   assert(docs.includes('sourceArtifactIds'), 'docs cover lineage');
   assert(docs.includes('artifact lineage') || docs.includes('Artifact lineage'), 'docs have lineage section');
+}
+
+{
+  const work = await import('../lib/factory-discovery/derive.mjs');
+  const result = work.deriveDiscoveryDrafts(researchFixture());
+  const proposalReadiness = result.find(a => a.kind === 'recommendations')?.data?.proposalReadiness;
+  assert(proposalReadiness?.state === 'PRELIMINARY_ONLY' && proposalReadiness?.policyId === 'EA_PROPOSAL_EXCELLENCE_V1', 'Factory research must not be final proposal evidence');
 }
 
 if (failures.length) {

@@ -7,6 +7,7 @@ import { requirePortalSessionFromRequest } from '@/lib/auth/resolve-portal-sessi
 import { findOrganizationByPortalSlug } from '@/lib/organizations';
 import { findMembership } from '@/lib/memberships';
 import { allowed } from '@/lib/ea-storefront/access';
+import { ProposalDiscoveryInput } from '@/lib/discovery/proposal-intake';
 import { intakeRequirements, missingIntake } from '@/lib/ea-storefront/intake-requirements';
 import { renderDetailedProof, DetailedProofError, type DetailedSource } from '@/lib/ea-storefront/detailed-render';
 export const runtime='nodejs';
@@ -15,7 +16,7 @@ const MAX_FILE=2*1024*1024, MAX_SLOTS=10;
 const sha=(v:Buffer|string)=>createHash('sha256').update(v).digest('hex');
 const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const asset=z.object({slot:z.number().int().min(0).max(MAX_SLOTS-1),name:z.string().min(1).max(160),mime:z.enum(['image/png','image/jpeg','application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain']),size:z.number().int().positive().max(MAX_FILE),sha256:z.string().regex(/^[a-f0-9]{64}$/),category:z.string().min(1).max(80)}).strict();
-const draft=z.object({slug:z.string().max(80),answers:z.array(z.string().max(4000)).max(10),assets:z.array(asset).max(MAX_SLOTS),permission:z.boolean(),reviewed:z.boolean()}).strict();
+const draft=z.object({slug:z.string().max(80),answers:z.array(z.string().max(4000)).max(10),assets:z.array(asset).max(MAX_SLOTS),permission:z.boolean(),reviewed:z.boolean(),proposalDiscovery:ProposalDiscoveryInput.optional()}).strict();
 function preview(){return process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='ea/public-storefront-launch-preview-20261217'}
 function settings(){
  const token=process.env.EA_STOREFRONT_PREVIEW_BLOB_TOKEN;

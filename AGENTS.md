@@ -68,3 +68,7 @@ See `SCRAPLING-INTEGRATION.md` for the operational contract.
 ## EA Stack First v1
 
 Before EA work, read docs/ea-stack-v1.md and retrieve the index at the same commit. Define an observable outcome, query defaultCapabilityRegistry.discoverStack with authorized project artifacts, and record the selected resources and prior strategy gaps. Reuse, enhance, integrate, then build. Block acceptance without independent rendered evidence at 9/10 or better and all existing governance gates.
+
+## Client-first proposals
+
+For targeted proposals, follow the [EA proposal policy](docs/ea-stack-v1.md#proposal-work). Lead with verified needs and intended outcomes. A preliminary draft, a discovery score, or an unverified reference cannot authorize a final proposal send.

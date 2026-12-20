@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { OPERATIONAL_CHALLENGES } from '@/lib/analysis-engine';
+import ClientWordsFields from '@/app/portal/components/ClientWordsFields';
+import { collectClientWords } from '@/lib/discovery/client-words';
 export default function DiscoveryForm({ slug }: { slug: string }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -10,10 +12,12 @@ export default function DiscoveryForm({ slug }: { slug: string }) {
     event.preventDefault(); setBusy(true); setStatus('Saving your assessment…');
     const data = new FormData(event.currentTarget);
     const id = requestId || crypto.randomUUID(); setRequestId(id);
+    const proposalDiscovery = collectClientWords(key => data.get('clientWords_' + key));
     try {
       const result = await fetch(`/api/portal/${encodeURIComponent(slug)}/discovery`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         requestId: id, name: data.get('name'), teamSize: Number(data.get('teamSize')), revenueRange: data.get('revenueRange'),
         systemsCount: Number(data.get('systemsCount')), operationalChallenges: data.getAll('challenges'), complexity: data.get('complexity'), goals: data.get('goals'),
+        ...(Object.keys(proposalDiscovery).length > 0 ? { proposalDiscovery } : {}),
       }) });
       const payload = await result.json();
       if (!result.ok) throw new Error(payload.error || 'Your assessment could not be saved.');
@@ -29,6 +33,7 @@ export default function DiscoveryForm({ slug }: { slug: string }) {
     <label>How complex is your work?<select className="ep-input" name="complexity"><option value="low">Simple</option><option value="medium">Moderate</option><option value="high">Complex</option></select></label>
     <fieldset><legend>What needs attention?</legend>{OPERATIONAL_CHALLENGES.map(c => <label key={c.id} style={{ display: 'block', marginTop: 8 }}><input type="checkbox" name="challenges" value={c.id} /> {c.label}</label>)}</fieldset>
     <label>What would you like to achieve?<textarea className="ep-input" name="goals" maxLength={4000} rows={4} /></label>
+    <ClientWordsFields disabled={busy || complete} />
     <button className="ep-btn" disabled={busy || complete}>{busy ? 'Saving…' : complete ? 'Assessment saved' : 'Save my assessment'}</button>
   </form><p role="status" style={{ marginTop: 16 }}>{status}</p></div>;
 }

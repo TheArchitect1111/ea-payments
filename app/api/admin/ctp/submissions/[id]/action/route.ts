@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminApiUnauthorized, guardAdminApi } from '@/lib/api/admin-route';
+import { CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED } from '@/lib/discovery/proposal-release-pilot';
 import { enrichCtpAdminViewWithCommercial } from '@/lib/ctp-commercial-desk';
 import {
   runCtpExecutiveAction,
@@ -53,8 +54,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const result = await runCtpExecutiveAction(submissionId, action);
   if (!result.ok || !result.submission) {
     return NextResponse.json(
-      { ok: false, error: result.error ?? 'Action failed.' },
-      { status: result.error?.includes('not found') ? 404 : 400 },
+      { ok: false, error: result.error ?? 'Action failed.', ...(result.code ? { code: result.code } : {}) },
+      { status: result.code === CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED ? 409 : result.error?.includes('not found') ? 404 : 400 },
     );
   }
 
