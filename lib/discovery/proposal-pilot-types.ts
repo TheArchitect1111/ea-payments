@@ -30,3 +30,24 @@ export type ProposalPilotRecord = {
     proposalSha256: string;
   };
 };
+
+export type ProposalPublisherRehearsalRecord = Omit<ProposalPilotRecord, 'authorId' | 'scenario' | 'receipt'> & {
+  preparerId: string;
+  reviewerId: string;
+  channel: 'admin' | 'ctp';
+  receipt?: {
+    id: string;
+    mode: 'STAGED_NO_DELIVERY';
+    deliveryEnabled: false;
+    organizationId: string;
+    commit: string;
+    host: string;
+    channel: 'admin' | 'ctp';
+    proposalId: string;
+    revision: string;
+    artifactSha256: string;
+    proposalSha256: string;
+    reviewId: string;
+    envelopeBase64: string;
+  };
+};
