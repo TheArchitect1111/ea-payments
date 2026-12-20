@@ -215,7 +215,7 @@
           "scripts/test-portal-hub-realism.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "amplifi",
@@ -397,7 +397,7 @@
           "scripts/test-recovery-certification-contract.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "update-hub",
@@ -599,7 +599,7 @@
           "scripts/test-recovery-monitoring-contract.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "events",
@@ -821,7 +821,7 @@
           "scripts/test-portal-scheduling-cert.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "billing",
@@ -1043,7 +1043,7 @@
           "scripts/test-tenant-release-safety.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "documents",
@@ -1265,7 +1265,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "training",
@@ -1487,7 +1487,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "messaging",
@@ -1709,7 +1709,7 @@
           "scripts/test-guide-orchestration.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "intake",
@@ -1931,7 +1931,7 @@
           "scripts/test-canonical-ctp-intake.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "applications",
@@ -2153,7 +2153,7 @@
           "scripts/test-modular-assembly-run3.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "reports",
@@ -2375,7 +2375,7 @@
           "scripts/test-ctp-portal-bi.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "pulse",
@@ -2577,7 +2577,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "simplifi",
@@ -2819,7 +2819,7 @@
           "scripts/test-simplifi-orb-outcome-states-contract.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "connect",
@@ -3021,7 +3021,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "landing",
@@ -3243,7 +3243,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "resources",
@@ -3465,7 +3465,7 @@
           "scripts/test-ctp-portal-asset-gallery.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "ask",
@@ -3687,7 +3687,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "ctp",
@@ -3909,7 +3909,7 @@
           "scripts/test-canonical-ctp-intake.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "member",
@@ -4111,7 +4111,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "settings",
@@ -4333,7 +4333,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "calendar",
@@ -4457,7 +4457,7 @@
           "scripts/certify-blockers.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "people",
@@ -4586,7 +4586,7 @@
           "scripts/certify-blockers.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     },
     {
       "moduleId": "discovery",
@@ -4711,7 +4711,7 @@
           "scripts/certify-blockers.mjs"
         ]
       },
-      "sourceCommit": "29bba2a97a9ca54b28075a5fb696dfc263522b85"
+      "sourceCommit": "c27bd250bdaf88cd3b426521eb4395e9141f375a"
     }
   ],
   "scopeNotice": "This ledger certifies reusable brick/module contracts only. Project-specific runtime and acceptance code is outside this PR."
