@@ -72,7 +72,7 @@ export function inspectAdminSession(token: string | undefined):
     if (typeof payload.exp !== 'number') return { ok: false, reason: 'invalid_payload' };
     if (payload.exp < Date.now()) return { ok: false, reason: 'expired' };
     if (typeof payload.email !== 'string' || !payload.email.trim() ||
-        typeof payload.role !== 'string' || !['owner', 'admin', 'administrator', 'manager', 'staff', 'viewer', 'guest'].includes(payload.role.toLowerCase())) return { ok: false, reason: 'invalid_payload' };
+        typeof payload.role !== 'string' || !['owner', 'admin', 'administrator', 'manager', 'staff', 'viewer', 'guest', 'marketing-reviewer'].includes(payload.role.toLowerCase())) return { ok: false, reason: 'invalid_payload' };
     return { ok: true, user: {
       email: payload.email,
       name: payload.name || payload.email,

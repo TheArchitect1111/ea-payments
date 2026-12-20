@@ -10,6 +10,8 @@ import { makePartnerSessionCookie, signPartnerSession } from '@/lib/partner-sess
 import { resolveAdminIdentity, resolvePortalIdentity } from '@/lib/org-provision';
 import { resolvePortalPostLoginPath } from '@/lib/portal-post-login';
 import { getAmandaAssignedAudience } from '@/lib/amanda-catherine/client-access';
+import { claimMarketingReviewerInvitation } from '@/lib/eacp-marketing-reviewer-access';
+import { parseMarketingReviewerInvitation } from '@/lib/eacp-marketing-reviewer-invitation.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,17 +40,30 @@ export async function POST(req: NextRequest) {
 
   try {
     if (payload.realm === 'admin') {
-      const identity = resolveAdminIdentity({
+      const role = payload.data.role || 'admin';
+      let identity = resolveAdminIdentity({
         email: payload.email,
-        role: payload.data.role || 'admin',
+        role,
       });
-      const res = NextResponse.json({ ok: true, next: payload.data.next || '/admin/master' });
+      let destination = payload.data.next || '/admin/master';
+      if (role.toLowerCase() === 'marketing-reviewer') {
+        const url = new URL(destination, 'https://ea-review.invalid');
+        const invitationToken = url.searchParams.get('invitation') ?? '';
+        const invitation = parseMarketingReviewerInvitation(invitationToken);
+        if (url.pathname !== '/review/marketing/enroll' || !invitation) {
+          return NextResponse.json({ error: 'A current owner-issued reviewer invitation is required.' }, { status: 403 });
+        }
+        await claimMarketingReviewerInvitation(invitationToken, payload.email);
+        identity = { ...identity, orgId: invitation.sourceOrganizationId };
+        destination = '/review/marketing';
+      }
+      const res = NextResponse.json({ ok: true, next: destination });
       res.cookies.set(
         makeAdminSessionCookie(
           signAdminSession({
             email: payload.email,
             name: payload.data.name || payload.email,
-            role: payload.data.role || 'admin',
+            role,
             orgId: identity.orgId,
           }),
         ),

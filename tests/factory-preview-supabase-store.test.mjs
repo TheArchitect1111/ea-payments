@@ -60,6 +60,9 @@ function fakePool({ membership = { role: 'admin', status: 'active' }, boundary =
                 eacp_table: 'ea_factory_preview.eacp_store',
                 website_pages_table: 'ea_factory_preview.website_pages',
                 website_reader: 'ea_factory_preview.read_published_website_site(text)',
+                marketing_review_assignments: 'ea_factory_preview.marketing_review_assignments',
+                marketing_review_claim: 'ea_factory_preview.claim_marketing_review_assignment(uuid,text)',
+                marketing_review_revoke: 'ea_factory_preview.revoke_marketing_review_assignment(uuid)',
                 context_key_configured: true,
               }
             : {
@@ -69,6 +72,9 @@ function fakePool({ membership = { role: 'admin', status: 'active' }, boundary =
                 eacp_table: null,
                 website_pages_table: null,
                 website_reader: null,
+                marketing_review_assignments: null,
+                marketing_review_claim: null,
+                marketing_review_revoke: null,
                 context_key_configured: false,
               }] };
           if (normalized.startsWith('select role, status from ea_factory_preview.memberships')) return { rows: membership ? [membership] : [] };
