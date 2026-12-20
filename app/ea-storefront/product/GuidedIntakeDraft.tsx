@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
+import ClientWordsFields from '@/app/portal/components/ClientWordsFields';
+import { collectClientWords, type ClientWords } from '@/lib/discovery/client-words';
 import { requirements, intakeRequirements, missingIntake, type IntakeAsset } from '@/lib/ea-storefront/intake-requirements';
-type Draft={slug:string;answers:string[];assets:IntakeAsset[];permission:boolean;reviewed:boolean};
+type Draft={slug:string;answers:string[];assets:IntakeAsset[];permission:boolean;reviewed:boolean;proposalDiscovery?:ClientWords};
 const endpoint='/api/ea-storefront/intake-draft';
 const MAX=10;
 const proofNames:Record<string,string>={'memory-book':'memory-book-proof.pdf','headshots':'headshots-proof.zip','websites':'website-proof.zip','digital-card':'digital-card-proof.zip'};
@@ -14,6 +16,7 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  const [step,setStep]=useState(0);
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
+ const [clientWords,setClientWords]=useState<ClientWords>({});
  const [reviewed,setReviewed]=useState(false);
  const [checked,setChecked]=useState(false);
  const [aiConsent,setAiConsent]=useState(false);
@@ -43,14 +46,15 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
    if(!result.draft){setMessage('There is no saved draft for this offering.');return}
    const d=result.draft as Draft;
    if(d.slug!==slug||d.answers.length!==q)throw new Error('Saved draft does not match this offering.');
-   setAnswers(d.answers);setAssets(d.assets);setPermission(d.permission);setReviewed(d.reviewed);
+   setAnswers(d.answers);setAssets(d.assets);setPermission(d.permission);setReviewed(d.reviewed);setClientWords(d.proposalDiscovery ?? {});
    setStep(0);setChecked(false);setMessage('Your private draft was restored.');
   }catch(e){setMessage(e instanceof Error?e.message:'Unable to resume.')}finally{setBusy(false)}
  }
  async function save(confirm:boolean){
   setBusy(true);setMessage('');
   try{
-   const d:Draft={slug,answers,assets,permission,reviewed:confirm};
+   const proposalDiscovery=collectClientWords(key=>clientWords[key]);
+   const d:Draft={slug,answers,assets,permission,reviewed:confirm,...(Object.keys(proposalDiscovery).length?{proposalDiscovery}:{})};
    const result=await request('PUT',JSON.stringify(d));
    setReviewed(Boolean(result.reviewed));
    setMessage(confirm&&result.reviewed?'Requirements reviewed and saved privately. Final manufacturing and publication remain disabled.':'Private draft saved. You can return to this offering later.');
@@ -96,7 +100,7 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  async function removeDraft(){
   if(!deleteConfirm||busy)return;
   setBusy(true);setMessage('');
-  try{await request('DELETE');setAnswers(spec!.questions.map(()=>''));setAssets([]);setPermission(false);setReviewed(false);setChecked(false);setFollowups([]);setAiConsent(false);setDeleteConfirm(false);setStep(0);setMessage('Private draft and its files were deleted.')}catch(e){setMessage(e instanceof Error?e.message:'Deletion not verified.')}finally{setBusy(false)}
+  try{await request('DELETE');setAnswers(spec!.questions.map(()=>''));setAssets([]);setPermission(false);setClientWords({});setReviewed(false);setChecked(false);setFollowups([]);setAiConsent(false);setDeleteConfirm(false);setStep(0);setMessage('Private draft and its files were deleted.')}catch(e){setMessage(e instanceof Error?e.message:'Deletion not verified.')}finally{setBusy(false)}
  }
  function change(index:number,value:string){setAnswers(prev=>prev.map((x,i)=>i===index?value:x));setReviewed(false);setChecked(false);setFollowups([])}
  return <section aria-label="Detailed project intake" className="ea-detailed-intake" style={{background:'#f5f8fc',border:'1px solid #cfdeed',borderRadius:20,padding:'clamp(16px,4vw,28px)',marginTop:20}}>
@@ -131,6 +135,7 @@ export default function GuidedIntakeDraft({slug,title}:{slug:string;title:string
  <p>Uploaded files remain private. To remove the saved draft and its staged files, use the deletion control below.</p>{proofNames[slug]&&<p>The manufacturing proof supports only the applicable photo and logo categories. Documents are not silently discarded; unsupported materials prevent proof generation.</p>}</>}
  </div>}
  {step===review&&<div style={{marginTop:20}}><h3>Review your requirements</h3><dl>{spec.questions.map((question,i)=><div key={question}><dt><strong>{question}</strong></dt><dd>{answers[i]||'Not provided'}</dd></div>)}</dl>
+ <ClientWordsFields values={clientWords} disabled={busy} onChange={(key,value)=>{setClientWords(prev=>({...prev,[key]:value}));setReviewed(false);setChecked(false)}}/>
  <p>{assets.length} staged file(s).</p>
  {missing.length>0?<><h4>We still need a few details</h4><ul>{missing.map(x=><li key={x}>{x}</li>)}</ul></>:<p>Basic completeness checks passed. Factory readiness has not been verified.</p>}
  <label><input type="checkbox" checked={checked} disabled={busy||missing.length>0} onChange={e=>setChecked(e.target.checked)}/> I have reviewed and confirmed these details.</label>

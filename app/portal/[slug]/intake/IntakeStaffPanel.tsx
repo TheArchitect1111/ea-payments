@@ -1,12 +1,26 @@
 'use client';
 
 import { useState } from 'react';
+import { CLIENT_WORDS_QUESTIONS, type ClientWords } from '@/lib/discovery/client-words';
 import type { PortalFormSubmission, PortalFormStatus } from '@/lib/portal-forms/types';
 
 type Props = {
   submissions: PortalFormSubmission[];
   canManage: boolean;
 };
+
+function ClientWordsSummary({ payload }: { payload?: Record<string, unknown> }) {
+  const words = payload?.proposalDiscovery as ClientWords | undefined;
+  const answers = CLIENT_WORDS_QUESTIONS.filter(([key]) => typeof words?.[key] === 'string' && words[key]?.trim());
+  if (!answers.length) return null;
+  return <details>
+    <summary>In the client’s own words</summary>
+    <p>Client-submitted wording. Not verified or approved for quotation.</p>
+    <dl>{answers.map(([key, question]) => <div key={key}>
+      <dt>{question}</dt><dd style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{words?.[key]}</dd>
+    </div>)}</dl>
+  </details>;
+}
 
 const STATUS_OPTIONS: PortalFormStatus[] = ['submitted', 'reviewed', 'accepted', 'rejected'];
 
@@ -24,6 +38,7 @@ export default function IntakeStaffPanel({ submissions: initial, canManage }: Pr
             <p className="ep-module-card-title">{row.name || 'Application'}</p>
             <p className="ep-module-card-meta">Status: {row.status}</p>
             {row.notes ? <p className="ep-module-card-note">{row.notes}</p> : null}
+            {row.kind === 'intake' && <ClientWordsSummary payload={row.payload} />}
             <p className="ep-module-card-meta">
               Submitted{' '}
               {new Date(row.createdAt).toLocaleString(undefined, {
@@ -83,6 +98,7 @@ export default function IntakeStaffPanel({ submissions: initial, canManage }: Pr
               {row.phone ? ` · ${row.phone}` : ''}
             </p>
             {row.notes ? <p className="ep-module-card-note">{row.notes}</p> : null}
+            {row.kind === 'intake' && <ClientWordsSummary payload={row.payload} />}
             <p className="ep-module-card-meta">
               {new Date(row.createdAt).toLocaleString(undefined, {
                 month: 'short',

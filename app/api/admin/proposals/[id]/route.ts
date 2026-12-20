@@ -1,3 +1,4 @@
+import { isClientFirstReleasePilot } from '@/lib/discovery/proposal-release-pilot';
 import { NextRequest, NextResponse } from 'next/server';
 import { updateProposal, getProposalByRecordId, getClientByEmail, updateClientLifecycleByEmail } from '@/lib/airtable';
 import {
@@ -90,6 +91,16 @@ export async function PATCH(
       { error: `Invalid action. Must be one of: ${VALID_ACTIONS.join(', ')}` },
       { status: 400 }
     );
+  }
+
+  if (body.action === 'approve' && isClientFirstReleasePilot({
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
+  })) {
+    return NextResponse.json({
+      error: 'Final proposal release is held until independent review of the exact version is connected.',
+      code: 'CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED',
+    }, { status: 409 });
   }
 
   let patch: Parameters<typeof updateProposal>[1] = {};

@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from 'react';
 import { AMANDA_PORTAL_FORMS } from '@/lib/amanda-catherine/config';
+import ClientWordsFields from '@/app/portal/components/ClientWordsFields';
+import { collectClientWords, type ClientWords } from '@/lib/discovery/client-words';
 import type { CtpAssetManifestEntry } from '@/lib/ctp-asset-store';
 
 type Props = {
@@ -17,6 +19,7 @@ export default function PortalFormClient({ slug, kind, title, submitLabel, initi
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [clientWords, setClientWords] = useState<ClientWords>({});
   const [notes, setNotes] = useState('');
   const [formId, setFormId] = useState(initialFormId);
   const [website, setWebsite] = useState('');
@@ -60,6 +63,7 @@ export default function PortalFormClient({ slug, kind, title, submitLabel, initi
     e.preventDefault();
     setBusy(true);
     setError('');
+    const proposalDiscovery = kind === 'intake' && !isAmanda ? collectClientWords(key => clientWords[key]) : {};
     try {
       const res = await fetch('/api/portal/forms/submit', {
         method: 'POST',
@@ -76,6 +80,7 @@ export default function PortalFormClient({ slug, kind, title, submitLabel, initi
             audience: selectedForm?.audience,
             ...(selectedForm?.id === 'partner-vendor-application' && program === 'lifeline' ? { program } : {}),
             answers,
+            ...(Object.keys(proposalDiscovery).length ? { proposalDiscovery } : {}),
             assetUploads: uploads,
             onboardingStatus: 'confirmation-pending',
             website,
@@ -204,6 +209,7 @@ export default function PortalFormClient({ slug, kind, title, submitLabel, initi
           onChange={(e) => setNotes(e.target.value)}
         />
       </label>
+      {kind === 'intake' && !isAmanda && <ClientWordsFields values={clientWords} disabled={busy} onChange={(key, value) => setClientWords(prev => ({ ...prev, [key]: value }))} />}
       {error ? <p className="ep-module-card-note" style={{ color: '#b42318' }}>{error}</p> : null}
       <p style={{ marginTop: 16 }}>
         <button type="submit" className="ep-btn" disabled={busy || Boolean(uploading)}>
