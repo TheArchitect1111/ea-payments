@@ -2,6 +2,26 @@
 
 **HOLD.** This is a request for scoped access and independent review. It grants no authority. Continue only outstanding cells of [#653](https://github.com/TheArchitect1111/ea-payments/issues/653). Preserve the [checkpoint](https://github.com/TheArchitect1111/ea-payments/issues/646#issuecomment-7753434928) and [machine readback](https://github.com/TheArchitect1111/ea-payments/actions/runs/49674592332). Never repeat preparation, publication or the 22 retained acceptance renders.
 
+## Proposed amendment — routine sandbox authorization (owner direction, 2026-12-20)
+
+**PENDING INDEPENDENT TECHNICAL ACCEPTANCE AND CONTROL IMPLEMENTATION.** Robert directs that Mia's assignment be limited to website business feedback; do not request a payment-test signature from her. Existing enforcement, signed-scope requirements and HOLD remain effective until a replacement is reviewed, implemented and verified. This amendment is not a scope, signature, runtime grant or release authorization.
+
+### Target operating model
+
+- Reuse existing Stripe test-mode checkout, Playwright, GitHub Actions, and EA evidence tooling. Do not build another payment processor, approval portal or new service.
+- Separate test authorization, technical acceptance, business feedback, and production release. Routine approved sandbox runs should use a standing, independently reviewed policy and existing authorized non-personal test executor rather than a new business-reviewer signature for each run. The policy authorizer must be entitled to grant that scope; an executor or implementer cannot grant itself authority. A policy or scope change requires independent review and reauthorization. Do not repurpose Mia's private key, issue a signature on her behalf or rely on her historical key for marketing.
+- Restrict eligibility to the exact independently accepted protected Preview and approved disposable synthetic tenant and test account; verify release pins, Stripe test mode (including event livemode=false), independently approved fixture digest, isolated operator/readback/foreign identities, existing MFA and minimum privileges, exact allowlisted actions (checkout/status/private delivery/refund), one $1 USD simulated brand-identity purchase, private sink only, no customer contact, no real charge, no production, expiry and single-use run identifier. Keep test credentials in the existing authorized environment, never in artifacts. Fail closed if any prerequisite is missing.
+- Reuse the existing signed-scope verification boundary. Proposed implementation: an existing independently controlled authorization service/workflow may issue a short-lived exact-scope machine authorization under the approved policy, only if its separation of control, trust root, revocation, replay rejection, expiry, immutable scope binding and fail-closed behavior are independently demonstrated. Do not add an unsigned bypass, allow an arbitrary CI job to self-sign, or weaken tenant, release, identity, provider, signature or production checks. If no such existing eligible issuer is available, retain current enforcement and assign the scoped authorization to a qualified existing independent authority instead of Mia.
+- Verify only missing commercial evidence: test-mode provider event and signature, settlement/status, exactly-once private fulfillment and receipt, duplicate rejection, reader and cross-tenant denial, refund and entitlement revocation, cleanup and evidence readback. Preserve passing #669 CI and prior receipts; do not imply they prove this hosted run.
+- No production changes, new identities, new permissions, plan upgrades, actual charges or public release under this amendment. Independent integration acceptance of #669, exact approved integration successor, disposable migration, provider account/destination and credential rotation, and isolated operator contexts still gate execution. Production release remains separately authorized.
+
+### Acceptance criteria for the amendment
+
+1. Qualified independent reviewer accepts the exact source and policy, including the proposed authorization trust boundary; record decision and scope in existing #653 / EACP governance.
+2. Existing authorized sandbox administrator confirms exact policy scope and executor, including private sink and cleanup; use current approved credentials only.
+3. Prove the authorized path succeeds and rejects missing/expired/revoked policy, wrong identity/tenant/release/provider, replay, amount/action drift, production and external delivery. Prove executor cannot change its grant or mint authorization outside policy. Preserve all previous negative controls.
+4. Only then run the outstanding sandbox lifecycle once and retain primary evidence and independent acceptance. No further Mia payment tasks. Website feedback is separate and does not constitute technical or marketing release approval.
+
 ## Frozen scope
 
 | Pin | Value |
