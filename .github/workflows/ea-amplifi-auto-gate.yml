@@ -12,7 +12,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  gate-and-promote:
+  classify:
+    permissions:
+      contents: read
+    outputs:
+      candidate: ${{ steps.marker.outputs.candidate }}
     if: github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -23,13 +27,27 @@ jobs:
           ref: ${{ github.event.deployment.sha }}
           fetch-depth: 0
 
-      - name: Require explicit Amplifi production candidate
+      - name: Identify explicit Amplifi candidates
+        id: marker
         shell: bash
         run: |
-          git log -1 --pretty=%B | grep -q '^\[EA-CANDIDATE\] Amplifi images ready for gated production$' || {
-            echo 'Not an Amplifi production candidate. Stop safely.'
-            exit 78
-          }
+          message="$(git log -1 --pretty=%B)"
+          if grep -Fxq '[EA-CANDIDATE] Amplifi images ready for gated production' <<< "$message"; then
+            echo 'candidate=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'candidate=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  gate-and-promote:
+    needs: classify
+    if: needs.classify.outputs.candidate == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4

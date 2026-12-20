@@ -9,13 +9,32 @@ import {digest} from '../../lib/ea-principal/closure.mjs';
 const {release:r}=contractFor('653');
 const other=t=>t==='alpha'?'beta':'alpha';
 const hash=b=>createHash('sha256').update(b).digest('hex');
-export async function admit(context,tenant,minimum){
+// Browser successors require an independent operator pin AND the signed scope.
+export function browserTarget(f){
+ if(!process.env.EA_RUN6_RELEASE || f.mode!=='browser')return r;
+ const pin=JSON.parse(process.env.EA_RUN6_RELEASE);
+ assert.deepEqual(f.release,pin);
+ assert.match(pin.origin,/^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/);
+ assert.match(pin.commit,/^[a-f0-9]{40}$/);assert.match(pin.tree,/^[a-f0-9]{40}$/);
+ assert.match(pin.deployment,/^dpl_[a-zA-Z0-9]+$/);
+ assert.match(pin.branch,/^ea\/[a-zA-Z0-9._-]+$/);
+ assert.notEqual(pin.commit,r.commit);assert.notEqual(pin.origin,r.origin);assert.notEqual(pin.deployment,r.deployment);
+ assert.deepEqual(pin.projects,r.projects);assert.deepEqual(pin.hashes,r.hashes);
+ assert.notEqual(f.module,'billing');
+ return pin;
+}
+export async function admit(context,tenant,minimum,target=r){
+ const r=target;
  assert(['alpha','beta'].includes(tenant));
  const read=async(path,headers={})=>{
   const response=await context.request.get(r.origin+path,{headers,maxRedirects:0,timeout:12000});
   try{assert.equal(response.status(),200);return await response.json()}finally{await response.dispose()}
  };
- assert(checkBuild(await read('/api/ops/build-info'),r));
+ const build=await read('/api/ops/build-info');
+ if(r.branch){
+  assert.deepEqual(r,JSON.parse(process.env.EA_RUN6_RELEASE));
+  assert.equal(build.environment,'preview');assert.equal(build.commitSha,r.commit);assert.equal(build.branch,r.branch);
+ }else assert(checkBuild(build,r));
  const role=checkSession(await read('/api/auth/whoami',{'x-ea-realm':'portal'}),tenant);
  assert(canRead(role,minimum));return role;
 }
@@ -103,13 +122,14 @@ export function validate(id,v,f){
 }
 export async function exercise({tenant,id,writer,reader,foreign,fixture:f,ops,out}){
  assert(Object.hasOwn(flows,id));assert.equal(new Set([writer,reader,foreign]).size,3);
+ const r=browserTarget(f);
  assert.deepEqual(f.release,r);assert.equal(f.tenant,tenant);assert.equal(f.module,id);
  assert.equal(f.disposable,true);assert.match(f.marker,/^ea653-[a-z0-9-]{8,60}$/);
  if(id==='billing')assert.equal(f.checkoutScope,'approved-test-only');
  const [action,observe]=flows[id],names=[action,observe,'invalid','deny','recover','cleanup','absent'];
  for(const name of names)assert.equal(typeof ops[name],'function','missing '+name);
  const minimum=routes[id][1];
- await Promise.all([admit(writer,tenant,minimum),admit(reader,tenant,minimum),admit(foreign,other(tenant),minimum)]);
+ await Promise.all([admit(writer,tenant,minimum,r),admit(reader,tenant,minimum,r),admit(foreign,other(tenant),minimum,r)]);
  const trace=randomUUID(),dir=join(out,trace);mkdirSync(dir,{recursive:true});
  const record=(phase,value)=>writeFileSync(join(dir,phase+'.json'),JSON.stringify({
   release:r,tenant,id,trace,phase,observedAt:new Date().toISOString(),digest:digest(value),

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {verify,createPublicKey} from 'node:crypto';
 import {realpathSync} from 'node:fs';
 
-import {contractFor,profileFor} from './release-target.mjs';
-import {exercise,flows,admit} from './run6-lifecycle.mjs';
+import {contractFor,profileFor,successorProfile} from './release-target.mjs';
+import {exercise,flows,admit,browserTarget} from './run6-lifecycle.mjs';
 import {routes} from './hosted-observations.mjs';
 const release=contractFor('653').release;
 export function approval(bytes,signature,publicKey){
@@ -11,9 +11,10 @@ export function approval(bytes,signature,publicKey){
  const key=createPublicKey(publicKey);assert.equal(key.asymmetricKeyType,'ed25519');
  assert(verify(null,bytes,key,signature));
  const f=JSON.parse(bytes);
- assert.deepEqual(f.release,release);
+ assert.deepEqual(f.release,browserTarget(f));
  assert.equal(f.scope,'653-disposable-preview');assert.equal(f.disposable,true);
- assert(f.operator&&f.approver&&f.operator!==f.approver);
+ assert(typeof f.operator==='string'&&f.operator.trim()&&typeof f.approver==='string'&&f.approver.trim());
+ assert.notEqual(f.operator.trim().toLowerCase(),f.approver.trim().toLowerCase());
  assert(Date.parse(f.expires)>Date.now());assert(['alpha','beta'].includes(f.tenant));
  assert(Object.hasOwn(flows,f.module));assert.equal(f.externalDelivery,false);
  assert(Array.isArray(f.writes));assert.equal(f.sinkOnly,true);assert.equal(f.production,false);
@@ -29,6 +30,7 @@ export function allowed(f,path,method){
   !/publish|checkout|payment|password|login|logout|token|admin|invitation|native-|webhook|factory-projects/i.test(path);
 }
 async function restrict(c,f){
+ const release=browserTarget(f);
  await c.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
   if(u.origin!==release.origin||!allowed(f,u.pathname+u.search,req.method()))return route.abort();
@@ -43,6 +45,7 @@ async function restrict(c,f){
 // Bind controls by accessible name in the reviewed synthetic install. No JS, headers,
 // general HTTP commands or literal observation values are accepted from the fixture.
 export function browserOps(f){
+ const release=browserTarget(f);
  const [action,observe]=flows[f.module],ops={};
  for(const name of [action,observe,'invalid','recover','cleanup','absent','deny']){
   const p=f.controls[name];assert(p&&Array.isArray(p.steps));
@@ -96,7 +99,7 @@ export function browserOps(f){
      const raw=field.attr?await el.getAttribute(field.attr):await el.innerText();
      assert(raw!==null&&raw.length>0);
      if(field.type==='bytes'){
-      const url=new URL(raw,release.origin);assert.equal(url.origin,release.origin);
+      const url=new URL(raw,release.origin);assert.equal(url.origin,release.origin);assert(allowed(f,url.pathname+url.search,'GET'));
       const file=await ctx.request.get(url.href,{maxRedirects:0,timeout:12000});
       try{assert.equal(file.status(),200);result[key]=await file.body()}finally{await file.dispose()}
      }else result[key]=field.type==='json'?JSON.parse(raw):raw.trim();
@@ -109,10 +112,11 @@ export function browserOps(f){
 }
 export async function runBrowser({bytes,signature,publicKey,roots,out}){
  const f=approval(bytes,signature,publicKey);assert.equal(f.mode,'browser');
+ const release=browserTarget(f);
  const ops=browserOps(f);
  const tenants=[f.tenant,f.tenant,f.tenant==='alpha'?'beta':'alpha'];
  assert.equal(roots.length,3);
- const paths=roots.map((root,i)=>profileFor(root,release,tenants[i],'portal'));
+ const paths=roots.map((root,i)=>(release.branch?successorProfile:profileFor)(root,release,tenants[i],'portal'));
  assert(paths.every(Boolean));assert.equal(new Set(paths.map(p=>realpathSync(p).toLowerCase())).size,3);
  const {chromium}=await import('playwright');
  const opened=[];
@@ -120,7 +124,7 @@ export async function runBrowser({bytes,signature,publicKey,roots,out}){
   for(const [i,path] of paths.entries()){
    const c=await chromium.launchPersistentContext(path,{channel:'chrome',headless:true,serviceWorkers:'block',timeout:15000});
    opened.push(c);await restrict(c,{...f,writes:i===0?f.writes:[]});
-   await admit(c,tenants[i],routes[f.module][1]);
+   await admit(c,tenants[i],routes[f.module][1],release);
   }
   const [writer,reader,foreign]=opened;
   return await exercise({tenant:f.tenant,id:f.module,writer,reader,foreign,fixture:f,ops,out});

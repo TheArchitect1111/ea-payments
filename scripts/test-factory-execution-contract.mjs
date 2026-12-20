@@ -73,8 +73,10 @@ const fakeBuilder = {
 };
 
 const wrapped = wrapBuilderWithExecutionContract(fakeBuilder);
-assert.throws(()=>wrapped.build(workOrder,{}),/Unregistered builder/);
-const result = wrapBuilderWithExecutionContract({...fakeBuilder,id:'website'}).build(workOrder, {}, '2026-08-22T10:00:00.000Z');
+const context = { projectId: workOrder.projectId, artifacts: [{ id: 'artifact-discovery-joe', projectId: workOrder.projectId, kind: 'organization_profile' }] };
+assert.throws(()=>wrapped.build(workOrder,{}),/Unresolved discovery lineage/);
+assert.throws(()=>wrapped.build(workOrder,context),/Unregistered builder/);
+const result = wrapBuilderWithExecutionContract({...fakeBuilder,id:'website'}).build(workOrder, context, '2026-08-22T10:00:00.000Z');
 assert.equal(result.ok, true);
 assert.equal(result.deliveryBlocked, true);
 assert.equal(result.deliveryBlockReason, 'mandatory_build_verification_pending');
