@@ -93,12 +93,12 @@ export async function PATCH(
     );
   }
 
-  if (body.action === 'approve' && isClientFirstReleasePilot({
+  if ((['approve', 'discovery', 'mark_complete', 'send_reveal'] as ProposalAction[]).includes(body.action) && isClientFirstReleasePilot({
     VERCEL_ENV: process.env.VERCEL_ENV,
     VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
   })) {
     return NextResponse.json({
-      error: 'Final proposal release is held until independent review of the exact version is connected.',
+      error: 'Proposal release and outbound follow-up are held on this Preview until the review workflow is connected.',
       code: 'CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED',
     }, { status: 409 });
   }
