@@ -146,3 +146,15 @@ export function resolveFactoryPreviewPrincipal(
     membership: { organizationId, userEmail: email, role, status: 'active' as const },
   };
 }
+
+
+/** Identity lookup only: no role or session is issued by this function.
+ * The separate Run 6 payment realm verifies password, MFA and signed scope.
+ */
+export function run6ConfiguredIdentity(email: string) {
+  if (process.env.VERCEL_GIT_COMMIT_REF !== 'ea/dual-launch-integration-20261215' ||
+      !factoryPreviewIdentityReady()) return null;
+  const account = credentials().find(entry => entry.email === email.trim().toLowerCase());
+  if (!account || !isMapped(account)) return null;
+  return { email: account.email, organizationId: account.organizationId, portalSlug: account.portalSlug };
+}

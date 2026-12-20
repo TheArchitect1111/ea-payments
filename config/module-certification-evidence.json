@@ -19,7 +19,7 @@
       "moduleId": "dashboard",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "4471c22ce1011ed707c68cde0b33a43207b137d0f8df1fe22025f7ec8504f606",
+      "sourceFingerprint": "75d5d7dfd73c6738c36b406b1f0ceb5b2e3975deb30fcc3c06ab0c921a2ccc8d",
       "evidenceFingerprint": "06373dc59d792ee5642ce98af6ac32a5d1359a9b4bd5b5893072db863bfb3f5c",
       "evidence": {
         "route-render": {
@@ -215,13 +215,13 @@
           "scripts/test-portal-hub-realism.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "amplifi",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "3d581f153b46d99fb25ebb22ef33a6e9be79774e6f0c7459a307d2d4e2cbf50a",
+      "sourceFingerprint": "239d0d257ed78398349a1bd4f9fc214ad14d5b4a44f6983418881e68e5f2411b",
       "evidenceFingerprint": "ae14145dfeefc6e9a73fdb2250d752d2447cb0a2d45757f31b798315b79aefbf",
       "evidence": {
         "route-render": {
@@ -397,13 +397,13 @@
           "scripts/test-recovery-certification-contract.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "update-hub",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "900988cdac1c3ddd737fcd91a1803ff5335221b335b081398d176dbec98f5cc6",
+      "sourceFingerprint": "1b0e5ae1cf15ccdf9fb097912ae4ad074b2957545a8a795e1c131936d95a33dd",
       "evidenceFingerprint": "78008f8282d7121e11d67aaff9ede58069b9d19a1012d8a61113758b126138f1",
       "evidence": {
         "route-render": {
@@ -599,13 +599,13 @@
           "scripts/test-recovery-monitoring-contract.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "events",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "0ec26843be902689dd841d0c0c1a1c338c01376466603d880c183df16068cabb",
+      "sourceFingerprint": "7b9d9087ec9d4e3c52504d1e85cee1e5a180bc52ca3bcf46aecd7d1fbca668ac",
       "evidenceFingerprint": "e4452d67cc11d7aa83fd4503a67dbd3858503c720e6cb469cecd3a5365b9d3b5",
       "evidence": {
         "route-render": {
@@ -821,13 +821,13 @@
           "scripts/test-portal-scheduling-cert.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "billing",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "dcfdcf694f4971886108caa99be940b6470af29907143f331d51c13aaad92bc5",
+      "sourceFingerprint": "97e6d66952381c506b824bb7392734a29a16f16f8d33c9e6ad91ea21303f3bd6",
       "evidenceFingerprint": "f743d723fcab0b71122e698c46f2e7cfb708b6723e1107f79c3379eb9dc721de",
       "evidence": {
         "route-render": {
@@ -1043,13 +1043,13 @@
           "scripts/test-tenant-release-safety.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "documents",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "03c1164e2faecc7c95b343c651ef4f981bbddd886faf09ca09107e868a5535d1",
+      "sourceFingerprint": "88f956c63ef4a7d52ac36df5834b03746eb4e69b668ca8affba0af7f549b5548",
       "evidenceFingerprint": "4d7456863baf2fdd60f8ba113ad6f4610e81afa87832b63ff30bbc0059794fd5",
       "evidence": {
         "route-render": {
@@ -1265,13 +1265,13 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "training",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "85a3c806254af0bb065fa4f591653edcca61c0c5225bdd009a0338030054e435",
+      "sourceFingerprint": "dc17b3300d7a0c55d77d481a96484038db7a20767688bd3ee67144356cd9a4fd",
       "evidenceFingerprint": "d9b90b27eb546b2d3682fd5209c8ade41443f09568d576d9cc5a21c6745e92e9",
       "evidence": {
         "route-render": {
@@ -1487,13 +1487,13 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "messaging",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "46f249d2e95dc9cad8cacde7f05253e8192f99e1feb25b13d4623e7eef679e8c",
+      "sourceFingerprint": "96c16bb4aa756e5731ae91f7e27f783541ff1307c9ae7df3a16312fd9f2663b1",
       "evidenceFingerprint": "c185cf966cd0142f31464dd718dcb4d6b1b7f3c61328d0e5d14ef8f82cf7489d",
       "evidence": {
         "route-render": {
@@ -1709,13 +1709,13 @@
           "scripts/test-guide-orchestration.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "intake",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "f35bd22dfe4ded361116b27cbbb8aa0bfe44b662ce4e4f8e81c35aeeea92d743",
+      "sourceFingerprint": "1ffe8b6186323babd44aa7b2205b1325d627f4a90a7dfe1ef85d845d6fb863b3",
       "evidenceFingerprint": "962e1bcf22d53165ffa9c40a75fa1bfd1653278149db50a9d87c1f6a2a458b0a",
       "evidence": {
         "route-render": {
@@ -1931,13 +1931,13 @@
           "scripts/test-canonical-ctp-intake.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "applications",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "b9350c4fd4d345ef31443951fcb2c2c88a8854eb397ef9841bf3eef264062809",
+      "sourceFingerprint": "806a59a373aadecbb8f3ac90eaae3e56d5491e0854a8f18cd27eb0aef95c3bb0",
       "evidenceFingerprint": "ae1a5f15297577252e4e173d5d4f9764bdd5321d37247a472e61669b015a724f",
       "evidence": {
         "route-render": {
@@ -2153,13 +2153,13 @@
           "scripts/test-modular-assembly-run3.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "reports",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "0202fd92a8e682b13fc9f5463006d6fadc418d676b0c11598f8ff81edfd0aa50",
+      "sourceFingerprint": "0e457b014c17a806fc15e07b7b02203ee6a3dd468326e061719930566be72642",
       "evidenceFingerprint": "d9c08b5ebe111ad108014134e7ac2a3e8c0f4e571f27be4a2c505cd9712da089",
       "evidence": {
         "route-render": {
@@ -2375,13 +2375,13 @@
           "scripts/test-ctp-portal-bi.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "pulse",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "5677ff2832c387083b90e84902d3631b0936682fdee38e5e3bf273100c195127",
+      "sourceFingerprint": "ab431fcda315dd40f7d4fc604583ecd67a05088381d7c63422d4f418df184e70",
       "evidenceFingerprint": "4967e4d094eaf2ce2510b1f9dc82b52284ade5a5c03afdd05805da5862a97238",
       "evidence": {
         "route-render": {
@@ -2577,13 +2577,13 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "simplifi",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "3ef1244810ac52e6585f025c8cde453b61d8819769620db35d3403eec8c7d0ff",
+      "sourceFingerprint": "1724bec3b8e7fb69cec68a560c985e71f93ff43a9075ca6136fd2f914dd57234",
       "evidenceFingerprint": "87c0cb6c17e5930231d5b3462796304c39bdbed5efcc60f934ff61bd4b85aa5b",
       "evidence": {
         "route-render": {
@@ -2819,13 +2819,13 @@
           "scripts/test-simplifi-orb-outcome-states-contract.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "connect",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "80ef0bea0a042d1365598f2cdc30f4a92b57ec59e609176eb315d9e4ac1c632c",
+      "sourceFingerprint": "6da42902d6f1ab8546e7529c7ca297cb31eb6a079913639c50dbb2212ce0f8ee",
       "evidenceFingerprint": "4967e4d094eaf2ce2510b1f9dc82b52284ade5a5c03afdd05805da5862a97238",
       "evidence": {
         "route-render": {
@@ -3021,13 +3021,13 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "landing",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "f771d8938e9af0bcf2de89406880347b561c7fe5a97c775f23391a9c35f62e20",
+      "sourceFingerprint": "310dfd51223e1a75c9f3e3ac0382884d2e7577ba9a4aae24ffab87a6c9a2301d",
       "evidenceFingerprint": "973064ca320ce056897da329e858c3ecc534c96f53e5420d4cf42b2c35e4ada0",
       "evidence": {
         "route-render": {
@@ -3243,13 +3243,13 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "resources",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "c9a32529393cb7c4c327691ee0263953acc495221aebb42c94488465435a1642",
+      "sourceFingerprint": "b3cb7d44b0a6fec57807b255daeeb440e79113c4df7a06b6d8a602ead3a9f1d4",
       "evidenceFingerprint": "bc8e98a939e9bf3ff43c592552db85792ecfd0de1b0f2de3b807be7d645186c9",
       "evidence": {
         "route-render": {
@@ -3465,13 +3465,13 @@
           "scripts/test-ctp-portal-asset-gallery.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "ask",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "785fb71474b454dab2fed38abc4d4d8977406253552478feb9dfa8d5b169673d",
+      "sourceFingerprint": "d8309d1d76327762e367b8d050c0c594e75337c97f0bbddcc0977d65df4572d5",
       "evidenceFingerprint": "c93a5b28955fa7f6ded3aaa6b2ce6a0ac85155adebdc754ff4cff3d5d0211a68",
       "evidence": {
         "route-render": {
@@ -3687,13 +3687,13 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "ctp",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "d30a713f9be945bc060bdb6ffa065209398f7e979f5302d11450be619c846d1f",
+      "sourceFingerprint": "26d3ff15737fd9634be642c9e7f21e0574ef1217a0ccc7d616003141fcf14147",
       "evidenceFingerprint": "4e3f2bb701bbb1609e24978376a3eefccc70ef348fcd58f1801de373d3c84986",
       "evidence": {
         "route-render": {
@@ -3909,13 +3909,13 @@
           "scripts/test-canonical-ctp-intake.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "member",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "d3a52a98598105244a92cf21cf8d47e44c62f6f573f4209d25726b7a3379af23",
+      "sourceFingerprint": "6238aa2dbe5393c49f83c6cce9abcd27db533f71d6e12bc914abdfb94c75c7ad",
       "evidenceFingerprint": "4967e4d094eaf2ce2510b1f9dc82b52284ade5a5c03afdd05805da5862a97238",
       "evidence": {
         "route-render": {
@@ -4111,13 +4111,13 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "settings",
       "moduleVersion": 1,
       "status": "certified",
-      "sourceFingerprint": "3cabf6f56c58926a166613abd68ba0f81a20df323aea58cd75e0ee3e3d02c2c4",
+      "sourceFingerprint": "bf9ed80a868a5dbea970a6d9a370a795d96f4027f681b239bf4b3e853c1411d2",
       "evidenceFingerprint": "fba274eb98cafee720c89f466cb254661838afdef5a8ccf4cc7c6948e267b4e7",
       "evidence": {
         "route-render": {
@@ -4333,7 +4333,7 @@
           "scripts/test-modular-assembly-run4.ts"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "calendar",
@@ -4457,7 +4457,7 @@
           "scripts/certify-blockers.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "people",
@@ -4586,7 +4586,7 @@
           "scripts/certify-blockers.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     },
     {
       "moduleId": "discovery",
@@ -4711,7 +4711,7 @@
           "scripts/certify-blockers.mjs"
         ]
       },
-      "sourceCommit": "5ff78b084475fb922c089c15c9e2bcb00d26f2fb"
+      "sourceCommit": "35586edf8624e9e7c7416c3d96ef3a3b77003907"
     }
   ],
   "scopeNotice": "This ledger certifies reusable brick/module contracts only. Project-specific runtime and acceptance code is outside this PR."

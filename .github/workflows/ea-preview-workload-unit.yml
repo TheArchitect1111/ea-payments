@@ -1,7 +1,7 @@
 name: EA Preview workload security tests
 on:
   pull_request:
-    branches: [ea/final-release-preview-20261205, ea/dual-launch-integration-20261215]
+    branches: [ea/final-release-preview-20261205, ea/dual-launch-integration-20261215, ea/bricks-closure-20261220]
 permissions:
   contents: read
 concurrency:
@@ -29,12 +29,13 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: node --import tsx --test tests/factory-preview-workload.test.mts
+      - run: node --import tsx --test tests/factory-preview-workload.test.mts tests/factory-preview-identity.test.mts
       - run: npm run test:factory-preview-delivery
       - run: npm run test:tenant-safety
       - name: Run 6 candidate isolation and scope controls (source-only)
         if: hashFiles('scripts/final-launch/test-run6.mjs') != ''
         run: |
+          node scripts/final-launch/test-review-scope.mjs
           node scripts/final-launch/test-release-target.mjs
           node scripts/final-launch/test-run6.mjs
       - name: Verify reservation races and private delivery on disposable PostgreSQL
@@ -46,6 +47,8 @@ jobs:
           EA_RUN6_LOCAL_DB: disposable
         run: |
           psql -v ON_ERROR_STOP=1 -c "create role ea_legal_runtime" -f scripts/final-launch/run6-preview.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/final-launch/run6-payment-mfa.sql
+          node --import tsx --test tests/run6-payment-identity.test.mts
           node --import tsx scripts/final-launch/test-run6-db.mjs
       - name: Install independent package dependencies for root compiler
         run: |
