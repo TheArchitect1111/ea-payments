@@ -1,6 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { OPERATIONAL_CHALLENGES } from '@/lib/analysis-engine';
+const proposalQuestions = [
+  ['priority', 'What problem should we tackle first?'],
+  ['impact', 'What happens if it stays as it is?'],
+  ['baseline', 'How do you track it today? An estimate is fine if you label it.'],
+  ['constraints', 'What limits or requirements should we plan around?'],
+  ['successMeasure', 'What would tell you the work succeeded?'],
+] as const;
 export default function DiscoveryForm({ slug }: { slug: string }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -10,10 +17,15 @@ export default function DiscoveryForm({ slug }: { slug: string }) {
     event.preventDefault(); setBusy(true); setStatus('Saving your assessment…');
     const data = new FormData(event.currentTarget);
     const id = requestId || crypto.randomUUID(); setRequestId(id);
+    const proposalDiscovery = Object.fromEntries(proposalQuestions.flatMap(([key]) => {
+      const answer = String(data.get(key) ?? '').trim();
+      return answer ? [[key, answer]] : [];
+    }));
     try {
       const result = await fetch(`/api/portal/${encodeURIComponent(slug)}/discovery`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         requestId: id, name: data.get('name'), teamSize: Number(data.get('teamSize')), revenueRange: data.get('revenueRange'),
         systemsCount: Number(data.get('systemsCount')), operationalChallenges: data.getAll('challenges'), complexity: data.get('complexity'), goals: data.get('goals'),
+        ...(Object.keys(proposalDiscovery).length > 0 ? { proposalDiscovery } : {}),
       }) });
       const payload = await result.json();
       if (!result.ok) throw new Error(payload.error || 'Your assessment could not be saved.');
@@ -29,6 +41,11 @@ export default function DiscoveryForm({ slug }: { slug: string }) {
     <label>How complex is your work?<select className="ep-input" name="complexity"><option value="low">Simple</option><option value="medium">Moderate</option><option value="high">Complex</option></select></label>
     <fieldset><legend>What needs attention?</legend>{OPERATIONAL_CHALLENGES.map(c => <label key={c.id} style={{ display: 'block', marginTop: 8 }}><input type="checkbox" name="challenges" value={c.id} /> {c.label}</label>)}</fieldset>
     <label>What would you like to achieve?<textarea className="ep-input" name="goals" maxLength={4000} rows={4} /></label>
+    <fieldset style={{ display: 'grid', gap: 12 }}>
+      <legend>Help us understand what matters (optional)</legend>
+      <p>These notes help us prepare. Please don’t include passwords or sensitive records.</p>
+      {proposalQuestions.map(([key, label]) => <label key={key}>{label}<textarea className="ep-input" name={key} maxLength={1200} rows={2} /></label>)}
+    </fieldset>
     <button className="ep-btn" disabled={busy || complete}>{busy ? 'Saving…' : complete ? 'Assessment saved' : 'Save my assessment'}</button>
   </form><p role="status" style={{ marginTop: 16 }}>{status}</p></div>;
 }

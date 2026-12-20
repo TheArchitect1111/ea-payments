@@ -152,6 +152,10 @@ Phase 5 terminal: `DISCOVERING` (with discovery output + discovery artifacts pre
 
 ---
 
+## Proposal handoff
+
+Research-derived recommendations are marked PRELIMINARY_ONLY for EA_PROPOSAL_EXCELLENCE_V1. Their lineage does not verify a client's wording, authorize quotes, or permit a final send. The tenant-scoped portal can separately collect optional priority, impact, baseline, constraints and success measure. These are client-submitted discovery, not reviewed proposal evidence.
+
 ## Out of scope
 
 - AI summarization

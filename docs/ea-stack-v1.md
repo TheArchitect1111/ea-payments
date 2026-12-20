@@ -18,6 +18,10 @@ Keep project artifacts append-only. Preserve approved layouts, component and bra
 
 Require actual desktop and mobile or equivalent rendered inspections, functional checks, accessibility and brand fit, zero critical defects, and 9/10 or better. All offering types inherit this floor. A screenshot hash is an identifier, not proof of quality. An independent trusted reviewer must inspect the actual render. The Factory verifier consumes signed experience_review data and the controller consumes a signed statement via its existing evidence file. See lib/factory-premium.mjs and services/ea-execution-controller/src/stack.ts for the two contracts. The issuer must keep its private key outside EA workers. EA_STACK_REVIEW_PUBLIC_KEY is a PEM Ed25519 verification key. No issuer is provisioned here.
 
+## Proposal work
+
+For a targeted commercial recommendation, apply the [canonical EA Client-First Proposal Excellence Standard](https://github.com/TheArchitect1111/ea-operating-system/blob/f08012f1b119a7228dbf28047d47b03b07ab9771/docs/EA-PROPOSAL-EXCELLENCE-STANDARD.md). Use tenant-scoped discovery, treat derived recommendations as preliminary and require an independently reviewed exact artifact before existing approval. Never infer outbound readiness from a draft or from a verified marketing release.
+
 ## Validation and rollback
 
 Run node --import tsx scripts/index-ea-stack.mts, node scripts/test-ea-stack.mjs and node --import tsx scripts/demo-ea-stack.mts <private-output-directory>. Inspect generated outputs and the exact target before any promotion. Reject stale evidence, failed isolation or threshold regressions. Keep the branch isolated until trusted issuer handoff, existing project migration and protected end-to-end review pass. Roll back by reverting the integration commit through normal protected review. Do not erase prior artifacts or relax authorization.

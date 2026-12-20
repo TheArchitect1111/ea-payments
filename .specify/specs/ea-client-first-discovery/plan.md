@@ -1,0 +1,3 @@
+# Implementation Plan: Client-first proposal discovery
+
+Use existing Discovery Form, schema, same-origin/tenant guard and durable record; extend only bounded optional capture. Store customer text as unverified input and never include new notes in email or account-analysis output. Mark Factory recommendations preliminary in the existing derive step. Keep all production and outbound paths unchanged. Validate unit/schema tests, existing Factory test suite and isolated synthetic readback. Roll back via governed revert; optional input on existing rows needs no field migration. Production proof is out of scope for this change and remains required before claiming adoption.
