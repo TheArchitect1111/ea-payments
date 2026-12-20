@@ -182,7 +182,10 @@ function planningArtifacts(projectId) {
       collectedAt: '2026-07-18T22:00:00.000Z',
     },
   });
-  const contextArts = [...planningArtifacts(projectId), woArt];
+  const contextArts = [
+    { id: 'artifact-discovery-organization_profile-0', projectId, kind: 'organization_profile' },
+    ...planningArtifacts(projectId), woArt,
+  ];
   const result = buildWebsiteDeliverable(wo, {
     artifacts: contextArts,
     projectId,
@@ -296,8 +299,7 @@ function planningArtifacts(projectId) {
     data: { name: 'BGCA', goal: 'Youth programs', deliverable: 'Website + Portal' },
   });
 
-  const bundle = planningMod.derivePlanningBundle(
-    [
+  const discoveryArts = [
       discoveryStub,
       ...[
         'programs',
@@ -325,7 +327,9 @@ function planningArtifacts(projectId) {
           data: { count: 0, items: [], segments: [], entries: [], opportunities: [], findings: [], recommendations: [] },
         }),
       ),
-    ],
+    ];
+  const bundle = planningMod.derivePlanningBundle(
+    discoveryArts,
     { projectId, seedClient: 'BGCA', deliverable: 'Website + Portal' },
   );
 
@@ -344,7 +348,7 @@ function planningArtifacts(projectId) {
     }),
   );
 
-  ctx = appendProjectContextArtifacts(ctx, [discoveryStub, ...planningArts]);
+  ctx = appendProjectContextArtifacts(ctx, [...discoveryArts, ...planningArts]);
   assert(listPendingWorkOrders(ctx.artifacts, 'website').length === 1, 'pending website WO');
 
   const websiteWo = listPendingWorkOrders(ctx.artifacts, 'website')[0];

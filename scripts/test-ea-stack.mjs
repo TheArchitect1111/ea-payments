@@ -18,6 +18,11 @@ assert.equal(catalog.products.length,22)
 assert.throws(()=>discoverStack({...order,payload:{product:'absent'}}))
 assert.throws(()=>portalBuilder.build({...order,payload:{decision:'build'}},{artifacts}))
 assert.throws(()=>portalBuilder.build(order,{projectId:'other',artifacts}))
+for(const sources of [[],[{id:'brief'}],[{id:'other',projectId}]]){
+ assert.throws(()=>portalBuilder.build(order,{projectId,artifacts:sources}),/Unresolved discovery lineage/)
+}
+assert.throws(()=>portalBuilder.build({...order,provenance:{sourceArtifactIds:['brief','missing']}},{projectId,artifacts}),/Unresolved discovery lineage/)
+assert.throws(()=>portalBuilder.build(order,{projectId,artifacts:[{id:'brief',projectId:'other'}]}),/Mixed projects/)
 const scoped=discoverStack(order,[...artifacts,{projectId:'other',id:'foreign',kind:'creative_direction'}])
 assert.deepEqual(scoped.knowledge,['brief'])
 const {drafts}=portalBuilder.build(order,{projectId,artifacts})
