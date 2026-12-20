@@ -10,6 +10,20 @@ import { sendAuthEmail } from '@/lib/ea-auth-email';
 
 export const dynamic = 'force-dynamic';
 
+export async function GET(request: NextRequest) {
+  const access = await requireEACPAdminAction(request);
+  if (!access.ok || !access.context) return NextResponse.json({ error: access.ok ? 'Preview EACP is unavailable.' : access.error }, { status: access.ok ? 503 : access.status });
+  const launchId = new URL(request.url).searchParams.get('launchId') ?? '';
+  if (!launchId || launchId.length > 160) return NextResponse.json({ error: 'A launch ID is required.' }, { status: 400 });
+  const store = await factoryPreviewStoreFromEnvironment();
+  try {
+    const assignments = await store.listMarketingReviewAssignmentsForOwner(access.context, launchId);
+    return NextResponse.json({ assignments });
+  } catch {
+    return NextResponse.json({ error: 'Only the persisted organization owner can inspect reviewer decisions.' }, { status: 403 });
+  } finally { await store.close(); }
+}
+
 export async function POST(request: NextRequest) {
   const access = await requireEACPAdminAction(request);
   if (!access.ok || !access.context) return NextResponse.json({ error: access.ok ? 'Preview EACP is unavailable.' : access.error }, { status: access.ok ? 503 : access.status });

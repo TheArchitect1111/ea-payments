@@ -11,7 +11,13 @@ type MarketingReviewerAssignmentRow = {
   key_id: string;
   public_key_fingerprint: string;
   prepared_by: string;
-  candidate_json: Record<string, unknown>;
+  candidate_json: {
+    repository: string;
+    branch: string;
+    commitSha: string;
+    deploymentId: string;
+    deploymentUrl: string;
+  };
   evidence_json: Record<string, unknown>;
   status: string;
   accepted_at: string;

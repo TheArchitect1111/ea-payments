@@ -188,6 +188,25 @@ test('preparer membership is limited to preparing deliveries', async () => {
   await assert.rejects(store.getProject('proj-syn-test-project', preparer), /sufficient role/);
 });
 
+test('marketing reviewer can inspect only own tenant assignments; owner can inspect launch decisions', async () => {
+  const reviewerPool = fakePool({ membership: { role: 'marketing_reviewer', status: 'active' } });
+  const reviewerStore = makeStore(reviewerPool);
+  await reviewerStore.listMarketingReviewAssignments(contextA);
+  const reviewerRead = reviewerPool.calls.find(call => call.sql.includes('marketing_review_assignments') && call.sql.startsWith('select'));
+  assert.ok(reviewerRead);
+  assert.deepEqual(reviewerRead.values, [contextA.organizationId, contextA.actor.email]);
+  assert.match(reviewerRead.sql, /expires_at > now\(\)/);
+  await assert.rejects(reviewerStore.listMarketingReviewAssignmentsForOwner(contextA, 'launch-a'), /sufficient role/);
+
+  const ownerContext = { organizationId: contextA.organizationId, actor: { email: 'owner@example.invalid' } };
+  const ownerPool = fakePool({ membership: { role: 'owner', status: 'active' } });
+  const ownerStore = makeStore(ownerPool);
+  await ownerStore.listMarketingReviewAssignmentsForOwner(ownerContext, 'launch-a');
+  const ownerRead = ownerPool.calls.find(call => call.sql.includes('marketing_review_assignments') && call.sql.startsWith('select'));
+  assert.deepEqual(ownerRead.values, [ownerContext.organizationId, 'launch-a']);
+  assert.match(ownerRead.sql, /where organization_id=\$1 and launch_id=\$2/);
+});
+
 test('creates and reads only the tenant row and sends signed transaction-local context', async () => {
   const pool = fakePool();
   const store = makeStore(pool);

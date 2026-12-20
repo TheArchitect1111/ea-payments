@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const DECISIONS = [
   { id: 'approved', label: 'Approve' },
@@ -20,6 +20,19 @@ export default function ApprovalActions({
   const [independentReviewJson, setIndependentReviewJson] = useState('');
   const [pending, setPending] = useState('');
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (!requiresIndependentReview) return;
+    let active = true;
+    fetch(`/api/ea-guard/marketing/reviewer-invitations?launchId=${encodeURIComponent(launchId)}`, { cache: 'no-store' })
+      .then(async response => {
+        const payload = await response.json();
+        if (!response.ok || !active) return;
+        const assignment = payload.assignments?.find((item: { status: string; decision_json?: unknown }) => item.status === 'decided' && item.decision_json);
+        if (assignment?.decision_json) setIndependentReviewJson(JSON.stringify(assignment.decision_json, null, 2));
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [launchId, requiresIndependentReview]);
 
   async function submit(decision: (typeof DECISIONS)[number]['id']) {
     let independentReview: unknown;
