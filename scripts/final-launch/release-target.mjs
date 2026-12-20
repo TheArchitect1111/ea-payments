@@ -42,7 +42,7 @@ export function profileFor(root,r,tenant,realm){
 export function successorProfile(root,r,tenant,realm){
  assert.deepEqual(r,JSON.parse(process.env.EA_RUN6_RELEASE||'{}'));
  assert.match(r.origin,/^https:\/\/ea-payments-[a-z0-9]+-the-architects-projects-cc813778\.vercel\.app$/);
- assert(isAbsolute(root)&&['alpha','beta'].includes(tenant)&&['portal','simplifi'].includes(realm));
+ assert(isAbsolute(root)&&['alpha','beta'].includes(tenant)&&['portal','simplifi','run6-payment'].includes(realm));
  return isolatedProfile(root,r,tenant,realm);
 }
 function isolatedProfile(root,r,tenant,realm){
