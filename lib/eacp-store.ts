@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { getAirtableApiKey } from './integration-env';
-import type { ProposalPilotRecord } from './discovery/proposal-pilot-types';
+import type { ProposalPilotRecord, ProposalPublisherRehearsalRecord } from './discovery/proposal-pilot-types';
 import type { EACPApprovalRecord, EACPAuditEvent, EACPCodexHandoffRecord, EACPLaunchRecord } from './eacp-launch';
 import { createFactoryPreviewSupabaseStore } from './factory-preview-supabase-store.mjs';
 import { resolveFactoryPreviewOrganizationId } from './factory-synthetic-project-access.mjs';
@@ -30,6 +30,7 @@ export type EACPStoreData = {
   auditEvents: EACPAuditEvent[];
   marketingReviewers: EACPMarketingReviewerRecord[];
   proposalReviewPilots?: ProposalPilotRecord[];
+  proposalPublisherRehearsals?: ProposalPublisherRehearsalRecord[];
 };
 
 const DEFAULT_STORE: EACPStoreData = {
@@ -274,6 +275,7 @@ function normalizeStore(parsed: Partial<EACPStoreData>): EACPStoreData {
     auditEvents,
     marketingReviewers: Array.isArray(parsed.marketingReviewers) ? parsed.marketingReviewers : [],
     ...(Array.isArray(parsed.proposalReviewPilots) ? { proposalReviewPilots: parsed.proposalReviewPilots } : {}),
+    ...(Array.isArray(parsed.proposalPublisherRehearsals) ? { proposalPublisherRehearsals: parsed.proposalPublisherRehearsals } : {}),
   };
 }
 
