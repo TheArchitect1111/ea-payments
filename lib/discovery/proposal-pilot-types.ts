@@ -4,6 +4,7 @@ export type ProposalPilotRecord = {
   authorId: string;
   commit: string;
   host: string;
+  scenario?: string;
   revision: string;
   proposalSha256: string;
   artifactSha256: string;
@@ -15,6 +16,7 @@ export type ProposalPilotRecord = {
     proposalId: string;
     revision: string;
     decision: 'pass';
+    formalExceptionAccepted?: boolean;
     checks: Record<string, boolean>;
     proposalSha256: string;
     artifactSha256: string;

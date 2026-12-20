@@ -119,3 +119,74 @@ test('a conditional write conflict returns a retryable hold and leaves no receip
   assert.equal((await response.json()).error,'PILOT_STORE_CONFLICT_RELOAD');
   assert.deepEqual((await (await t.get()).json()).records,[]);
 });
+
+import {composeProposal} from '../lib/discovery/compose-proposal.mjs';
+import {rehearsal} from '../lib/discovery/proposal-rehearsal.mjs';
+import {proposalBrief} from '../lib/discovery/proposal-brief.mjs';
+
+test('shared proposal contract covers every current offering without granting release',()=>{
+  const products=JSON.parse(readFileSync(new URL('../config/ea-storefront-catalog.json',import.meta.url),'utf8')).products;
+  const index=JSON.parse(readFileSync(new URL('../config/ea-stack-index.json',import.meta.url),'utf8'));
+  const ids=products.map((p:{slug:string})=>p.slug);
+  assert.equal(new Set(ids).size,22);
+  assert.deepEqual([...ids].sort(),[...index.products].sort());
+  const {proposal}=rehearsal({id:'pilot-check',authorId:'example',revision:'v2'});
+  for(const offering of ids){
+    const draft=composeProposal({...proposal,offering,mode:'preliminary'});
+    assert.deepEqual(draft.errors,[]);
+    assert.match(draft.body,/^Preliminary draft/);
+    assert.equal(draft.proposal.offering,offering);
+  }
+  assert.throws(()=>composeProposal({...proposal,offering:'unregistered'}),/UNKNOWN_PROPOSAL/);
+  assert.equal(proposalBrief({priority:'Keep this'}).clarify.length,5);
+  assert.equal(proposalBrief().state,'PRELIMINARY_ONLY');
+});
+
+test('invalid source, consent, ROI, mapping and commercial fields cannot produce a final narrative',()=>{
+  const {proposal:p}=rehearsal({id:'pilot-check',authorId:'example',revision:'v2'});
+  const replaceSource=(x:object)=>({...p,discovery:{...p.discovery,sources:[{...p.discovery.sources[0],...x}]}});
+  for(const bad of [
+    replaceSource({verified:false}),replaceSource({mayQuote:false}),replaceSource({excerpt:'Different wording'}),
+    {...p,claims:[{...p.claims[0],text:'Invented quote'}]},
+    {...p,solution:[{...p.solution[0],approach:'Guaranteed ROI of 300%'}]},
+    {...p,solution:[{...p.solution[0],needIds:[]}]},
+    {...p,solution:[{...p.solution[0],evidenceId:'unknown'}]},
+    {...p,commercial:{...p.commercial,price:'TBD'}},
+    {...p,commercial:{...p.commercial,termsRef:''}},
+    {...p,discovery:{...p.discovery,unknowns:[{description:'Confirm budget',material:true}]}},
+  ]){
+    const draft=composeProposal(bad);
+    assert.equal(draft.proposal.mode,'preliminary');
+    assert.ok(draft.errors.length);
+  }
+  assert.throws(()=>composeProposal({...p,formalException:{order:['investment']}}),/REQUIRED_SECTION/);
+});
+
+test('synthetic offering families use one independent no-delivery path and RFP acceptance is explicit',async()=>{
+  const t=harness(),ids=new Set<string>();
+  for(const scenario of ['qr','portal','automation','academy','amplifi','rfp']){
+    t.as(prep);
+    const created=await t.post({action:'create',scenario});
+    assert.equal(created.status,200,scenario);
+    const {record}=await created.json();
+    ids.add(record.id);
+    assert.equal(record.deliveryEnabled,false);
+    assert.match(record.envelope.body,scenario==='rfp'?/^Investment and next steps/:/^Your priorities/);
+    for(const word of ['Target:','Verify:','Exclusions:','Responsibilities:','Timing:','Terms:','Next step:'])
+      assert.ok(record.envelope.body.includes(word));
+    t.as(rev);
+    const checks=checkValues(record);
+    if(scenario==='rfp'){
+      assert.match(record.exception,/Investment first/);
+      assert.equal((await t.post({action:'review',...details(record),checks:{...checks,formalExceptionAccepted:false}})).status,409);
+    }
+    assert.equal((await t.post({action:'review',...details(record),checks})).status,200);
+    t.as(prep);
+    const staged=await t.post({action:'stage',...details(record)});
+    assert.equal(staged.status,200,scenario);
+    assert.equal((await staged.json()).record.state,'STAGED_NO_DELIVERY');
+  }
+  assert.equal(ids.size,6);
+  assert.equal((await t.post({action:'create',scenario:'unknown'})).status,400);
+  assert.equal((await t.post({action:'create',scenario:'qr',price:1})).status,400);
+});
