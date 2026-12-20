@@ -10,3 +10,5 @@ export function isClientFirstReleasePilot(environment: {
   return environment.VERCEL_ENV === 'preview'
     && environment.VERCEL_GIT_COMMIT_REF === 'ea/client-first-proposal-discovery-20261220';
 }
+
+export const CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED = 'CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED' as const;

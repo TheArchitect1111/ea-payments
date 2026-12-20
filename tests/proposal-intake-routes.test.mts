@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { CLIENT_WORDS_QUESTIONS } from '../lib/discovery/client-words.ts';
 import { ProposalDiscoveryInput } from '../lib/discovery/proposal-intake.ts';
-import { isClientFirstReleasePilot } from '../lib/discovery/proposal-release-pilot.ts';
+import { CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED, isClientFirstReleasePilot } from '../lib/discovery/proposal-release-pilot.ts';
 
 const require = createRequire(import.meta.url);
 const origin = 'https://protected-preview.example.test';
@@ -20,7 +20,7 @@ function controller<T>(path: string, deps: Record<string, unknown>): T {
     require(name: string) {
       if (name in deps) return deps[name];
       if (name === 'next/server') return { NextResponse: { json: (x: unknown, options?: ResponseInit) => Response.json(x, options) } };
-      if (name === '@/lib/discovery/proposal-release-pilot') return { isClientFirstReleasePilot };
+      if (name === '@/lib/discovery/proposal-release-pilot') return { CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED, isClientFirstReleasePilot };
       if (name === 'crypto') return require('node:crypto');
       if (name === '@/lib/analysis-engine') return { OPERATIONAL_CHALLENGES: [] };
       if (name.startsWith('@/')) return new Proxy({}, { get() { return () => { throw new Error('Unmocked backend side effect: ' + name); }; } });
@@ -108,4 +108,22 @@ test('actual assessment handler does not read public intake body in this pilot',
   const result = await route.POST({ text: async () => { throw new Error('Should not read data'); } });
   assert.equal(result.status, 409);
   assert.equal((await result.json()).code,'CLIENT_FIRST_PROPOSAL_INTAKE_ONLY');
+});
+
+
+test('authenticated CTP commercial desk action and its shared sender hold the pilot before any data access or delivery', async () => {
+  const desk = controller<{ sendCtpProposalFromDesk: (id: string) => Promise<unknown> }>('lib/ctp-commercial-desk.ts', {});
+  const exec = controller<{ runCtpExecutiveAction: (id: string, action: string) => Promise<unknown> }>('lib/ctp-executive-actions.ts', {
+    '@/lib/ctp-commercial-desk': desk,
+  });
+  const route = controller<{ POST: (req: unknown, ctx: unknown) => Promise<Response> }>('app/api/admin/ctp/submissions/[id]/action/route.ts', {
+    '@/lib/ctp-commercial-desk': desk,
+    '@/lib/ctp-executive-actions': exec,
+    '@/lib/api/admin-route': { guardAdminApi: async () => ({ ok: true }) },
+  });
+  const direct = await desk.sendCtpProposalFromDesk('synthetic-proposal');
+  assert.equal((direct as { code: string }).code, CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED);
+  const response = await route.POST({ json: async () => ({ action: 'send_proposal' }) }, { params: Promise.resolve({ id: 'synthetic-proposal' }) });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED);
 });

@@ -9,6 +9,7 @@ import {
   type CtpSubmission,
 } from '@/lib/ctp-submissions';
 import { sendRevealEmail } from '@/lib/email';
+import type { CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED } from '@/lib/discovery/proposal-release-pilot';
 import { emitPulseEvent } from '@/lib/pulse-bus';
 import { runCtpDigitalPresenceAudit } from '@/lib/ctp-digital-presence-run';
 import { sendCtpExecutiveEmailForSubmission } from '@/lib/ctp-executive-email-send';
@@ -75,23 +76,24 @@ export async function runCtpExecutiveAction(
   handoff?: CtpOpenDesignHandoffPayload;
   emailWarning?: string;
   error?: string;
+  code?: typeof CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED;
 }> {
-  const submission = await getCtpSubmissionById(submissionId);
-  if (!submission) {
-    return { ok: false, error: 'CTP submission not found.' };
-  }
-
   if (action === 'send_proposal') {
     const { sendCtpProposalFromDesk } = await import('@/lib/ctp-commercial-desk');
     const result = await sendCtpProposalFromDesk(submissionId);
     if (!result.ok || !result.submission) {
-      return { ok: false, error: result.error ?? 'Send proposal failed.' };
+      return { ok: false, error: result.error ?? 'Send proposal failed.', ...(result.code ? { code: result.code } : {}) };
     }
     return {
       ok: true,
       submission: result.submission,
       emailWarning: result.emailWarning,
     };
+  }
+
+  const submission = await getCtpSubmissionById(submissionId);
+  if (!submission) {
+    return { ok: false, error: 'CTP submission not found.' };
   }
 
   if (action === 'ready_for_review') {
