@@ -20,6 +20,21 @@ The enrollment URL without a real invitation is not an enrollment invitation. No
 
 ## Consolidated remaining enrollment actions
 
+### Verified sequence and cloud custody
+
+1. The reviewer sends the owner their verified EA-authenticated email and public key through the approved private channel. The owner registers that exact email/key pair in the Preview-only trust registry. This permits passwordless OTP delivery but grants no session or assignment access.
+2. The owner creates the candidate-bound pending EACP assignment and sends its one-use invitation in the same owner-authorized operation. The assignment remains pending; it does not enroll the reviewer.
+3. The invitee opens the link, enters the trusted email, and completes existing OTP. This proves control of the email before the database consumes the invitation and grants the scoped reviewer role. An untrusted/mismatched email, invalid/expired/revoked invitation, or existing broader membership fails closed.
+4. Only after the claim can the reviewer inspect the assigned candidate and submit an independently signed decision.
+
+No verified evidence shows that Sophia's existing cloud environment provides persistent independent Ed25519 key custody or excludes EA implementation operators from the signing key. The project has no cloud-agent signing adapter. Do not use a cloud agent until its operator can verify persistent protected storage, exclusive key control, independent identity, and that implementation operators cannot access or invoke the key. The prepared route is an independent human reviewer using their own interactive terminal and Node.js on Windows, macOS, or Linux; no new account or subscription is needed.
+
+The current PowerShell example below works on Windows. On macOS/Linux, use paths under the reviewer's home directory, for example after creating the directory with `mkdir -p "$HOME/.ea-guard"`:
+
+```sh
+node ./scripts/eacp/create-marketing-review-keypair.mjs "$HOME/.ea-guard/marketing-review-private.pem" "$HOME/.ea-guard/marketing-review-public.pem"
+```
+
 1. Sophia runs this on her own Windows computer from a checkout containing the merged or PR branch code:
 
    ```powershell
