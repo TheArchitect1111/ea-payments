@@ -15,6 +15,8 @@ test('browser key file encrypts private material and creates an Ed25519 signatur
   assert.deepEqual(envelope.statement, statement);
   assert.equal(verify(null, Buffer.from('{"a":{"decision":"approved"},"z":2}'), createPublicKey(created.publicKeyPem), Buffer.from(envelope.signature, 'base64')), true);
   await assert.rejects(signBrowserMarketingReview(created.encryptedPrivateKey, 'wrong-passphrase-000', statement, webcrypto), /Could not unlock/);
+  await assert.rejects(signBrowserMarketingReview(' '.repeat(8193), passphrase, statement, webcrypto), /unexpectedly large/);
+  await assert.rejects(signBrowserMarketingReview({ ...created.encryptedPrivateKey, unexpected: true }, passphrase, statement, webcrypto), /not a supported/);
   const altered = { ...created.encryptedPrivateKey, ciphertext: created.encryptedPrivateKey.ciphertext.slice(0, -4) + 'AAAA' };
   await assert.rejects(signBrowserMarketingReview(altered, passphrase, statement, webcrypto));
 });
