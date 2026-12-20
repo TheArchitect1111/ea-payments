@@ -1,3 +1,4 @@
+import { isClientFirstReleasePilot, CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED } from './discovery/proposal-release-pilot';
 import { EA_PLATFORM_URL, canonicalPlatformOrigin } from './platform-urls';
 import { sendEmail } from '@ea/portal-chassis/email';
 import { getAdminNotificationEmail } from './integration-env';
@@ -802,6 +803,7 @@ function buildProposalHtml(proposal: ProposalWithAssessment): string {
 export async function sendProposalEmail(
   proposal: ProposalWithAssessment
 ): Promise<{ ok: boolean; error?: string }> {
+  if (isClientFirstReleasePilot(process.env)) return {ok:false,error:CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED};
   if (!proposal.email) {
     return { ok: false, error: 'Proposal has no email address.' };
   }

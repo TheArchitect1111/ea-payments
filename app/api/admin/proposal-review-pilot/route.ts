@@ -13,12 +13,12 @@ export const dynamic = 'force-dynamic';
 const respond = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 const check = z.object({
   buyerOpening: z.boolean(), sourceFidelity: z.boolean(), needSolutionTraceability: z.boolean(),
-  credibleOutcomes: z.boolean(), commercialClarity: z.boolean(), mobileOrRequiredFormat: z.boolean(),
+  credibleOutcomes: z.boolean(), commercialClarity: z.boolean(), mobileOrRequiredFormat: z.boolean(), formalExceptionAccepted:z.boolean().optional(),
 }).strict();
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const binding = { id: z.string().regex(/^pilot-[a-z0-9-]{1,70}$/), artifactSha256: digest, proposalSha256: digest };
 const commands = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('create') }).strict(),
+  z.object({ action: z.literal('create'), scenario:z.enum(['handoff','qr','portal','automation','academy','amplifi','rfp']).optional() }).strict(),
   z.object({ action: z.literal('review'), ...binding, checks: check }).strict(),
   z.object({ action: z.literal('stage'), ...binding }).strict(),
 ]);

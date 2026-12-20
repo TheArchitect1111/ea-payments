@@ -4,7 +4,7 @@ Authority: EA Operating System issue #32; canonical gate pinned to EA OS PR #33;
 
 ## Deployment and roles
 
-- Enabled only on branch ea/client-first-proposal-discovery-20261220, with Vercel Preview and the existing isolated EACP storage enabled. Non-Preview responds 404.
+- Enabled only on branches ea/client-first-proposal-discovery-20261220 and ea/issue-32-narrative, with Vercel Preview and the existing isolated EACP storage enabled. Non-Preview responds 404.
 - The repository's existing EACP/Factory Preview authentication, active tenant membership and durable Supabase revision check remain required.
 - The platform owner sets EA_CLIENT_FIRST_PILOT_TENANT to the approved synthetic Preview organization ID and EA_CLIENT_FIRST_PILOT_REVIEWER_EMAIL to the distinct existing authorized reviewer account. Keep these settings branch-scoped, never Production. Do not create a new account or use actual client data to get around missing access. Value changes invalidate the previous reviewer for further staging. Only currently assigned reviewers can record the rehearsal.
 - On the exact protected deployment, open /admin/ea-factory/proposal-review-pilot. As an existing synthetic tenant preparer, prepare the synthetic case. As the separately authorized existing reviewer for the same tenant, inspect the case, its exact source wording and envelope, complete the checks, and record review. As preparer, reload and stage the no-delivery receipt. Confirm the same receipt on a second read. The only test address belongs to example.invalid; no provider is invoked.

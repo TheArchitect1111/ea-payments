@@ -127,3 +127,19 @@ test('authenticated CTP commercial desk action and its shared sender hold the pi
   assert.equal(response.status, 409);
   assert.equal((await response.json()).code, CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED);
 });
+
+test('the final email transport holds direct pilot calls before rendering or delivery',async()=>{
+  let calls=0;
+  const sender=controller<{sendProposalEmail:(proposal:object)=>Promise<{ok:boolean;error?:string}>}>('lib/email.ts',{
+    './discovery/proposal-release-pilot':{isClientFirstReleasePilot,CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED},
+    './platform-urls':{EA_PLATFORM_URL:origin,canonicalPlatformOrigin:()=>origin},
+    './integration-env':{getAdminNotificationEmail:()=>null},
+    '@ea/portal-chassis/email':{sendEmail:()=>{calls++;throw Error('no delivery permitted');}},
+  });
+  const result=await sender.sendProposalEmail({email:'pilot@example.invalid'});
+  assert.equal(result.ok,false);
+  assert.equal(result.error,CLIENT_FIRST_PROPOSAL_REVIEW_REQUIRED);
+  assert.equal(calls,0);
+  assert.equal(isClientFirstReleasePilot({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'ea/issue-32-narrative'}),true);
+  assert.equal(isClientFirstReleasePilot({VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'ea/issue-32-narrative'}),false);
+});
