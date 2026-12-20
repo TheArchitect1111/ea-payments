@@ -35,6 +35,8 @@ export default function MarketingReviewerEnrollmentForm({ invitation }: { invita
       <p className="text-sm font-semibold uppercase tracking-wide text-indigo-700">EA Guard · Independent reviewer</p>
       <h1 className="mt-2 text-2xl font-semibold text-slate-950">Secure reviewer enrollment</h1>
       <p className="mt-3 text-sm leading-6 text-slate-600">Use the email address authorized for this invitation. Sign-in uses EA&apos;s existing email verification. Enrollment grants access only to the assigned candidate.</p>
+      <p className="mt-3 text-sm leading-6 text-slate-600">Before continuing, prepare your encrypted signing key in your browser. You can create it without terminal commands, then send only the public key to the EA owner.</p>
+      <a href="/review/marketing/prepare" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-indigo-300 px-4 text-sm font-semibold text-indigo-800">Prepare reviewer key in browser</a>
       <label className="mt-6 block text-sm font-medium text-slate-800" htmlFor="reviewer-email">Authorized reviewer email</label>
       <input id="reviewer-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
       {!pendingToken ? <button disabled={busy || !email.includes('@')} onClick={requestCode} className="mt-4 min-h-12 w-full rounded-lg bg-indigo-700 px-4 font-semibold text-white disabled:opacity-50">{busy ? 'Sending code…' : 'Send verification code'}</button> : <>

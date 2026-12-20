@@ -196,6 +196,8 @@ test('marketing reviewer can inspect only own tenant assignments; owner can insp
   assert.ok(reviewerRead);
   assert.deepEqual(reviewerRead.values, [contextA.organizationId, contextA.actor.email]);
   assert.match(reviewerRead.sql, /expires_at > now\(\)/);
+  assert.match(reviewerRead.sql, /decision_json, decision_statement_sha256, decision_signature_sha256,\s*verified_at/,
+    'reviewer readback returns the signed receipt digests required by the client');
   await assert.rejects(reviewerStore.listMarketingReviewAssignmentsForOwner(contextA, 'launch-a'), /sufficient role/);
 
   const ownerContext = { organizationId: contextA.organizationId, actor: { email: 'owner@example.invalid' } };

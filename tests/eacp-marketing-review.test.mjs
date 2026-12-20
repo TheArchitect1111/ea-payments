@@ -93,6 +93,24 @@ test('registered independent reviewer signs the exact candidate and deployment',
   assert.match(result.signatureSha256, /^[a-f0-9]{64}$/);
 });
 
+test('signed v2 reviewer kit supports approval, rejection, and correction requests', () => {
+  const checks = ['candidate-binding', 'all-offerings', 'primary-actions', 'responsive-mobile', 'accessibility', 'content-accuracy', 'contact-inquiry', 'security-scope']
+    .map(id => ({ id, result: 'pass', note: '' }));
+  const v2 = (decision, reviewedChecks = checks) => statement({
+    version: 'ea-guard-marketing-review/v2', decision,
+    review: { checks: reviewedChecks, summary: decision === 'approved' ? 'All checks passed.' : 'A correction is required.' },
+  });
+  assert.equal(verify(attestation(v2('approved'))).statement.version, 'ea-guard-marketing-review/v2');
+  const issue = checks.map(item => item.id === 'accessibility' ? { ...item, result: 'needs-correction', note: 'Keyboard focus is not visible.' } : item);
+  assert.equal(verify(attestation(v2('rejected', issue))).statement.decision, 'rejected');
+  assert.equal(verify(attestation(v2('revision-requested', issue))).statement.decision, 'revision-requested');
+  rejectsCode(() => verify(attestation(v2('approved', issue))), 'EACP_MARKETING_REVIEW_CHECKLIST_INVALID');
+  rejectsCode(() => verify(attestation(v2('rejected', checks))), 'EACP_MARKETING_REVIEW_CHECKLIST_INVALID');
+  const duplicate = [...checks.slice(1), checks[0]];
+  duplicate[1] = { ...duplicate[1], id: duplicate[0].id };
+  rejectsCode(() => verify(attestation(v2('approved', duplicate))), 'EACP_MARKETING_REVIEW_CHECKLIST_INVALID');
+});
+
 test('marketing release intent remains gated when candidate pins are omitted', () => {
   const unboundMarketingLaunch = {
     client: 'Efficiency Architects',

@@ -53,6 +53,12 @@ export async function submitMarketingReviewerDecision(
   assignmentId: string,
   attestation: unknown,
 ) {
+  const statement = attestation && typeof attestation === 'object'
+    ? (attestation as { statement?: { version?: unknown } }).statement
+    : undefined;
+  if (statement?.version !== 'ea-guard-marketing-review/v2') {
+    throw Object.assign(new Error('Use the reviewer kit to sign the completed checklist and selected decision.'), { status: 400 });
+  }
   const assignments = await listMarketingReviewerAssignments(context);
   const assignment = (assignments as MarketingReviewerAssignmentRow[]).find((item) => item.assignment_id === assignmentId);
   if (!assignment || assignment.status !== 'enrolled') throw Object.assign(new Error('This assignment is unavailable.'), { status: 404 });
