@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@EA_GUARD_INLINE_SCRIPT_SHA256@@'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>EA Guard offline marketing reviewer signer</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; background: #f8fafc; color: #172033; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 880px; margin: auto; padding: 1rem; }
+    header { padding: 1.25rem; border-radius: 1rem; background: #101b38; color: white; }
+    h1 { margin: .2rem 0 .5rem; font-size: 1.55rem; }
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    section { margin-top: 1rem; padding: 1.1rem; background: white; border: 1px solid #dbe2ed; border-radius: 1rem; }
+    label { display: block; margin-top: .75rem; font-weight: 650; }
+    input, textarea, button { width: 100%; margin-top: .35rem; min-height: 2.9rem; border: 1px solid #aab5c5; border-radius: .6rem; padding: .65rem .75rem; font: inherit; }
+    textarea { min-height: 8rem; font-family: ui-monospace, monospace; font-size: .86rem; }
+    button { background: #243f93; color: white; border-color: #243f93; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .grid { display: grid; gap: .8rem; }
+    .quiet { color: #4b5870; font-size: .92rem; }
+    .status { min-height: 1.6rem; margin: .7rem 0 0; font-weight: 650; }
+    .status[data-kind="error"] { color: #a11d2c; }
+    .status[data-kind="success"] { color: #12633c; }
+    .warning { padding: .75rem; border-left: 4px solid #d39b18; background: #fff9e8; }
+    @media (min-width: 650px) { main { padding: 2rem; } .grid.two { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p>EA Guard · Independent reviewer · Offline utility</p>
+    <h1>Marketing review signing</h1>
+    <p>Use this saved HTML file without connecting to a website. It signs only the exact v2 decision statement you provide.</p>
+  </header>
+  <p class="warning"><strong>Private-key safety:</strong> the encrypted key file and passphrase are read in this browser tab only. This file has no network permission. It never exports a plaintext private key. Do not use a Run 6 payment key.</p>
+  <section>
+    <h2>Create your independent marketing key</h2>
+    <p class="quiet">Create this key yourself on a device you control. Your encrypted private-key file stays with you. Share only the public key with the EA owner through the approved private channel.</p>
+    <div class="grid two">
+      <label>Private-key passphrase (16 characters minimum)
+        <input id="new-passphrase" type="password" autocomplete="new-password" minlength="16">
+      </label>
+      <label>Confirm private-key passphrase
+        <input id="confirm-passphrase" type="password" autocomplete="new-password" minlength="16">
+      </label>
+    </div>
+    <button id="create-key" type="button">Create encrypted reviewer key</button>
+    <label for="public-key">Public key to share</label>
+    <textarea id="public-key" readonly spellcheck="false" aria-label="Public reviewer key"></textarea>
+    <p id="key-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+  <section>
+    <h2>Sign a v2 review statement</h2>
+    <p class="quiet">Paste the exact unsigned statement from your review package. The server will still verify your identity, key, decision, checklist, freshness, launch, commit, and deployment before accepting it.</p>
+    <label for="statement">Unsigned v2 statement JSON</label>
+    <textarea id="statement" spellcheck="false" placeholder="Paste the complete ea-guard-marketing-review/v2 statement JSON"></textarea>
+    <div class="grid two">
+      <label>Encrypted private-key file
+        <input id="key-file" type="file" accept="application/json,.json">
+      </label>
+      <label>Private-key passphrase
+        <input id="sign-passphrase" type="password" autocomplete="current-password">
+      </label>
+    </div>
+    <button id="sign" type="button">Validate and sign decision</button>
+    <p id="sign-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+  <footer class="quiet"><p>Review decisions do not deploy the site or authorize production. If the online EACP readback is unavailable after submission, do not submit again; ask the owner to inspect the assignment.</p></footer>
+</main>
+<script type="module">
+/* The build script embeds lib/marketing-review-browser-crypto.mjs here verbatim (exports removed). */
+@@EA_GUARD_CRYPTO_MODULE@@
+
+const expectedTopKeys = ['candidate', 'decision', 'keyId', 'launchId', 'review', 'reviewedAt', 'reviewerId', 'version'];
+const expectedCandidateKeys = ['branch', 'commitSha', 'deploymentId', 'deploymentUrl', 'repository'];
+function validateOfflineStatement(value) {
+  const exact = (object, keys) => object && typeof object === 'object' && !Array.isArray(object) &&
+    Object.keys(object).sort().join('|') === [...keys].sort().join('|');
+  if (!exact(value, expectedTopKeys) || value.version !== 'ea-guard-marketing-review/v2') throw new Error('Statement must be a complete ea-guard-marketing-review/v2 object.');
+  if (!exact(value.candidate, expectedCandidateKeys)) throw new Error('Candidate pins are missing or contain unexpected fields.');
+  if (!exact(value.review, ['checks', 'summary']) || typeof value.review.summary !== 'string' || value.review.summary.trim().length > 2000) throw new Error('Review summary is invalid.');
+  if (!Array.isArray(value.review.checks) || value.review.checks.length !== MARKETING_REVIEW_CHECKS.length) throw new Error('The statement must contain all eight checklist items.');
+  const seen = new Set();
+  for (const check of value.review.checks) {
+    if (!exact(check, ['id', 'result', 'note']) || !MARKETING_REVIEW_CHECKS.some(item => item.id === check.id) || seen.has(check.id) ||
+      !['pass', 'needs-correction', 'not-verified'].includes(check.result) || typeof check.note !== 'string' || check.note.trim().length > 500) throw new Error('Checklist item is invalid or duplicated.');
+    seen.add(check.id);
+  }
+  if (seen.size !== MARKETING_REVIEW_CHECKS.length) throw new Error('Checklist is incomplete.');
+  if (!['approved', 'rejected', 'revision-requested'].includes(value.decision)) throw new Error('Select a supported review decision.');
+  if (value.decision === 'approved' && value.review.checks.some(check => check.result !== 'pass')) throw new Error('Approval requires all checklist items to pass.');
+  if (value.decision !== 'approved' && value.review.checks.every(check => check.result === 'pass')) throw new Error('A rejection or correction request needs at least one issue or unverified item.');
+  if (!value.reviewerId || !value.keyId || !value.launchId || !value.reviewedAt || !value.candidate.commitSha) throw new Error('Reviewer, key, launch, timestamp, and candidate binding are required.');
+}
+function downloadJson(value, filename) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2) + '\n'], { type: 'application/json' }));
+  const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const keyStatus = document.getElementById('key-status');
+const signStatus = document.getElementById('sign-status');
+document.getElementById('create-key').addEventListener('click', async () => {
+  keyStatus.textContent = ''; keyStatus.dataset.kind = '';
+  const passphrase = document.getElementById('new-passphrase').value;
+  const confirm = document.getElementById('confirm-passphrase').value;
+  try {
+    if (!globalThis.crypto?.subtle || !globalThis.isSecureContext) throw new Error('This browser does not expose secure WebCrypto for local files. Use the protected HTTPS key-preparation page instead.');
+    if (passphrase !== confirm) throw new Error('Passphrases do not match.');
+    const result = await createBrowserMarketingReviewKey(passphrase);
+    downloadJson(result.encryptedPrivateKey, 'ea-guard-marketing-review-private.encrypted.json');
+    document.getElementById('public-key').value = result.publicKeyPem;
+    document.getElementById('new-passphrase').value = ''; document.getElementById('confirm-passphrase').value = '';
+    keyStatus.textContent = 'Encrypted private key downloaded. Share only the public key shown above.'; keyStatus.dataset.kind = 'success';
+  } catch (error) { keyStatus.textContent = error instanceof Error ? error.message : 'Key creation failed.'; keyStatus.dataset.kind = 'error'; }
+});
+document.getElementById('sign').addEventListener('click', async () => {
+  signStatus.textContent = ''; signStatus.dataset.kind = '';
+  const input = document.getElementById('statement').value;
+  const file = document.getElementById('key-file').files?.[0];
+  const passphrase = document.getElementById('sign-passphrase').value;
+  try {
+    if (!file || file.size > 8192) throw new Error('Select the encrypted reviewer key file created by this utility.');
+    if (input.length > 16384) throw new Error('The review statement is unexpectedly large.');
+    const statement = JSON.parse(input); validateOfflineStatement(statement);
+    const envelope = await signBrowserMarketingReview(await file.text(), passphrase, statement);
+    downloadJson(envelope, 'ea-guard-marketing-review-decision.signed.json');
+    document.getElementById('sign-passphrase').value = '';
+    document.getElementById('sign-passphrase').value = '';
+    signStatus.textContent = 'Signed v2 decision envelope downloaded. Only this envelope is suitable for submission to EACP.'; signStatus.dataset.kind = 'success';
+  } catch (error) { signStatus.textContent = error instanceof Error ? error.message : 'Could not sign the decision.'; signStatus.dataset.kind = 'error'; }
+});
+</script>
+</body>
+</html>

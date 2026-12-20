@@ -17,6 +17,14 @@ type PreviewProjectState = {
   portalLoginUrl?: string;
 };
 
+const CERTIFIED_MARKETING_CANDIDATE = {
+  repository: 'TheArchitect1111/ea-payments',
+  branch: 'ea/guard-marketing-qr-fix-20261219',
+  commitSha: 'faaeef41751c2f83728a40cdb4f9628cfda03747',
+  deploymentId: 'dpl_26TQqyCvMT1TdgaMeAHphDLb9184',
+  deploymentUrl: 'https://ea-payments-7ylul0z90-the-architects-projects-cc813778.vercel.app',
+};
+
 export default function LaunchesClient({
   initialLaunches,
   previewMode = false,
@@ -31,6 +39,8 @@ export default function LaunchesClient({
   const [previewProjects, setPreviewProjects] = useState<Record<string, PreviewProjectState>>({});
   const [previewPending, setPreviewPending] = useState<string | null>(null);
   const [previewMessages, setPreviewMessages] = useState<Record<string, string>>({});
+  const [candidateBinding, setCandidateBinding] = useState(CERTIFIED_MARKETING_CANDIDATE);
+  const [candidatePending, setCandidatePending] = useState(false);
 
   async function refreshLaunches() {
     setError('');
@@ -47,7 +57,7 @@ export default function LaunchesClient({
     }
   }
 
-  async function launchEACP() {
+  async function launchEACP(commandToCreate = command, releaseBinding?: typeof candidateBinding) {
     setPending(true);
     setError('');
 
@@ -55,7 +65,7 @@ export default function LaunchesClient({
       const response = await fetch('/api/ea-factory/launch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ command }),
+        body: JSON.stringify({ command: commandToCreate, ...(releaseBinding ? { releaseBinding } : {}) }),
       });
       const payload = await response.json();
 
@@ -162,7 +172,7 @@ export default function LaunchesClient({
           </div>
           <button
             type="button"
-            onClick={launchEACP}
+            onClick={() => launchEACP()}
             disabled={pending}
             className="bg-[#C9A844] px-5 py-3 text-xs font-black uppercase tracking-wider text-[#1B2B4D] disabled:opacity-50"
           >
@@ -181,6 +191,39 @@ export default function LaunchesClient({
           aria-label="EACP launch command"
         />
         {error ? <p className="mt-3 text-sm font-semibold text-red-700">{error}</p> : null}
+      </section>
+
+      <section className="border border-neutral-200 bg-white p-6 shadow-sm">
+        <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#C9A844]">EA Guard / Marketing candidate</p>
+        <h2 className="mt-2 text-xl font-black text-[#1B2B4D]">Create a candidate-bound pending EACP record</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-600">This creates a durable review-pending record only. It does not approve, publish, deploy, or enable checkout. The creator account is captured from your authenticated session. Independent approval requires a reviewer signature for these exact pins.</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {Object.entries(candidateBinding).map(([key, value]) => (
+            <label key={key} className="block text-xs font-bold uppercase tracking-wide text-neutral-500">
+              {key}
+              <input
+                value={value}
+                onChange={event => setCandidateBinding(current => ({ ...current, [key]: event.target.value }))}
+                className="mt-1 w-full border border-neutral-300 px-3 py-2 font-mono text-xs text-neutral-800"
+              />
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            setCandidatePending(true);
+            try {
+              await launchEACP('EACP Client: Efficiency Architects Goal: Launch the certified public marketing website Deliverable: Public marketing website Notes: Candidate-bound independent EA Guard review. Checkout and live payments remain disabled.', candidateBinding);
+            } finally {
+              setCandidatePending(false);
+            }
+          }}
+          disabled={pending || candidatePending}
+          className="mt-4 bg-[#1B2B4D] px-4 py-3 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
+        >
+          {candidatePending ? 'Creating pending record...' : 'Create pending review record'}
+        </button>
       </section>
 
       <section>
@@ -230,6 +273,7 @@ export default function LaunchesClient({
                         {launch.client}
                       </Link>
                       <p className="mt-1 text-xs text-neutral-500">{launch.goal}</p>
+                      {launch.releaseBinding ? <p className="mt-2 max-w-72 break-all font-mono text-[10px] text-neutral-500">Candidate {launch.releaseBinding.commitSha} · deployment {launch.releaseBinding.deploymentId} · independent review {launch.independentReview ? 'verified' : 'pending'}</p> : null}
                     </td>
                     <td className="px-4 py-4 align-top">
                       <span className="rounded-full bg-[#FAF8F3] px-3 py-1 text-xs font-bold uppercase tracking-wider text-neutral-600">

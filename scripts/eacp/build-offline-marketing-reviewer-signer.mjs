@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = new URL('../../', import.meta.url);
+const modulePath = fileURLToPath(new URL('lib/marketing-review-browser-crypto.mjs', root));
+const shellPath = fileURLToPath(new URL('scripts/eacp/offline-marketing-reviewer-signer.shell.html', root));
+const outputPath = fileURLToPath(new URL('docs/EA-GUARD-Mia-Offline-Signer.html', root));
+const marker = '@@EA_GUARD_CRYPTO_MODULE@@';
+const policyMarker = '@@EA_GUARD_INLINE_SCRIPT_SHA256@@';
+const cryptoSource = readFileSync(modulePath, 'utf8').replace(/^export\s+/gm, '');
+const shell = readFileSync(shellPath, 'utf8');
+assert.equal(shell.split(marker).length, 2, 'offline HTML shell must have exactly one crypto module insertion point');
+assert.doesNotMatch(cryptoSource, /^export\s/m, 'embedded browser module must not contain unresolved exports');
+let html = shell.replace(marker, `// Embedded from lib/marketing-review-browser-crypto.mjs.\n${cryptoSource.trimEnd()}`);
+assert.equal(html.split(policyMarker).length, 2, 'offline HTML shell must have exactly one inline-script integrity marker');
+const inlineScript = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+assert.ok(inlineScript, 'offline signer must contain one reviewable inline module');
+const scriptDigest = createHash('sha256').update(inlineScript[1], 'utf8').digest('base64');
+html = html.replace(policyMarker, scriptDigest);
+assert.match(html, /connect-src 'none'/);
+assert.ok(html.includes(`script-src 'sha256-${scriptDigest}'`), 'the CSP must pin the exact embedded script');
+assert.doesNotMatch(html, /<script\s+src=|\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/i);
+writeFileSync(outputPath, html, 'utf8');
+process.stdout.write(`${outputPath}\n`);

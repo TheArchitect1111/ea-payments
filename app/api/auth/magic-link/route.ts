@@ -29,7 +29,7 @@ function safeNextPath(raw: string | undefined, realm: MagicLinkRealm): string | 
     if (realm === 'simplifi') return '/simplifi/workspace';
     return undefined;
   }
-  if (realm === 'admin' && !raw.startsWith('/admin')) return '/admin/master';
+  if (realm === 'admin' && !raw.startsWith('/admin') && !raw.startsWith('/review/marketing/enroll')) return '/admin/master';
   if (realm === 'portal' && PORTAL_AUTH_DEAD_ENDS.has(raw.split('?')[0] ?? raw)) {
     return undefined;
   }

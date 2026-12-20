@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { decideEACPApproval, type EACPApprovalDecision } from '@/lib/eacp-launch';
 import { EACPPersistenceConfigurationError, EACPPreviewContextRequiredError, EACPStoreConflictError } from '@/lib/eacp-store';
 import { requireEACPAdminAction } from '@/lib/eacp-admin-access';
+import { EACPMarketingReviewError } from '@/lib/eacp-marketing-review.mjs';
+import { factoryPreviewStoreFromEnvironment } from '@/lib/factory-synthetic-project-store-loader.mjs';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,6 +23,8 @@ export async function POST(request: NextRequest, { params }: PageProps) {
     decision?: EACPApprovalDecision;
     reviewerName?: string;
     comments?: string;
+    independentReview?: unknown;
+    marketingReviewAssignmentId?: string;
   } | null;
 
   if (!body?.decision || !DECISIONS.has(body.decision)) {
@@ -29,9 +33,28 @@ export async function POST(request: NextRequest, { params }: PageProps) {
 
   const reviewerName = body.reviewerName?.trim() || 'EA Reviewer';
   const comments = body.comments?.trim() || '';
+  let independentReview = body.independentReview;
+  if (body.marketingReviewAssignmentId) {
+    if (body.decision !== 'approved' || body.independentReview || !/^[0-9a-f-]{36}$/i.test(body.marketingReviewAssignmentId)) {
+      return NextResponse.json({ error: 'Use one verified reviewer assignment only when approving this launch.' }, { status: 400 });
+    }
+    let store: Awaited<ReturnType<typeof factoryPreviewStoreFromEnvironment>> | undefined;
+    try {
+      store = await factoryPreviewStoreFromEnvironment();
+      const rows = await store.listMarketingReviewAssignmentsForOwner(auth.context, id);
+      const assignment = rows.find((row: { assignment_id: string; status: string; decision_json: unknown }) => row.assignment_id === body.marketingReviewAssignmentId && row.status === 'decided' && row.decision_json);
+      if (!assignment) return NextResponse.json({ error: 'No verified signed decision is available for this launch and assignment.' }, { status: 409 });
+      independentReview = assignment.decision_json;
+    } catch {
+      return NextResponse.json({ error: 'Owner access to the reviewer decision could not be verified.' }, { status: 403 });
+    } finally { await store?.close(); }
+  }
   let launch;
   try {
-    launch = await decideEACPApproval(id, body.decision, reviewerName, comments, auth.context);
+    launch = await decideEACPApproval(id, body.decision, reviewerName, comments, auth.context, {
+      actorEmail: auth.actorEmail,
+      independentReview,
+    });
   } catch (error) {
     if (error instanceof EACPStoreConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
@@ -41,6 +64,9 @@ export async function POST(request: NextRequest, { params }: PageProps) {
     }
     if (error instanceof EACPPreviewContextRequiredError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    if (error instanceof EACPMarketingReviewError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     throw error;
   }

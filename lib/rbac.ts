@@ -9,6 +9,7 @@ export const PLATFORM_ROLES = [
   'staff',
   'viewer',
   'guest',
+  'marketing-reviewer',
 ] as const;
 
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];
@@ -20,6 +21,7 @@ export const PLATFORM_ACTIONS = [
   'portal:write',
   'org:manage',
   'billing:manage',
+  'marketing:review',
 ] as const;
 
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
@@ -31,6 +33,8 @@ const ROLE_RANK: Record<PlatformRole, number> = {
   staff: 30,
   viewer: 20,
   guest: 10,
+  // Reviewer has no inherited access to admin, portal, organization or billing actions.
+  'marketing-reviewer': 5,
 };
 
 /** Minimum role required per capability. */
@@ -41,6 +45,7 @@ const ACTION_MIN_ROLE: Record<PlatformAction, PlatformRole> = {
   'portal:write': 'staff',
   'org:manage': 'admin',
   'billing:manage': 'owner',
+  'marketing:review': 'marketing-reviewer',
 };
 
 export function normalizeRole(role: string | undefined | null): PlatformRole {
@@ -61,6 +66,8 @@ export function roleAtLeast(role: PlatformRole, minimum: PlatformRole): boolean 
 }
 
 export function can(role: PlatformRole, action: PlatformAction): boolean {
+  if (action === 'marketing:review') return role === 'marketing-reviewer';
+  if (role === 'marketing-reviewer') return false;
   const minimum = ACTION_MIN_ROLE[action];
   return roleAtLeast(role, minimum);
 }
@@ -78,6 +85,7 @@ export function requireRole(
 
 /** Map legacy EA admin roles (owner | admin) to platform roles. */
 export function normalizeAdminRole(role: string | undefined): PlatformRole {
+  if (role?.toLowerCase() === 'marketing-reviewer') return 'marketing-reviewer';
   const normalized = normalizeRole(role);
   if (normalized === 'guest' && role) {
     return role.toLowerCase() === 'owner' ? 'owner' : 'admin';

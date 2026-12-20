@@ -60,6 +60,9 @@ function fakePool({ membership = { role: 'admin', status: 'active' }, boundary =
                 eacp_table: 'ea_factory_preview.eacp_store',
                 website_pages_table: 'ea_factory_preview.website_pages',
                 website_reader: 'ea_factory_preview.read_published_website_site(text)',
+                marketing_review_assignments: 'ea_factory_preview.marketing_review_assignments',
+                marketing_review_claim: 'ea_factory_preview.claim_marketing_review_assignment(uuid,text)',
+                marketing_review_revoke: 'ea_factory_preview.revoke_marketing_review_assignment(uuid)',
                 context_key_configured: true,
               }
             : {
@@ -69,6 +72,9 @@ function fakePool({ membership = { role: 'admin', status: 'active' }, boundary =
                 eacp_table: null,
                 website_pages_table: null,
                 website_reader: null,
+                marketing_review_assignments: null,
+                marketing_review_claim: null,
+                marketing_review_revoke: null,
                 context_key_configured: false,
               }] };
           if (normalized.startsWith('select role, status from ea_factory_preview.memberships')) return { rows: membership ? [membership] : [] };
@@ -180,6 +186,27 @@ test('preparer membership is limited to preparing deliveries', async () => {
     await assert.rejects(store.changeDelivery('proj-syn-test-project', preparer, { action, sha256: 'a'.repeat(64) }), /sufficient role/);
   }
   await assert.rejects(store.getProject('proj-syn-test-project', preparer), /sufficient role/);
+});
+
+test('marketing reviewer can inspect only own tenant assignments; owner can inspect launch decisions', async () => {
+  const reviewerPool = fakePool({ membership: { role: 'marketing_reviewer', status: 'active' } });
+  const reviewerStore = makeStore(reviewerPool);
+  await reviewerStore.listMarketingReviewAssignments(contextA);
+  const reviewerRead = reviewerPool.calls.find(call => call.sql.includes('marketing_review_assignments') && call.sql.startsWith('select'));
+  assert.ok(reviewerRead);
+  assert.deepEqual(reviewerRead.values, [contextA.organizationId, contextA.actor.email]);
+  assert.match(reviewerRead.sql, /expires_at > now\(\)/);
+  assert.match(reviewerRead.sql, /decision_json, decision_statement_sha256, decision_signature_sha256,\s*verified_at/,
+    'reviewer readback returns the signed receipt digests required by the client');
+  await assert.rejects(reviewerStore.listMarketingReviewAssignmentsForOwner(contextA, 'launch-a'), /sufficient role/);
+
+  const ownerContext = { organizationId: contextA.organizationId, actor: { email: 'owner@example.invalid' } };
+  const ownerPool = fakePool({ membership: { role: 'owner', status: 'active' } });
+  const ownerStore = makeStore(ownerPool);
+  await ownerStore.listMarketingReviewAssignmentsForOwner(ownerContext, 'launch-a');
+  const ownerRead = ownerPool.calls.find(call => call.sql.includes('marketing_review_assignments') && call.sql.startsWith('select'));
+  assert.deepEqual(ownerRead.values, [ownerContext.organizationId, 'launch-a']);
+  assert.match(ownerRead.sql, /where organization_id=\$1 and launch_id=\$2/);
 });
 
 test('creates and reads only the tenant row and sends signed transaction-local context', async () => {

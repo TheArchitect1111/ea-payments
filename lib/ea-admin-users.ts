@@ -5,6 +5,7 @@ import {
   verifyAdminPasswordResetToken,
 } from '@/lib/ea-admin-reset-token';
 import { validatePasswordStrength } from '@/lib/password-policy';
+import { loadTrustedMarketingReviewers } from '@/lib/eacp-marketing-review.mjs';
 
 export type AdminUser = { email: string; password: string; role: string; name: string };
 type AirtableRecord = { id: string; fields: Record<string, unknown> };
@@ -140,6 +141,15 @@ function configuredOwnerEmails(): string[] {
 export async function findAdminAccount(email: string): Promise<Omit<AdminUser, 'password'> | null> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return null;
+
+  // A key-trusted reviewer identity is deliberately downgraded to the
+  // dedicated reviewer role even if an older admin directory row exists.
+  try {
+    const trusted = loadTrustedMarketingReviewers().find((entry) => entry.reviewerId === normalized);
+    if (trusted) return { email: normalized, role: 'marketing-reviewer', name: normalized };
+  } catch {
+    // Malformed reviewer configuration fails closed without changing other auth.
+  }
 
   const airtable = await findAirtableAdmin(normalized);
   if (airtable) {
