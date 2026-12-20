@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-const base = process.env.AMANDA_VERIFY_URL || 'https://amandacatherine.ca';
+const integration = process.env.AMANDA_EA_INTEGRATION === 'true' && process.env.AMANDA_VERIFY_DEPLOYED !== 'true' && !process.env.AMANDA_VERIFY_URL;
+const base = process.env.AMANDA_VERIFY_URL || (integration ? 'https://efficiencyarchitects.online' : 'https://amandacatherine.ca');
+const home = integration ? '/amanda-catherine' : (process.env.AMANDA_HOME_PATH || '/');
 test.describe('Amanda public production checks (no credentials and no payments)', () => {
   test('homepage removes retired content and Clinical Fat Loss keeps its checkout destination', async ({ page }) => {
-    await page.goto(base + (process.env.AMANDA_HOME_PATH||'/'), { waitUntil: 'domcontentloaded' });
+    await page.goto(base + home, { waitUntil: 'domcontentloaded' });
     if (process.env.AMANDA_VERIFY_DEPLOYED === 'true') await expect(page.getByRole('heading', { name: /A note from Amanda/i })).toHaveCount(0);
     await expect(page.getByText(/BODY SCULPT(?:™)? NATIONAL TRAINING TOUR|Non-Surgical Tummy Sculpt & Tighten/i)).toHaveCount(0);
     if(process.env.AMANDA_VERIFY_DEPLOYED==='true'||process.env.AMANDA_VERIFY_URL) for(const label of ['Hub','Foundry','Calendar','Eva']) await expect(page.getByRole('link',{name:label,exact:true}).first()).toBeVisible();
@@ -12,7 +14,7 @@ test.describe('Amanda public production checks (no credentials and no payments)'
 
     await expect(page.getByText(/Non-Surgical Tummy Sculpt & Tighten|Non-Surgical Tummy Tuck/i)).toHaveCount(0);
     await expect(page.getByText(/BODY SCULPT(?:™)? NATIONAL TRAINING TOUR/i)).toHaveCount(0);
-    await page.goto(base + '/portal/amanda-catherine/classes', { waitUntil: 'domcontentloaded' });
+    if (!integration) await page.goto(base + '/portal/amanda-catherine/classes', { waitUntil: 'domcontentloaded' });
     const clinicalCard = page.locator('article').filter({has:page.getByRole('heading',{name:'Clinical Fat Loss',exact:true})});
     const registration = clinicalCard.getByRole('link', { name: process.env.AMANDA_VERIFY_DEPLOYED === 'true' ? 'Register' : /^(Register|Buy Now)$/ });
     await expect(registration).toBeVisible();
@@ -22,7 +24,7 @@ test.describe('Amanda public production checks (no credentials and no payments)'
   });
 
   test('RIMAN uses kit visual and a single Canadian destination in site and owner source', async ({ page }) => {
-    await page.goto(base + (process.env.AMANDA_HOME_PATH||'/'), { waitUntil: 'domcontentloaded' });
+    await page.goto(base + home, { waitUntil: 'domcontentloaded' });
     const kit = page.getByRole('img', { name: /RIMAN Incellderm ICD Expert Experience Kit/i });
     await expect(kit).toBeVisible();
     await expect(kit).toHaveAttribute('src', /ICDExpertExperienceKit/);
