@@ -1,3 +1,4 @@
+import { inquiryContext } from '@/lib/ea-storefront/customer-journey';
 import { getStorefrontProduct } from '@/lib/ea-storefront/catalog';
 import { marketingEnabled } from '@/lib/ea-storefront/marketing';
 import { inquiryOfferingAllowed } from '@/lib/ea-storefront/inquiry-scope';
@@ -12,11 +13,13 @@ export const metadata = {
   description: 'Contact Efficiency Architects for a discovery conversation, assessment support, or partnership inquiry.',
 };
 
-export default async function ContactPage({searchParams}:{searchParams:Promise<{offering?:string}>}) {
-  const slug = (await searchParams).offering;
+export default async function ContactPage({searchParams}:{searchParams:Promise<{offering?:string;goal?:string}>}) {
+  const params = await searchParams;
+  const slug = params.offering;
   const marketing = await marketingEnabled();
   if (marketing && slug !== undefined && !inquiryOfferingAllowed(slug)) notFound();
   const product = marketing && inquiryOfferingAllowed(slug) ? getStorefrontProduct(slug) : null;
+  const context = marketing ? inquiryContext(params.goal,slug) : {message:''};
   if (marketing) {
     // Draft composition: existing approved storefront assets and Studio plan.
     // READY_TO_RENDER is not approval or independent premium certification.
@@ -89,21 +92,21 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
             <div className="studio-heading">
               <p className="studio-kicker">Live YOUR Life™</p>
               <h1>Tell us your vision.<span>Let's talk.</span></h1>
-              <p className="studio-lead">{product?<>Interested in <strong>{product.title}</strong>? Tell us what you want to accomplish.</>:'Build your business, advance your career or simplify your work. Start with what matters to you.'}</p>
+              <p className="studio-lead">{product?<>Interested in <strong>{product.title}</strong>? Tell us what you want to accomplish.</>:'You don’t need to have everything figured out. Tell us what you want to accomplish.'}</p>
             </div>
             <figure className="studio-visual">
               <img src={assets[1].url} alt={assets[1].label} width={640} height={400}/>
               <figcaption className="studio-caption">Your goals come first. We can discuss the right solution together.</figcaption>
             </figure>
             <nav className="studio-links" aria-label="Other ways to connect">
-              <Link href="/assessment">Take the Operational MRI™</Link>
-              <Link href="/story/selena">Explore a client story</Link>
+              <Link href="/ea-storefront/launch#how-it-works">See how it works</Link>
+              <Link href="/ea-storefront/launch#offerings">Explore current services</Link>
             </nav>
           </section>
           <section className="studio-form" aria-labelledby="studio-form-title">
             <h2 id="studio-form-title">Start a conversation</h2>
             <p className="studio-note">Share a little about your goals. Please leave out sensitive information and private files.</p>
-            <ContactForm key={product?.slug} offering={product?.title}/>
+            <ContactForm key={product?.slug} offering={product?.slug} initialMessage={context.message} marketing/>
           </section>
         </div>
       </main>
@@ -127,7 +130,7 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
           {product ? <>Tell us your goals for <strong>{product.title}</strong>. Leave out sensitive information and private files. <Link style={{textDecoration:'underline'}} href={'/ea-storefront/product/'+product.slug}>Back to details</Link></> : 'Tell us what you want to accomplish and how we can help.'}
         </p>
         <div className="pl-contact-grid">
-          <ContactForm key={product?.slug} offering={product?.title} />
+          <ContactForm key={product?.slug} offering={product?.slug} />
           <aside className="pl-contact-aside">
             <h2>Other ways to connect</h2>
             <ul>

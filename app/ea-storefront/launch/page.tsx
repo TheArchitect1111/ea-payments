@@ -1,3 +1,4 @@
+import CustomerJourney from './CustomerJourney';
 import { marketingEnabled } from '@/lib/ea-storefront/marketing';
 import { inquiryOfferingAllowed, inquiryCopy } from '@/lib/ea-storefront/inquiry-scope';
 import alt from '@/config/ea-storefront-image-alt.json';
@@ -28,6 +29,7 @@ export default async function LaunchPreview() {
   const marketing = await marketingEnabled();
   if (!marketing && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production' ||
       process.env.VERCEL_GIT_COMMIT_REF !== BRANCH)) notFound();
+  if (marketing) return <CustomerJourney />;
   const products = getStorefrontProducts().filter(p => !marketing || inquiryOfferingAllowed(p.slug));
   const families = getStorefrontFamilies().filter(f => products.some(p => p.cats[0] === f.id));
   const images: Record<string,string> = alt;

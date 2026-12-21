@@ -1,3 +1,4 @@
+import { CustomerSolutionDetail } from '../../launch/CustomerJourney';
 import { marketingEnabled } from '@/lib/ea-storefront/marketing';
 import { inquiryOfferingAllowed, inquiryCopy } from '@/lib/ea-storefront/inquiry-scope';
 import { intakeRequirements } from '@/lib/ea-storefront/intake-requirements';
@@ -20,6 +21,7 @@ export default async function ProductPage({
 
   const { slug } = await params;
   if (marketing && !inquiryOfferingAllowed(slug)) notFound();
+  if (marketing && inquiryOfferingAllowed(slug)) return <CustomerSolutionDetail offering={slug}/>;
   const product = getStorefrontProduct(slug);
 
   if (!product) notFound();

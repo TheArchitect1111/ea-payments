@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { SUPPORT_EMAIL } from '@/lib/landing-visuals';
 
-export default function ContactForm({offering}:{offering?:string}) {
+export default function ContactForm({offering,initialMessage='',marketing=false}:{offering?:string;initialMessage?:string;marketing?:boolean}) {
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [error, setError] = useState('');
 
@@ -47,9 +47,7 @@ export default function ContactForm({offering}:{offering?:string}) {
     return (
       <div className="pl-contact-success" role="status">
         <p>Thank you. Your message has been sent to EA.</p>
-        <Link href="/assessment" className="pl-cta-solid">
-          Take the Operational MRI&trade;
-        </Link>
+        {marketing ? <Link href="/ea-storefront/launch" className="pl-cta-solid">Return to EA</Link> : <Link href="/assessment" className="pl-cta-solid">Take the Operational MRI&trade;</Link>}
       </div>
     );
   }
@@ -79,7 +77,7 @@ export default function ContactForm({offering}:{offering?:string}) {
       </label>
       <label>
         Message
-        <textarea name="message" rows={5} required maxLength={3500} />
+        <textarea name="message" rows={5} required maxLength={3500} defaultValue={initialMessage} />
       </label>
       {error ? <p className="pl-contact-error" role="alert">{error}</p> : null}
       <button type="submit" className="pl-cta-solid pl-cta-solid-block" disabled={status === 'sending'}>
