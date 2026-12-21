@@ -60,7 +60,7 @@ try{
   assert.equal(await page.locator('.ea-legal-footer nav a').count(),6);
   assert.equal(await page.locator('.ea-header-bar').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
   assert.equal(await page.locator('.ea-header-bar .ea-nav a').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
-  assert.equal(await page.locator('#free-qr .ea-branded-qr img[data-branded="true"]').count()||await page.locator('#free-qr .ea-branded-qr img[data-branded="true"]').waitFor().then(()=>1),1);
+  await page.locator('#free-qr .ea-branded-qr img[data-branded="true"]').waitFor();
   assert.match(await page.locator('#free-qr').innerText(),/\$0/);
   assert.equal(await page.locator('.ea-hero .ea-free-cta').getAttribute('href'),'/contact?offering=qr&goal=attract');
   assert.equal(await page.locator('#free-qr .ea-free-cta').getAttribute('href'),'/contact?offering=qr&goal=attract');
@@ -72,6 +72,7 @@ try{
   const hero=await page.locator('.ea-hero .ea-free-cta').boundingBox();assert.ok(hero&&hero.y>=0&&hero.y+hero.height<=viewport.height,name+' free QR action not in first screen');
   const imageUrls=await page.locator('img[src^="/"]:not([src="/ea-logo.png"])').evaluateAll(es=>es.map(e=>e.getAttribute('src')));assert.equal(new Set(imageUrls).size,imageUrls.length,'duplicate local homepage image');
   await page.screenshot({path:out+'/'+name+'-home.png',fullPage:true,animations:'disabled'});
+  const dp=await context.newPage();assert.equal((await dp.goto(origin+'/ea-storefront/product/websites',{waitUntil:'networkidle'}))?.status(),200);assert.equal(await dp.locator('.ea-live-demo').count(),1);await dp.close();
   const pp=await context.newPage();assert.equal((await pp.goto(origin+'/ea-storefront/portals',{waitUntil:'networkidle'}))?.status(),200);await layout(pp,name+' portal product');assert.equal(await pp.locator('.ea-connected-demo').count(),1);assert.equal(await pp.locator('a[href*="offering=portals"]').count(),0);await pp.close();
   for(const g of ['start','attract','simplify','career','celebrate']){const gp=await context.newPage();assert.equal((await gp.goto(origin+'/ea-storefront/solutions/'+g,{waitUntil:'networkidle'}))?.status(),200);await layout(gp,name+' '+g+' path');await gp.close();}
   const shop=await context.newPage();assert.equal((await shop.goto(origin+'/ea-storefront/experience/website/shop'))?.status(),200);await shop.locator('.ea-live-item-info button').first().click();await shop.locator('.ea-demo-review').click();await shop.getByRole('button',{name:'Confirm sample order'}).click();assert.match(await shop.locator('.ea-live-confirm [role=status]').innerText(),/No real order/);await layout(shop,name+' sample shop');await shop.close();

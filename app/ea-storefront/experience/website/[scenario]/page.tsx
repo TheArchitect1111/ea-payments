@@ -8,5 +8,5 @@ export const metadata={robots:{index:false,follow:false}};
 export default async function WebsiteExperience({params}:{params:Promise<{scenario:string}>}){
  const {scenario}=await params;const e=websiteExamples.find(x=>x.id===scenario);
  if(!await marketingEnabled()||!e)notFound();
- return <main className="ea-journey ea-full-site"><div className="ea-site-demo-note"><a href="/ea-storefront/launch#experience-gallery"><img src="/ea-logo.png" alt="Efficiency Architects" width={40} height={40}/> Back to EA</a><span>Fictional interactive website</span></div><div className="ea-journey-wrap ea-live-full"><WebsiteDemo scenario={e.id} full/><div className="ea-live-next"><a className="ea-primary" href={inquiryHref(undefined,'websites')}>I want a website like this</a></div></div></main>;
+ return <main className="ea-journey ea-full-site"><div className="ea-site-demo-note"><a href="/ea-storefront/launch#flagships"><img src="/ea-logo.png" alt="Efficiency Architects" width={40} height={40}/> Back to EA</a><span>Fictional interactive website</span></div><div className="ea-journey-wrap ea-live-full"><WebsiteDemo scenario={e.id} full/><div className="ea-live-next"><a className="ea-primary" href={inquiryHref(undefined,'websites')}>I want a website like this</a></div></div></main>;
 }

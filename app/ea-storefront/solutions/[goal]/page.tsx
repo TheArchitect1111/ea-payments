@@ -28,7 +28,7 @@ export default async function GoalPage({params,searchParams}:{params:Promise<{go
  const offering:InquiryOffering|undefined=g.id==='start'?'websites':g.id==='attract'?'qr':undefined;
  return <main className={'ea-journey ea-goal-page ea-skin-'+e.skin} data-goal={g.id} data-studio-direction={plan.direction} data-studio-template={e.template} data-review="pending" style={{'--goal-navy':theme.navy,'--goal-gold':theme.gold,'--goal-cream':theme.cream,'--goal-accent':theme.accent,'--goal-base':EA_THEME.colors.navy} as React.CSSProperties}>
  {process.env.VERCEL_ENV==='preview'&&<div className="ea-preview-note">Private review · Website and QR inquiries only</div>}<Header detail/>
- <div className="ea-journey-wrap ea-goal-back"><a href="/ea-storefront/launch#find-my-solution">‹ All goals</a><span>{e.label}</span></div>
+ <div className="ea-journey-wrap ea-goal-back"><a href="/ea-storefront/launch#offerings">‹ All products</a><span>{e.label}</span></div>
  <section className="ea-journey-wrap ea-compact-goal"><h1>{e.headline}</h1><p>{({start:'Explore a website, brand and free QR code for your business.',attract:'Help customers find you and stay connected.',simplify:'Try a portal or see how a request moves through a workflow.',career:'Explore materials that present your experience.',celebrate:'Explore designs for the moments that matter.'})[g.id]}</p></section>
  <BrandPreviewProvider><ExperienceGallery key={g.id+initial} qrPng={qr} sampleCodes={sampleCodes} sampleUrls={sampleUrls} offeringSlugs={relevant} initialSlug={initial} goal={g.id}/></BrandPreviewProvider>
  <Footer/></main>;

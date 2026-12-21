@@ -1,11 +1,11 @@
 import {buildStudioPlan} from '@/lib/studio/production';
 import {createQrArtwork} from '@/lib/bricks/ea-branded-qr';
-import {sampleDestination,solutionStories,inquiryHref,type InquiryOffering} from '@/lib/ea-storefront/customer-journey';
+import {sampleDestination,inquiryHref,type InquiryOffering} from '@/lib/ea-storefront/customer-journey';
 import {SUPPORT_EMAIL} from '@/lib/landing-visuals';
 import GuideCards from './GuideCards';
 import FreeQrOffer from './FreeQrOffer';
 import ConnectedSystemDemo from './ConnectedSystemDemo';
-import SolutionProof from './SolutionProof';
+import ExperienceGallery from './ExperienceGallery';
 import HeroScenarios from './HeroScenarios';
 import ServiceCategories from './ServiceCategories';
 import Pricing from './Pricing';
@@ -25,13 +25,6 @@ export const journeyBrief={
 };
 export function Header({detail=false}:{detail?:boolean}){return <header className="ea-header-bar"><div className="ea-journey-wrap ea-header"><a href={detail?'/ea-storefront/launch':'#top'} className="ea-brand"><img src="/ea-logo.png" alt="" width={64} height={64}/><span>Efficiency Architects</span></a><nav className="ea-nav" aria-label="Main navigation"><a href="/ea-storefront/product/websites">Websites</a><a href="/ea-storefront/portals">Portals</a><a href={detail?'/ea-storefront/launch#offerings':'#offerings'}>Products</a><a href={detail?'/ea-storefront/launch#pricing':'#pricing'}>Pricing</a><a href="/contact">Contact</a><a className="ea-nav-free" href={inquiryHref('attract','qr')}>Free QR code</a></nav></div></header>;}
 export function Footer(){return <footer className="ea-footer"><div className="ea-journey-wrap"><h2>Start with what matters to you.</h2><p>Share your goals, and we can discuss a practical next step.</p><a className="ea-primary" href="/contact">Start a conversation</a><div className="ea-legal-footer"><strong>Efficiency Architects</strong><p>© {new Date().getFullYear()} Efficiency Architects. All rights reserved.</p><nav aria-label="Legal and support"><a href="/legal/terms">Terms of service</a><a href="/legal/privacy">Privacy policy</a><a href="/legal/cookies">Cookie policy</a><a href="/legal/ai-disclosure">AI disclosure</a><a href="/legal/support">Support & service terms</a><a href="/legal/account-deletion">Account deletion</a></nav><p><a href={'mailto:'+SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a></p><small>Examples are illustrative. Custom scope, delivery and applicable terms are confirmed before engagement.</small></div></div></footer>;}
-function Story({offering,qrPng,sampleCodes,sampleUrls,detail=false}:{offering:InquiryOffering;qrPng:string;sampleCodes?:Record<string,string>;sampleUrls?:Record<string,string>;detail?:boolean}){
- const s=solutionStories[offering];
- return <article className="ea-story" aria-labelledby={offering+'-title'}>
-  <div className="ea-story-main"><div><p className="ea-eyebrow">{offering==='qr'?'QR solutions':'Website services'}</p>{detail?<h1 id={offering+'-title'}>{s.title}</h1>:<h3 id={offering+'-title'}>{s.title}</h3>}<p className="ea-story-lead">{s.outcome}</p><div className="ea-story-outcomes">{(offering==='websites'?['Showcase your brand','Help visitors understand your offer','Make it easy to get in touch']:['Put your logo at the center','Connect physical and digital experiences','Make your chosen destination easy to reach']).map(t=><span key={t}>{t}</span>)}</div><p className="ea-muted">{offering==='websites'?'Custom quote. Scope and hosting agreed before commitment.':'Free basic branded QR · Request yours. Delivery confirmed by EA.'}</p><div className="ea-actions"><a className="ea-primary" href={'#'+offering+'-demo'}>{offering==='websites'?'Explore sample websites':'Try branded QR examples'}</a>{!detail&&<a className="ea-text-link" href={'/ea-storefront/product/'+offering}>Explore details</a>}</div></div><figure><img src={'/ea-outcomes/'+s.image+'.jpg'} alt={offering==='qr'?'Illustrative business professionals connecting through a QR code':'Illustrative small business owner using a responsive website'} width={640} height={400} loading="lazy"/><figcaption>Illustrative outcome, not a client testimonial.</figcaption></figure></div>
-  <SolutionProof offering={offering} qrPng={qrPng} sampleCodes={sampleCodes} sampleUrls={sampleUrls}/><div className="ea-story-next"><div><strong>Could this help you?</strong><p className="ea-muted">Tell us what you have in mind. We’ll confirm scope and availability together.</p></div><a className="ea-primary" href={inquiryHref(undefined,offering)}>{s.next}</a></div>
- </article>;
-}
 export function getSampleUrls(){
  const host=process.env.VERCEL_URL;
  const origin=process.env.VERCEL_ENV==='production'?'https://efficiencyarchitects.online':process.env.VERCEL_ENV==='preview'&&host&&/^[a-z0-9-]+\.vercel\.app$/.test(host)?'https://'+host:null;
@@ -60,6 +53,6 @@ export default async function CustomerJourney(){
  </main>;
 }
 export async function CustomerSolutionDetail({offering}:{offering:InquiryOffering}){
- const qr=offering==='qr'?(await createQrArtwork(sampleDestination)).png:'';
- return <main className="ea-journey"><div id="top"/><Header detail/><div className="ea-journey-wrap ea-detail"><a className="ea-text-link" href="/ea-storefront/launch#offerings">Back to available services</a><Story offering={offering} qrPng={qr} sampleCodes={offering==='qr'?await getSampleCodes(getSampleUrls()):undefined} sampleUrls={getSampleUrls()} detail/></div><Footer/></main>;
+ const qr=(await createQrArtwork(sampleDestination)).png, sampleUrls=getSampleUrls(),sampleCodes=await getSampleCodes(sampleUrls);
+ return <main className="ea-journey"><div id="top"/><Header detail/><section className="ea-journey-wrap ea-compact-goal"><a className="ea-text-link" href="/ea-storefront/launch#offerings">‹ All products</a><h1>{offering==='websites'?'Make it easy for customers to choose you.':'Your logo. Your link. Free.'}</h1><p>{offering==='websites'?'Try an example website, then picture it with your own brand.':'See how a branded QR code connects people to your chosen destination.'}</p></section><BrandPreviewProvider><ExperienceGallery qrPng={qr} sampleCodes={sampleCodes} sampleUrls={sampleUrls} offeringSlugs={[offering]} initialSlug={offering} goal={offering==='websites'?'start':'attract'}/></BrandPreviewProvider><Footer/></main>;
 }

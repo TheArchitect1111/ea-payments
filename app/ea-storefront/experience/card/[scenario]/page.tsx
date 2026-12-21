@@ -11,5 +11,5 @@ export default async function CardExperience({params}:{params:Promise<{scenario:
  const {scenario}=await params;const sample=samplesFor('digital-card').find(s=>s.id===scenario);
  if(!await marketingEnabled()||!sample)notFound();
  const urls=getSampleUrls(),codes=await getSampleCodes(urls),plain=(await createQrArtwork(sampleDestination)).png;
- return <main className="ea-journey"><div className="ea-site-demo-note"><a href="/ea-storefront/launch#experience-gallery"><img src="/ea-logo.png" alt="Efficiency Architects" width={40} height={40}/> Back to EA examples</a><span>Fictional sample card</span></div><section className="ea-journey-wrap ea-card-standalone"><h1 className="ea-card-route-title">EA Connect</h1><StackDigitalCard sample={sample} qrPng={plain} sampleCodes={codes} sampleUrls={urls} standalone/></section></main>;
+ return <main className="ea-journey"><div className="ea-site-demo-note"><a href="/ea-storefront/launch#offerings"><img src="/ea-logo.png" alt="Efficiency Architects" width={40} height={40}/> Back to EA examples</a><span>Fictional sample card</span></div><section className="ea-journey-wrap ea-card-standalone"><h1 className="ea-card-route-title">EA Connect</h1><StackDigitalCard sample={sample} qrPng={plain} sampleCodes={codes} sampleUrls={urls} standalone/></section></main>;
 }
