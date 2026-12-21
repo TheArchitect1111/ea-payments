@@ -3,6 +3,7 @@ import {createQrArtwork} from '@/lib/bricks/ea-branded-qr';
 import {sampleDestination,inquiryHref,type InquiryOffering} from '@/lib/ea-storefront/customer-journey';
 import {SUPPORT_EMAIL} from '@/lib/landing-visuals';
 import GuideCards from './GuideCards';
+import {WebsiteShowcase} from './WebsiteShowcase';
 import FreeQrOffer from './FreeQrOffer';
 import ConnectedSystemDemo from './ConnectedSystemDemo';
 import ExperienceGallery from './ExperienceGallery';
@@ -42,9 +43,9 @@ export default async function CustomerJourney(){
  return <main className="ea-journey ea-reset-storefront" id="top" data-studio-direction={plan.direction} data-review="pending">
  {process.env.VERCEL_ENV==='preview'&&<div className="ea-preview-note">Private review · Website and QR inquiries only</div>}
  <Header/>
- <section className="ea-hero"><div className="ea-journey-wrap ea-hero-grid"><div><p className="ea-eyebrow">Live YOUR Life™</p><h1>Your business should <span>work for you.</span></h1><p className="ea-intro">Help customers find you, make everyday work easier and get back to what matters. We'll help you find the right website, portal or digital solution.</p><div className="ea-actions"><a className="ea-primary" href="#flagships">Find the right solution</a><a className="ea-primary ea-free-cta" href={inquiryHref('attract','qr')}>Get a free QR code</a></div></div><HeroScenarios/></div></section>
- <FlagshipProducts/>
+ <section className="ea-hero"><div className="ea-journey-wrap ea-hero-grid"><div><p className="ea-eyebrow">Live YOUR Life™</p><h1>You have a business to run.<span> We can help.</span></h1><p className="ea-intro">Running a business is enough work. We help you attract customers, organize your day and get your time back.</p><div className="ea-actions"><a className="ea-primary" href="#flagships">See how we can help</a><a className="ea-primary ea-free-cta" href={inquiryHref('attract','qr')}>Get a free QR code</a></div></div><HeroScenarios/></div></section>
  <BrandPreviewProvider><FreeQrOffer plain={sampleCodes.restaurant||qr} destination={sampleUrls.restaurant||sampleDestination}/></BrandPreviewProvider>
+ <FlagshipProducts/>
  <GuideCards/>
  <section className="ea-connected-section"><div className="ea-journey-wrap"><BrandPreviewProvider><ConnectedSystemDemo/></BrandPreviewProvider><a className="ea-text-link" href="/ea-storefront/portals">Explore custom portals ›</a></div></section>
  <ServiceCategories/>
@@ -54,5 +55,5 @@ export default async function CustomerJourney(){
 }
 export async function CustomerSolutionDetail({offering}:{offering:InquiryOffering}){
  const qr=(await createQrArtwork(sampleDestination)).png, sampleUrls=getSampleUrls(),sampleCodes=await getSampleCodes(sampleUrls);
- return <main className="ea-journey"><div id="top"/><Header detail/><section className="ea-journey-wrap ea-compact-goal"><a className="ea-text-link" href="/ea-storefront/launch#offerings">‹ All products</a><h1>{offering==='websites'?'Make it easy for customers to choose you.':'Your logo. Your link. Free.'}</h1><p>{offering==='websites'?'Try an example website, then picture it with your own brand.':'See how a branded QR code connects people to your chosen destination.'}</p></section><BrandPreviewProvider><ExperienceGallery qrPng={qr} sampleCodes={sampleCodes} sampleUrls={sampleUrls} offeringSlugs={[offering]} initialSlug={offering} goal={offering==='websites'?'start':'attract'}/></BrandPreviewProvider><Footer/></main>;
+ return <main className="ea-journey"><div id="top"/><Header detail/><section className="ea-journey-wrap ea-compact-goal"><a className="ea-text-link" href="/ea-storefront/launch#offerings">‹ All products</a><h1>{offering==='websites'?'A website you can be proud of.':'Your logo. Your link. Free.'}</h1></section>{offering==='websites'?<div className="ea-journey-wrap"><WebsiteShowcase/></div>:<BrandPreviewProvider><ExperienceGallery qrPng={qr} sampleCodes={sampleCodes} sampleUrls={sampleUrls} offeringSlugs={['qr']} initialSlug='qr' goal='attract'/></BrandPreviewProvider>}<Footer/></main>;
 }

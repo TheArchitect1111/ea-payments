@@ -49,12 +49,12 @@ try{
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const response=await page.goto(origin+'/ea-storefront/launch',{waitUntil:'networkidle'});
-  assert.equal(response?.status(),200);await page.getByRole('heading',{name:'Your business should work for you.'}).waitFor();
+  assert.equal(response?.status(),200);await page.getByRole('heading',{name:'You have a business to run. We can help.'}).waitFor();
   await layout(page,name+' storefront');
   assert.equal(await page.locator('.ea-slide-controls').count(),1);assert.equal(await page.getByRole('button',{name:'Pause',exact:true}).count(),0);
   await page.getByRole('button',{name:'Next scenario'}).click();assert.match(await page.locator('.ea-slide-caption').innerText(),/community/);await page.getByRole('button',{name:'Previous scenario'}).click();
   assert.deepEqual(await page.locator('[data-flagship]').evaluateAll(es=>es.map(e=>e.getAttribute('data-flagship'))),['websites','portals']);
-  assert.equal(await page.locator('.ea-guide-card').count(),3);
+  assert.equal(await page.locator('.ea-guide-card').count(),3);assert.equal(await page.locator('[data-sample-site]').count(),3);assert.equal(await page.locator('.ea-slide-dots button').count(),6);
   assert.equal(await page.locator('.ea-suboption').count(),22);assert.equal(await page.locator('.ea-suboption[data-available="inquiry"]').count(),2);
   assert.deepEqual(await page.locator('.ea-ranked-product').evaluateAll(es=>es.slice(0,4).map(e=>e.getAttribute('data-offering'))),['websites','portals','customer-acquisition','automation']);
   assert.equal(await page.locator('.ea-legal-footer nav a').count(),6);
@@ -72,10 +72,10 @@ try{
   const hero=await page.locator('.ea-hero .ea-free-cta').boundingBox();assert.ok(hero&&hero.y>=0&&hero.y+hero.height<=viewport.height,name+' free QR action not in first screen');
   const imageUrls=await page.locator('img[src^="/"]:not([src="/ea-logo.png"])').evaluateAll(es=>es.map(e=>e.getAttribute('src')));assert.equal(new Set(imageUrls).size,imageUrls.length,'duplicate local homepage image');
   await page.screenshot({path:out+'/'+name+'-home.png',fullPage:true,animations:'disabled'});
-  const dp=await context.newPage();assert.equal((await dp.goto(origin+'/ea-storefront/product/websites',{waitUntil:'networkidle'}))?.status(),200);assert.equal(await dp.locator('.ea-live-demo').count(),1);await dp.close();
+  const dp=await context.newPage();assert.equal((await dp.goto(origin+'/ea-storefront/product/websites',{waitUntil:'networkidle'}))?.status(),200);assert.equal(await dp.locator('[data-sample-site]').count(),3);assert.deepEqual(await dp.locator('[data-sample-site]').evaluateAll(es=>es.map(e=>e.getAttribute('data-sample-site'))),['shop','consultant','trainer']);await layout(dp,name+' website portfolio');await dp.screenshot({path:out+'/'+name+'-website-portfolio.png',fullPage:true,animations:'disabled'});await dp.close();
   const pp=await context.newPage();assert.equal((await pp.goto(origin+'/ea-storefront/portals',{waitUntil:'networkidle'}))?.status(),200);await layout(pp,name+' portal product');assert.equal(await pp.locator('.ea-connected-demo').count(),1);assert.equal(await pp.locator('a[href*="offering=portals"]').count(),0);await pp.close();
   for(const g of ['start','attract','simplify','career','celebrate']){const gp=await context.newPage();assert.equal((await gp.goto(origin+'/ea-storefront/solutions/'+g,{waitUntil:'networkidle'}))?.status(),200);await layout(gp,name+' '+g+' path');await gp.close();}
-  const shop=await context.newPage();assert.equal((await shop.goto(origin+'/ea-storefront/experience/website/shop'))?.status(),200);await shop.locator('.ea-live-item-info button').first().click();await shop.locator('.ea-demo-review').click();await shop.getByRole('button',{name:'Confirm sample order'}).click();assert.match(await shop.locator('.ea-live-confirm [role=status]').innerText(),/No real order/);await layout(shop,name+' sample shop');await shop.close();
+  const shop=await context.newPage();assert.equal((await shop.goto(origin+'/ea-storefront/experience/website/shop'))?.status(),200);await shop.locator('.ea-live-item-info button').first().click();await shop.locator('.ea-demo-review').click();await shop.getByRole('button',{name:'Confirm sample order'}).click();assert.match(await shop.locator('.ea-live-confirm [role=status]').innerText(),/No real order/);await layout(shop,name+' sample shop');await shop.screenshot({path:out+'/'+name+'-shop.png',fullPage:true,animations:'disabled'});await shop.close();for(const scenario of ['consultant','trainer']){const example=await context.newPage();assert.equal((await example.goto(origin+'/ea-storefront/experience/website/'+scenario,{waitUntil:'networkidle'}))?.status(),200);await layout(example,name+' '+scenario+' site');await example.screenshot({path:out+'/'+name+'-'+scenario+'.png',fullPage:true,animations:'disabled'});await example.close();}
   const card=await context.newPage();assert.equal((await card.goto(origin+'/ea-storefront/experience/card/digital-card-2'))?.status(),200);await card.locator('.ea-card-phone').waitFor();assert.match(await card.locator('.ea-card-phone').innerText(),/Taylor Brooks/);await layout(card,name+' sample card');await card.close();
   await page.locator('#free-qr .ea-free-cta').click();await page.waitForURL('**/contact?offering=qr&goal=attract');
   const message=page.locator('textarea[name="message"]');assert.match(await message.inputValue(),/My goal: Attract more customers/);
