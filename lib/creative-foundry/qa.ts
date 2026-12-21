@@ -1,6 +1,6 @@
 import type { CreativeQAScore, CreativeQAResult, CreativeSpecification } from "./types";
 
-export const DEFAULT_CREATIVE_QA_THRESHOLD = 8.5;
+export const DEFAULT_CREATIVE_QA_THRESHOLD = 9;
 
 const WEIGHTS: Record<keyof Omit<CreativeQAScore, "overall">, number> = {
   strategyRelevance: 0.2,
@@ -41,6 +41,9 @@ export function evaluateCreativeQA(
   threshold = DEFAULT_CREATIVE_QA_THRESHOLD,
 ): CreativeQAResult {
   const violations = runMechanicalCreativeQA(spec);
+  const invalidScores = (Object.keys(WEIGHTS) as Array<keyof typeof WEIGHTS>).some((key) => !Number.isFinite(dimensions[key]) || dimensions[key] < 0 || dimensions[key] > 10);
+  if (invalidScores) violations.push("invalid-quality-score");
+  threshold = Number.isFinite(threshold) ? Math.max(DEFAULT_CREATIVE_QA_THRESHOLD, threshold) : DEFAULT_CREATIVE_QA_THRESHOLD;
   const overall = calculateCreativeOverall(dimensions);
   const score: CreativeQAScore = { ...dimensions, overall };
 
