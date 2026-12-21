@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {BRICKS_INQUIRY_BRANCH, bricksInquiryPreview, inquiryOfferingAllowed, inquiryCopy} from '../lib/ea-storefront/inquiry-scope.ts';
+const catalog=JSON.parse(readFileSync('config/ea-storefront-catalog.json','utf8')) as {products:{slug:string}[]};
+assert.deepEqual(catalog.products.map(p=>p.slug).filter(inquiryOfferingAllowed).sort(),['qr','websites']);
+for(const slug of [undefined,null,'','QR','digital-card','__proto__','constructor',['qr']]) assert.equal(inquiryOfferingAllowed(slug),false);
+assert.equal(bricksInquiryPreview({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:BRICKS_INQUIRY_BRANCH}),true);
+assert.equal(bricksInquiryPreview({VERCEL_ENV:'preview',VERCEL_TARGET_ENV:'production',VERCEL_GIT_COMMIT_REF:BRICKS_INQUIRY_BRANCH}),false);
+assert.equal(bricksInquiryPreview({VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:BRICKS_INQUIRY_BRANCH}),false);
+assert.equal(bricksInquiryPreview({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'main'}),false);
+assert.match(inquiryCopy('qr').delivery,/confirmed before any order/);
+assert.match(inquiryCopy('websites').delivery,/confirmed before any order/);
+console.log('PASS Bricks inquiry policy: exact two offerings, malformed/other slugs denied, Preview branch isolation and non-promissory delivery copy');

@@ -1,5 +1,7 @@
 import { getStorefrontProduct } from '@/lib/ea-storefront/catalog';
 import { marketingEnabled } from '@/lib/ea-storefront/marketing';
+import { inquiryOfferingAllowed } from '@/lib/ea-storefront/inquiry-scope';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import ContactForm from './ContactForm';
 import { buildStudioPlan } from '@/lib/studio/production';
@@ -13,7 +15,8 @@ export const metadata = {
 export default async function ContactPage({searchParams}:{searchParams:Promise<{offering?:string}>}) {
   const slug = (await searchParams).offering;
   const marketing = await marketingEnabled();
-  const product = typeof slug === 'string' && marketing ? getStorefrontProduct(slug) : null;
+  if (marketing && slug !== undefined && !inquiryOfferingAllowed(slug)) notFound();
+  const product = marketing && inquiryOfferingAllowed(slug) ? getStorefrontProduct(slug) : null;
   if (marketing) {
     // Draft composition: existing approved storefront assets and Studio plan.
     // READY_TO_RENDER is not approval or independent premium certification.
@@ -27,7 +30,7 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
       requestedDirection:'luxury-editorial',
       audience:'People and business owners exploring EA offerings',
       referenceSignals:['Approved EA storefront: bright canvas, blue action color, documentary outcome imagery','Editorial hierarchy and intimate relationship-first invitation'],
-      facts:['22 storefront offerings','Contact inquiries are sent to EA for follow-up'],
+      facts:['QR and website services inquiries','Contact inquiries are sent to EA for follow-up'],
       assets,
       outputs:['desktop','mobile'],
       nonNegotiables:['Preserve inquiry form and offering context','No checkout','Do not collect sensitive data'],

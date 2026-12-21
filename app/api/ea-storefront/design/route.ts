@@ -1,3 +1,4 @@
+import { bricksInquiryPreview } from '@/lib/ea-storefront/inquiry-scope';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -5,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  if (process.env.VERCEL_ENV === 'production') {
+  if (bricksInquiryPreview() || process.env.VERCEL_ENV === 'production') {
     return new Response('Not found', { status: 404 });
   }
 

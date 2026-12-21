@@ -1,3 +1,4 @@
+import { bricksInquiryPreview } from '@/lib/ea-storefront/inquiry-scope';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getStorefrontFamilies } from '@/lib/ea-storefront/catalog';
@@ -9,7 +10,7 @@ export default async function FamilyPage({
 }: {
   params: Promise<{id:string}>
 }) {
-  if (process.env.VERCEL_ENV === 'production') notFound();
+  if (bricksInquiryPreview() || process.env.VERCEL_ENV === 'production') notFound();
 
   const { id } = await params;
   const family = getStorefrontFamilies().find(f => f.id === id);
