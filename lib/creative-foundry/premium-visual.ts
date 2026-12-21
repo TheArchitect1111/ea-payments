@@ -115,7 +115,7 @@ export function evaluatePremiumVisual(input: Omit<PremiumVisualScore, 'overall'>
   threshold = Number.isFinite(threshold) ? Math.max(9, threshold) : 9;
   const required: Array<keyof Omit<PremiumVisualScore, 'overall'>> = ['conceptStrength', 'originality', 'brandSpecificity', 'visualImpact', 'composition', 'typography', 'realism', 'platformFit', 'technicalQuality', 'payForIt'];
   const invalidScores = required.some((key) => !Number.isFinite(input[key]) || input[key] < 0 || input[key] > 10);
-  const clean = Object.fromEntries(Object.entries(input).map(([key, value]) => [key, clamp(value)])) as Omit<PremiumVisualScore, 'overall'>;
+  const clean = Object.fromEntries(required.map((key) => [key, clamp(input[key])])) as Omit<PremiumVisualScore, 'overall'>;
   const overall = average(Object.values(clean));
   const score: PremiumVisualScore = { ...clean, overall };
   const violations: string[] = [];
