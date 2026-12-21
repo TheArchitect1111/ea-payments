@@ -23,3 +23,9 @@ for(const path of ['app/ea-storefront/product/[slug]/sandbox/page.tsx','app/api/
 console.log('PASS website-only isolation: 22 catalog mappings, two inquiry offerings, exact branch and host/flag boundaries, no commerce or generation routes');
 
 for(const slug of catalog)assert.ok(existsSync('public/ea-outcomes/'+slug+'.jpg'),slug);
+
+import {samplesFor} from '../lib/ea-storefront/experience-samples';
+import {contrastInk,emptyBrand} from '../lib/ea-storefront/preview-brand';
+for(const slug of catalog){const s=samplesFor(slug);assert.ok(s.length>=3&&s.length<=5,slug);assert.equal(new Set(s.map(x=>x.id)).size,s.length);for(const x of s)assert.ok(x.parts.length>=2&&existsSync('public/ea-outcomes/'+x.image+'.jpg'));}
+assert.equal(contrastInk('#ffffff'),'#000000');assert.equal(contrastInk('#000000'),'#ffffff');assert.equal(emptyBrand.logoPng,'');assert.equal(samplesFor('unknown').length,0);
+console.log('PASS experience catalog coverage: '+catalog.reduce((n,s)=>n+samplesFor(s).length,0)+' sample concepts across 22 offerings; local brand projection, unchanged purchase boundaries');
