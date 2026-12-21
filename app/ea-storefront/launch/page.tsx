@@ -1,4 +1,6 @@
+import CustomerJourney from './CustomerJourney';
 import { marketingEnabled } from '@/lib/ea-storefront/marketing';
+import { inquiryOfferingAllowed, inquiryCopy } from '@/lib/ea-storefront/inquiry-scope';
 import alt from '@/config/ea-storefront-image-alt.json';
 import { notFound } from 'next/navigation';
 import { getStorefrontFamilies, getStorefrontProducts } from '@/lib/ea-storefront/catalog';
@@ -27,8 +29,9 @@ export default async function LaunchPreview() {
   const marketing = await marketingEnabled();
   if (!marketing && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production' ||
       process.env.VERCEL_GIT_COMMIT_REF !== BRANCH)) notFound();
-  const families = getStorefrontFamilies();
-  const products = getStorefrontProducts();
+  if (marketing) return <CustomerJourney />;
+  const products = getStorefrontProducts().filter(p => !marketing || inquiryOfferingAllowed(p.slug));
+  const families = getStorefrontFamilies().filter(f => products.some(p => p.cats[0] === f.id));
   const images: Record<string,string> = alt;
   return (
     <main className="ea-public-launch">
@@ -93,9 +96,9 @@ export default async function LaunchPreview() {
             <div className="label">Live YOUR Life™</div>
             <h1 id="storefront-title">Build your dreams.<span>Live your life.</span></h1>
             <p className="lead">Reclaim time. Reduce costs. Maximize output. Fuel growth.</p>
-            <p className="lead">Build your business, advance your career, simplify your work and celebrate your life. Explore 22 digital offerings designed around what matters to you.</p>
+            <p className="lead">Build your business, advance your career, simplify your work and celebrate your life. {marketing ? 'Explore QR codes and website services. Ask us about availability.' : 'Explore 22 digital offerings designed around what matters to you.'}</p>
             <a className="cta" href="#offerings">Explore our solutions</a>
-            <p className="small">Introductory prices in USD. Contact us to confirm scope and availability before ordering.</p>
+            <p className="small">{marketing ? 'Inquiries only. No checkout or automatic delivery.' : 'Introductory prices in USD. Contact us to confirm scope and availability before ordering.'}</p>
           </div>
           <div className="hero-visual">
             <img src="/client-experience/welcome-possibility-strip.png" alt="People from different backgrounds pursuing work, wellness and creative interests" fetchPriority="high" />
@@ -115,16 +118,16 @@ export default async function LaunchPreview() {
                 <article className="tile" key={p.slug} id={p.slug}>
                   <img src={'/ea-outcomes/'+p.slug+'.jpg'} alt={images[p.slug]} width={640} height={400} loading="lazy" />
                   <div className="tilebody">
-                    <h3>{p.title}</h3><p>{p.desc}</p>
-                    <p className="price">{priceLabel(p)}</p>
+                    <h3>{p.title}</h3><p>{marketing && inquiryOfferingAllowed(p.slug) ? inquiryCopy(p.slug).desc : p.desc}</p>
+                    <p className="price">{marketing ? 'Ask about availability' : priceLabel(p)}</p>
                     <details>
                       <summary>What you receive</summary>
-                      <ul>{p.includes.map(item => <li key={item}>{item}</li>)}</ul>
-                      <p>{p.delivery}</p>
+                      <ul>{(marketing && inquiryOfferingAllowed(p.slug) ? inquiryCopy(p.slug).includes : p.includes).map(item => <li key={item}>{item}</li>)}</ul>
+                      <p>{marketing && inquiryOfferingAllowed(p.slug) ? inquiryCopy(p.slug).delivery : p.delivery}</p>
                       <p className="small">Designed for: {p.who}.</p>
                     </details>
                     <a className="cta" href={'/ea-storefront/product/'+p.slug} aria-label={(p.slug === 'qr' && !marketing ? 'Create your QR code' : 'Explore') + ': ' + p.title}>{p.slug === 'qr' && !marketing ? 'Create your QR code' : 'Explore'}</a>
-                    <p className="small">{p.slug==='qr' ? 'Static QR code with PNG and SVG downloads.' : 'Review the details and discuss your goals with us.'}</p>
+                    <p className="small">{p.slug==='qr' && !marketing ? 'Static QR code with PNG and SVG downloads.' : 'Review the details and discuss your goals with us.'}</p>
                     <a className="secondary" href={marketing ? '/contact?offering='+p.slug : inquiry(p.title)} aria-label={'Ask a question about '+p.title}>Ask a question</a>
                   </div>
                 </article>
@@ -135,7 +138,7 @@ export default async function LaunchPreview() {
       </div>
       <footer><div className="wrap"><h2>Start with what matters to you.</h2>
         <p>Not sure which offering fits? Tell us what you want to accomplish.</p>
-        <a className="cta" href={inquiry('finding the right EA solution')}>Draft a general inquiry</a>
+        <a className="cta" href={marketing ? '/contact' : inquiry('finding the right EA solution')}>{marketing ? 'Tell us what you need' : 'Draft a general inquiry'}</a>
         <p className="small">© Efficiency Architects · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/support">Support</a> · <a href={inquiry('general support')}>{SUPPORT_EMAIL}</a></p>
       </div></footer>
     </main>

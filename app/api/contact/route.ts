@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sendInternalNotification } from '@/lib/email';
+import { marketingEnabled } from '@/lib/ea-storefront/marketing';
+import { resolveInquiryOffering } from '@/lib/ea-storefront/inquiry-scope';
 
 export async function POST(request: Request) {
   try {
@@ -9,7 +11,12 @@ export async function POST(request: Request) {
       organization?: string;
       message?: string;
       intent?: string;
+      offering?: unknown;
     };
+
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({error:'Invalid request.'},{status:400});
+    const attribution = resolveInquiryOffering(body.offering, body.offering !== undefined && await marketingEnabled());
+    if (!attribution.ok) return NextResponse.json({error:'Offering not available.'},{status:404});
 
     const name = String(body.name ?? '').trim();
     const email = String(body.email ?? '').trim();
@@ -34,6 +41,7 @@ export async function POST(request: Request) {
         `Email: ${email}`,
         `Organization: ${organization || 'Not provided'}`,
         `Intent: ${intent}`,
+        ...(attribution.offering ? [`Offering: ${attribution.offering}`] : []),
         '',
         message,
       ].join('\n'),

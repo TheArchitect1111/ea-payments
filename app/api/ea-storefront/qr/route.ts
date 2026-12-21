@@ -1,3 +1,4 @@
+import { bricksInquiryPreview } from '@/lib/ea-storefront/inquiry-scope';
 import { NextRequest } from 'next/server';
 import {
   renderConnectQrPng,
@@ -7,7 +8,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET(req:NextRequest) {
-  if (process.env.VERCEL_ENV === 'production')
+  if (bricksInquiryPreview() || process.env.VERCEL_ENV === 'production')
     return new Response('Not found',{status:404});
 
   const raw = req.nextUrl.searchParams.get('url') || '';

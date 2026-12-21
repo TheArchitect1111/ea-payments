@@ -1,4 +1,6 @@
+import { CustomerSolutionDetail } from '../../launch/CustomerJourney';
 import { marketingEnabled } from '@/lib/ea-storefront/marketing';
+import { inquiryOfferingAllowed, inquiryCopy } from '@/lib/ea-storefront/inquiry-scope';
 import { intakeRequirements } from '@/lib/ea-storefront/intake-requirements';
 import OfferingIntake from '../OfferingIntake';
 import GuidedIntakeDraft from '../GuidedIntakeDraft';
@@ -18,10 +20,13 @@ export default async function ProductPage({
   if (!marketing && process.env.VERCEL_ENV === 'production') notFound();
 
   const { slug } = await params;
+  if (marketing && !inquiryOfferingAllowed(slug)) notFound();
+  if (marketing && inquiryOfferingAllowed(slug)) return <CustomerSolutionDetail offering={slug}/>;
   const product = getStorefrontProduct(slug);
 
   if (!product) notFound();
   const brief = intakeRequirements(slug);
+  const copy = marketing && inquiryOfferingAllowed(slug) ? inquiryCopy(slug) : product;
   const browse = marketing || process.env.VERCEL_GIT_COMMIT_REF==='ea/public-storefront-launch-preview-20261217';
 
   return (
@@ -35,20 +40,20 @@ export default async function ProductPage({
         <Link href={browse ? '/ea-storefront/launch#offerings' : '/ea-storefront'}>Explore all offerings</Link>
       </header>
       <h1>{product.title}</h1>
-      <p>{product.desc}</p>
-      <p>{product.approvedPrice?.mode==='fixed' ? '$'+product.price+' USD' : product.price}</p>
+      <p>{copy.desc}</p>
+      <p>{marketing ? 'Ask about availability' : product.approvedPrice?.mode==='fixed' ? '$'+product.price+' USD' : product.price}</p>
       <h2>Who it is for</h2>
       <p>{product.who}</p>
       <h2>What is included</h2>
       <ul>
-        {product.includes.map(item => <li key={item}>{item}</li>)}
+        {copy.includes.map(item => <li key={item}>{item}</li>)}
       </ul>
       <h2>What we need from you</h2>
       <ul>
         {product.inputs.map(item => <li key={item}>{item}</li>)}
       </ul>
       <h2>What you receive</h2>
-      <p>{product.delivery}</p>
+      <p>{copy.delivery}</p>
       {marketing ? <section>
         {brief && <details><summary>Prepare for your consultation</summary>
           <ul>{brief.questions.map(q=><li key={q}>{q}</li>)}</ul>
