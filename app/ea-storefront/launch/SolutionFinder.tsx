@@ -11,7 +11,7 @@ export default function SolutionFinder(){
  useEffect(()=>{
   if(!selection)return;
   result.current?.focus({preventScroll:true});
-  result.current?.scrollIntoView({block:'start',behavior:'instant'});
+  result.current?.closest('#ea-recommendation')?.scrollIntoView({block:'start',behavior:'instant'});
  },[selection]);
  const choose=(id:GoalId)=>{setSource('goal');setText('');setSelection(recommendGoal(id));};
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setSource('text');setSelection(recommendSituation(text));};

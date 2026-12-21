@@ -58,6 +58,7 @@ try{
   await page.getByRole('button',{name:/Attract more customers/}).click();
   await page.locator('#ea-recommendation h3').waitFor();
   const focused=await visible(page,'#ea-recommendation h3');assert.ok(focused.focused,'recommendation must receive focus');
+  await visible(page,'#ea-recommendation .ea-eyebrow'); // preserve the complete category label, not only the heading
   assert.match(await page.locator('#ea-recommendation').innerText(),/website/i);
   await page.screenshot({path:out+'/'+name+'-recommendation.png',animations:'disabled'});
   await page.getByRole('button',{name:'Change my goal'}).click();

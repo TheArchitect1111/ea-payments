@@ -96,3 +96,5 @@
  .ea-journey .ea-story-next{flex-direction:column;align-items:stretch;padding:18px;gap:12px}
  .ea-journey .ea-header{flex-wrap:wrap}
 }
+
+.ea-journey .ea-recommendation{scroll-margin-top:12px}
