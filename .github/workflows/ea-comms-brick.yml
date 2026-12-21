@@ -23,3 +23,16 @@ jobs:
         run: |
           ! grep -Ein 'tarris|golf|gala' src/chassis/ea-comms-brick/index.ts src/chassis/ea-comms-brick/sendTemplate.ts src/chassis/ea-comms-brick/templates.ts
       - run: npm run build
+      - name: Install Chromium for isolated storefront UX checks
+        if: github.head_ref == 'ea/bricks-inquiry-release-20261221'
+        run: npx playwright install --with-deps chromium
+      - name: Verify real rendered storefront and inquiry handoff without delivery
+        if: github.head_ref == 'ea/bricks-inquiry-release-20261221'
+        run: node scripts/test-customer-journey-browser.mjs
+      - name: Retain storefront desktop and mobile render evidence
+        if: always() && github.head_ref == 'ea/bricks-inquiry-release-20261221'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ea-storefront-run2-browser
+          path: test-results/ea-storefront-run2/
+          if-no-files-found: ignore

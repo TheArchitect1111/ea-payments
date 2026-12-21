@@ -22,15 +22,17 @@ export function recommendGoal(value:unknown):{goal:GoalId|null;offering:InquiryO
 // and unsupported needs lead to discovery rather than an invented recommendation.
 export function recommendSituation(value:unknown):{goal:GoalId|null;offering:InquiryOffering|null}{
  if(typeof value!=='string'||value.length>180)return {goal:null,offering:null};
- const q=value.normalize('NFKC').toLowerCase().trim();
- if(!q||/\b(not|don't|do not|no need|without|isn't|can't decide)\b/.test(q))return {goal:null,offering:null};
- const qr=/\b(qr(?:\s+code)?s?|scan(?:ning)?|menu code|business card|networking|lose connections)\b/.test(q);
+ const q=value.normalize('NFKC').replace(/[’‘]/g,"'").toLowerCase().trim();
+ if(!q||/\b(not|don't|do not|no need|without|isn't|can't decide|never|instead of)\b/.test(q))return {goal:null,offering:null};
+ const qr=/\b(qr(?:\s+code)?s?|scan(?:ning)?|menu code|networking|lose connections|lose touch|stay connected)\b/.test(q);
+ const card=/\b(digital (?:business )?card|business card|vcard|contact card)\b/.test(q);
  const web=/\b(website|web site|web design|online presence|find my business|find me online)\b/.test(q);
  const start=/\b(start(?:ing)? (?:a|my|new) business|new business|business idea|launch(?:ing)? (?:a|my) business)\b/.test(q);
  const attract=/\b(more customers|attract customers|more inquiries|get noticed|grow my business)\b/.test(q);
  const simplify=/\b(automat\w*|repetitive|manual(?:ly)?|save time|simplify|too much work|portal)\b/.test(q);
  const career=/\b(career|job|resume|résumé|headshot|portfolio|employment|interview)\b/.test(q);
  const celebrate=/\b(celebrat\w*|wedding|birthday|invitation|memories|memory book|milestone|planner)\b/.test(q);
+ if(card&&!qr)return {goal:'attract',offering:null};
  if([qr,web,simplify,career,celebrate].filter(Boolean).length>1)return {goal:null,offering:null};
  if(qr)return {goal:'attract',offering:'qr'};
  if(web)return {goal:start?'start':'attract',offering:'websites'};

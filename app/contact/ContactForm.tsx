@@ -1,16 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { SUPPORT_EMAIL } from '@/lib/landing-visuals';
 
 export default function ContactForm({offering,initialMessage='',marketing=false}:{offering?:string;initialMessage?:string;marketing?:boolean}) {
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [error, setError] = useState('');
+  const submitting=useRef(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (status === 'sending') return;
+    if (submitting.current || status === 'sent') return;
+    submitting.current=true;
     setStatus('sending');
     setError('');
 
@@ -40,6 +42,8 @@ export default function ContactForm({offering,initialMessage='',marketing=false}
     } catch {
       setStatus('error');
       setError('Unable to send your message. Please email us directly.');
+    } finally {
+      submitting.current=false;
     }
   }
 
@@ -56,17 +60,17 @@ export default function ContactForm({offering,initialMessage='',marketing=false}
     <form className="pl-contact-form" onSubmit={onSubmit}>
       <label>
         Name
-        <input name="name" type="text" required autoComplete="name" />
+        <input name="name" type="text" required autoComplete="name" maxLength={160} />
       </label>
       <label>
         Email
-        <input name="email" type="email" required autoComplete="email" />
+        <input name="email" type="email" required autoComplete="email" maxLength={254} />
       </label>
       <label>
-        Organization
-        <input name="organization" type="text" autoComplete="organization" />
+        Organization (optional)
+        <input name="organization" type="text" autoComplete="organization" maxLength={200} />
       </label>
-      <label>
+      {marketing?<input type="hidden" name="intent" value={offering?'general':'discovery'}/>:<label>
         How can we help?
         <select name="intent" defaultValue={offering ? 'general' : 'discovery'}>
           <option value="discovery">Book a discovery conversation</option>
@@ -74,14 +78,14 @@ export default function ContactForm({offering,initialMessage='',marketing=false}
           <option value="partnership">Explore a partnership</option>
           <option value="general">General question</option>
         </select>
-      </label>
+      </label>}
       <label>
-        Message
+        {marketing?'What would you like to accomplish?':'Message'}
         <textarea name="message" rows={5} required maxLength={3500} defaultValue={initialMessage} />
       </label>
       {error ? <p className="pl-contact-error" role="alert">{error}</p> : null}
       <button type="submit" className="pl-cta-solid pl-cta-solid-block" disabled={status === 'sending'}>
-        {status === 'sending' ? 'Sending…' : 'Send message'}
+        {status === 'sending' ? 'Sending…' : marketing?'Start a conversation':'Send message'}
       </button>
       <p className="pl-contact-alt">
         <Link href="/legal/privacy">Privacy policy</Link> · Prefer email?{' '}

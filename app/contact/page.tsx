@@ -23,9 +23,10 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
   if (marketing) {
     // Draft composition: existing approved storefront assets and Studio plan.
     // READY_TO_RENDER is not approval or independent premium certification.
+    const imageSlug=product?.slug==='websites'?'websites':'qr';
     const assets = [
       {id:'ea-logo',kind:'logo' as const,url:'/ea-logo.png',label:'Efficiency Architects',approved:true},
-      {id:'ea-connection',kind:'photo' as const,url:'/ea-outcomes/qr.jpg',label:'Illustrative business professionals connecting in a modern workspace',approved:true},
+      {id:'ea-connection',kind:'photo' as const,url:'/ea-outcomes/'+imageSlug+'.jpg',label: imageSlug==='websites'?'Illustrative business owner using a responsive website':'Illustrative business professionals connecting in a modern workspace',approved:true},
     ];
     const plan = buildStudioPlan({
       title:'EA relationship-first contact experience',
@@ -85,7 +86,7 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
           <Link href="/ea-storefront/launch" className="studio-brand" aria-label="Efficiency Architects storefront">
             <img src={assets[0].url} alt="" width={56} height={56}/><span>Efficiency Architects</span>
           </Link>
-          <Link className="studio-back" href={product?'/ea-storefront/product/'+product.slug:'/ea-storefront/launch#offerings'}>Explore offerings</Link>
+          <Link className="studio-back" href="/ea-storefront/launch#find-my-solution">Change my goal</Link>
         </header>
         <div className="studio-wrap studio-layout">
           <section className="studio-intro">
@@ -105,8 +106,8 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<{
           </section>
           <section className="studio-form" aria-labelledby="studio-form-title">
             <h2 id="studio-form-title">Start a conversation</h2>
-            <p className="studio-note">Share a little about your goals. Please leave out sensitive information and private files.</p>
-            <ContactForm key={product?.slug} offering={product?.slug} initialMessage={context.message} marketing/>
+            <p className="studio-note">Share a little about your goals. We will discuss scope and pricing before any commitment. Please leave out sensitive information and private files.</p>
+            <ContactForm key={product?.slug+'|'+context.message} offering={product?.slug} initialMessage={context.message} marketing/>
           </section>
         </div>
       </main>
