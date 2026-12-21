@@ -63,15 +63,26 @@ try{
   assert.equal(await page.locator('.ea-suboption[data-available="concept"] a').count(),0);
   for(let i=0;i<5;i++)await categories.nth(i).locator('summary').click();
   assert.match(await page.locator('#pricing').innerText(),/not activated for ordering/);
-  const gallery=page.locator('#experience-gallery');await gallery.locator('.ea-brand-editor summary').click();await gallery.getByLabel('Business or personal name').fill('Synthetic Brand');
+  const gallery=page.locator('#experience-gallery');assert.equal(await gallery.locator('select').count(),0);
+  const allChoices=new Set();for(const family of ['Start my business','Attract more customers','Simplify my work','Advance my career','Celebrate and create']){await gallery.locator('.ea-gallery-families').getByRole('button',{name:family,exact:true}).click();for(const value of await gallery.locator('.ea-gallery-choice').evaluateAll(es=>es.map(e=>e.getAttribute('data-offering'))))allChoices.add(value);}
+  assert.equal(allChoices.size,22);
+  await gallery.locator('.ea-gallery-families').getByRole('button',{name:'Attract more customers',exact:true}).click();
+  const choose=slug=>gallery.locator('.ea-gallery-choice[data-offering="'+slug+'"]').click();
+  await choose('websites');await gallery.locator('.ea-brand-editor summary').click();await gallery.getByLabel('Business or personal name').fill('Synthetic Brand');
   const logo=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#173b67';x.fillRect(0,0,64,64);x.fillStyle='#fff';x.fillRect(20,20,24,24);return c.toDataURL('image/png').split(',')[1];}),'base64');
   await gallery.getByLabel('Logo (PNG, JPEG, WebP)').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:logo});
   await gallery.locator('.ea-sample-logo').waitFor();assert.match(await gallery.locator('.ea-sample-top').innerText(),/Synthetic Brand/);
-  const select=gallery.locator('.ea-gallery-select select');assert.equal(await select.locator('option').count(),22);
-  await select.selectOption('qr');await gallery.locator('.ea-branded-qr img[data-branded="true"]').waitFor();assert.match(await gallery.locator('.ea-sample-top').innerText(),/Synthetic Brand/);
-  await select.selectOption('automation');await gallery.locator('.ea-demo-task input').first().check();assert.match(await gallery.locator('.ea-demo-progress').innerText(),/1 of 3/);
-  await select.selectOption('digital-card');assert.match(await gallery.locator('.ea-sample-top').innerText(),/Synthetic Brand/);await gallery.getByRole('button',{name:'Reset sample brand'}).click();assert.doesNotMatch(await gallery.locator('.ea-sample-top').innerText(),/Synthetic Brand/);
-  await select.selectOption('websites');await gallery.locator('.ea-brand-editor summary').click();
+  await choose('qr');await gallery.locator('.ea-branded-qr img[data-branded="true"]').waitFor();assert.match(await gallery.locator('.ea-sample-top').innerText(),/Synthetic Brand/);
+  await choose('digital-card');assert.match(await gallery.locator('.ea-card-phone').innerText(),/Synthetic Brand/);
+  await gallery.locator('.ea-card-phone').getByRole('button',{name:'Call',exact:true}).click();assert.match(await gallery.locator('.ea-card-feedback').innerText(),/No real communication/);
+  const downloadPromise=page.waitForEvent('download');await gallery.getByRole('button',{name:'Save contact',exact:true}).click();const download=await downloadPromise;assert.equal(download.suggestedFilename(),'ea-sample-contact.vcf');
+  await gallery.getByRole('button',{name:'Show QR code',exact:true}).click();await gallery.locator('.ea-card-phone .ea-branded-qr img[data-branded="true"]').waitFor();
+  await gallery.getByRole('button',{name:'Hide QR code',exact:true}).click();
+  await gallery.getByRole('button',{name:'Reset sample brand'}).click();assert.doesNotMatch(await gallery.locator('.ea-card-phone').innerText(),/Synthetic Brand/);
+  await gallery.locator('.ea-card-thumbnail').nth(1).click();assert.match(await gallery.locator('.ea-card-phone').innerText(),/Taylor Brooks/);
+  await gallery.locator('.ea-card-phone').screenshot({path:out+'/'+name+'-digital-card.png',animations:'disabled'});
+  await gallery.locator('.ea-gallery-families').getByRole('button',{name:'Simplify my work',exact:true}).click();assert.equal(await gallery.locator('.ea-stack-reference').count(),1);assert.equal(await gallery.locator('.ea-sample-canvas').count(),0);
+  await gallery.locator('.ea-gallery-families').getByRole('button',{name:'Attract more customers',exact:true}).click();await choose('websites');if(await gallery.locator('.ea-brand-editor').getAttribute('open')!==null)await gallery.locator('.ea-brand-editor summary').click();
   await page.evaluate(()=>window.scrollTo(0,0));
   assert.equal(await page.locator('.ea-header-bar').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
   assert.equal(await page.locator('.ea-header-bar .ea-nav a').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
@@ -88,12 +99,12 @@ try{
    assert.equal(await goalPage.locator('h1').innerText(),headline);assert.equal(await goalPage.locator('main').getAttribute('data-goal'),g);
    const backgrounds={start:'rgb(250, 248, 243)',attract:'rgb(237, 244, 251)',simplify:'rgb(237, 243, 241)',career:'rgb(241, 244, 248)',celebrate:'rgb(255, 244, 238)'};assert.equal(await goalPage.locator('.ea-path-hero').evaluate(e=>getComputedStyle(e).backgroundColor),backgrounds[g]);
    assert.ok(await goalPage.locator('.ea-path-hero img').evaluate(i=>i.complete&&i.naturalWidth>0));
-   assert.equal(await goalPage.locator('.ea-gallery-select select').inputValue(),initial);
-   const options=await goalPage.locator('.ea-gallery-select select option').evaluateAll(es=>es.map(e=>e.value));assert.ok(options.length>=2&&options.length<22);
+   assert.equal(await goalPage.locator('.ea-gallery-featured').getAttribute('data-selected-offering'),initial);
+   const options=await goalPage.locator('.ea-gallery-choice').evaluateAll(es=>es.map(e=>e.getAttribute('data-offering')));assert.ok(options.length>=2&&options.length<22);
    if(['simplify','career','celebrate'].includes(g))assert.equal(await goalPage.locator('a[href*="offering="]').count(),0);
    await layout(goalPage,name+' '+g+' path');await goalPage.screenshot({path:out+'/'+name+'-'+g+'-path.png',fullPage:true,animations:'disabled'});
    const detail=goalPage.locator('.ea-path-feature-link').last();const target=await detail.getAttribute('href');await detail.click();await goalPage.waitForURL(url=>url.pathname.endsWith('/'+g)&&url.hash==='#experience-gallery');
-   assert.equal(await goalPage.locator('.ea-gallery-select select').inputValue(),new URL(target,origin).searchParams.get('example'));
+   assert.equal(await goalPage.locator('.ea-gallery-featured').getAttribute('data-selected-offering'),new URL(target,origin).searchParams.get('example'));
    assert.deepEqual(goalErrors,[],g+' browser errors');await goalPage.close();
   }
   pass(name+' five distinct goal paths and relevant example selection');
@@ -149,6 +160,8 @@ try{
  }
  assert.equal((await fetch(origin+'/ea-storefront/demo/unknown')).status,404);
  assert.equal((await fetch(origin+'/ea-storefront/solutions/unknown')).status,404);
+ for(const id of ['digital-card-1','digital-card-2','digital-card-3'])assert.equal((await fetch(origin+'/ea-storefront/experience/card/'+id)).status,200);
+ assert.equal((await fetch(origin+'/ea-storefront/experience/card/unknown')).status,404);
  pass('unavailable routes and self-service denied');
  writeFileSync(out+'/results.json',JSON.stringify({scope:'local compiled app; loopback only; mocked contact; no hosted acceptance or provider receipt',commit:process.env.GITHUB_SHA,checks},null,2));
  console.log('RUN2_BROWSER_COMPLETE '+checks.length+' checks; no live delivery');

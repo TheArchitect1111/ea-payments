@@ -8,3 +8,5 @@ export function samplesFor(slug:string):Sample[]{
  return (raw[slug]||[]).map((r,i)=>({id:slug+'-'+(i+1),label:r[0],brand:r[1],industry:r[2],headline:r[3],subline:r[4],parts:r[5].split(' · '),image:slug,accent:palettes[i],mode:modes[slug]||'artifact'}));
 }
 export function websiteSampleHref(id:string){return '/ea-storefront/experience/website/'+id;}
+
+export function cardSampleHref(id:string){return '/ea-storefront/experience/card/'+id;}

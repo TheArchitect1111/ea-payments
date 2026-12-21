@@ -316,3 +316,78 @@
  .ea-journey .ea-path-feature-link>div{padding:17px}
 }
 @media(prefers-reduced-motion:reduce){.ea-journey .ea-goal-link{transition:none}}
+
+/* Stack First: compose the existing EA Premium Chassis primitives, outcome
+   imagery, Connect card layout and existing Device Preview frame treatment. */
+.ea-journey .ea-stack-gallery{background:var(--pc-cream-alt,#f8f6f2)}
+.ea-journey .ea-gallery-opening{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center;gap:var(--pc-space-8,32px);margin-bottom:24px}
+.ea-journey .ea-gallery-opening h2{color:var(--pc-navy,#1b2b4d);font-size:clamp(30px,4vw,48px);font-weight:700}
+.ea-journey .ea-gallery-opening img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:var(--ea-radius-sm,16px)}
+.ea-journey .ea-gallery-instruction{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:18px 0 12px}
+.ea-journey .ea-gallery-instruction strong{font-size:20px}
+.ea-journey .ea-gallery-instruction span{font-size:14px;color:#42566c}
+.ea-journey .ea-gallery-families{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.ea-journey .ea-gallery-families button[aria-pressed=true]{background:var(--pc-navy,#1b2b4d);color:white}
+.ea-journey .ea-gallery-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ea-journey .ea-gallery-choice{min-width:0;display:flex;flex-direction:column;text-align:left;padding:0;background:var(--pc-surface,#fff);border:1px solid var(--pc-border,#e5e7eb);border-radius:var(--ea-radius-sm,16px);overflow:hidden;color:var(--pc-ink,#171717);font:inherit;cursor:pointer}
+.ea-journey .ea-gallery-choice[aria-pressed=true]{outline:2px solid var(--pc-navy,#1b2b4d);outline-offset:1px;box-shadow:var(--ea-shadow)}
+.ea-journey .ea-gallery-choice img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.ea-journey .ea-gallery-choice>div{display:grid;gap:5px;padding:14px;flex:1}
+.ea-journey .ea-gallery-choice strong{font-size:17px;line-height:1.2}
+.ea-journey .ea-gallery-choice small{font-size:13px;color:#42566c;line-height:1.4}
+.ea-journey .ea-gallery-choice>div>span{font-size:13px;font-weight:700;color:#174e9c;align-self:end}
+.ea-journey .ea-gallery-featured{margin-top:28px;scroll-margin-top:14px;background:#fff;border:1px solid var(--pc-border,#e5e7eb);border-radius:var(--ea-radius-sm,16px);padding:24px}
+.ea-journey .ea-gallery-featured>h3{margin-bottom:8px}
+.ea-journey .ea-stack-scenario-picker{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));margin:12px 0 18px}
+.ea-journey .ea-stack-proof,.ea-journey .ea-stack-card-canvas{max-width:none;padding:0;border:0;border-radius:0;overflow:visible}
+.ea-journey .ea-card-experience,.ea-journey .ea-qr-showcase,.ea-journey .ea-stack-reference{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+.ea-journey .ea-card-phone{width:min(100%,340px);margin:auto;overflow:hidden;border:7px solid #172033;border-radius:32px;box-shadow:var(--ea-shadow-lg,0 20px 60px #1b2b4d1f)}
+.ea-journey .ea-card-device-top{background:#172033;height:19px;display:flex;justify-content:center;align-items:center}
+.ea-journey .ea-card-device-top span{display:block;width:65px;height:5px;border-radius:10px;background:#657083}
+.ea-journey .ea-card-cover{padding:23px 14px 20px;text-align:center}
+.ea-journey .ea-card-identity{display:grid;gap:5px;justify-items:center}
+.ea-journey .ea-card-identity h4{font-size:23px;line-height:1.2;margin:5px 0 0}
+.ea-journey .ea-card-identity p{font-size:13px;margin:0;overflow-wrap:anywhere}
+.ea-journey .ea-card-avatar,.ea-journey .ea-card-identity>img:not(.ea-card-secondary-logo){width:76px;height:76px;border-radius:50%;background:#fff;display:grid;place-items:center;color:#1b2b4d;font-size:26px;font-weight:700;object-fit:contain}
+.ea-journey .ea-card-secondary-logo{width:38px;height:38px;object-fit:contain;background:white;border-radius:6px}
+.ea-journey .ea-card-phone-body{display:grid;gap:10px;padding:15px;background:white}
+.ea-journey .ea-card-phone-body button,.ea-journey .ea-card-contact-actions a{min-height:44px;font:inherit;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border-radius:10px;text-decoration:none}
+.ea-journey .ea-card-save{border:0;width:100%}
+.ea-journey .ea-card-contact-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ea-journey .ea-card-contact-actions button,.ea-journey .ea-card-contact-actions a,.ea-journey .ea-card-qr-toggle{border:1px solid var(--pc-border,#d9e0e7);background:#f8f9fa;color:#1b2b4d}
+.ea-journey .ea-card-phone-body svg{width:17px;height:17px}
+.ea-journey .ea-card-feedback,.ea-journey .ea-card-phone-body .ea-muted{font-size:11px;margin:0;color:#42566c}
+.ea-journey .ea-card-feedback:empty{display:none}
+.ea-journey .ea-card-benefits ul{padding-left:20px;margin:10px 0 16px}
+.ea-journey .ea-card-benefits li{margin-bottom:6px}
+.ea-journey .ea-card-benefits .ea-text-link{padding-left:0}
+.ea-journey .ea-card-thumbnail{min-height:116px;padding:10px;display:grid;gap:4px;justify-items:center;text-align:center}
+.ea-journey .ea-card-thumbnail strong{font-size:13px;padding:0}
+.ea-journey .ea-card-thumbnail small{font-size:11px}
+.ea-journey .ea-card-thumb-avatar{display:grid;place-items:center;background:#fff;color:#1b2b4d;width:36px;height:36px;border-radius:50%;font-weight:700}
+.ea-journey .ea-card-thumb-icons{display:flex;gap:8px}
+.ea-journey .ea-card-thumb-icons svg{width:16px;height:16px}
+.ea-journey .ea-card-standalone{padding-block:24px;max-width:390px}
+.ea-journey .ea-card-standalone .ea-card-experience{display:block}
+.ea-journey .ea-card-route-title{font-size:24px;text-align:center}
+.ea-journey .ea-qr-poster{border-radius:var(--ea-radius-sm,16px);padding:14px;text-align:center;overflow:hidden}
+.ea-journey .ea-qr-context{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:12px}
+.ea-journey .ea-qr-poster h3{font-size:24px}
+.ea-journey .ea-qr-poster>small{display:block;margin-top:10px}
+.ea-journey .ea-stack-reference img{width:100%;height:auto;border-radius:var(--ea-radius-sm,16px)}
+.ea-journey .ea-gallery-next{display:flex;justify-content:space-between;gap:16px;align-items:center;padding-top:16px;border-top:1px solid var(--pc-border,#e5e7eb)}
+.ea-journey .ea-gallery-next p{margin:4px 0 0}
+@media(max-width:680px){
+ .ea-journey .ea-gallery-opening{grid-template-columns:1fr;gap:12px}
+ .ea-journey .ea-gallery-opening img{grid-row:1;max-height:150px}
+ .ea-journey .ea-gallery-choices{grid-template-columns:1fr;gap:9px}
+ .ea-journey .ea-gallery-choice{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:stretch}
+ .ea-journey .ea-gallery-choice img{height:100%;min-height:106px;aspect-ratio:auto;object-fit:cover}
+ .ea-journey .ea-gallery-choice>div{padding:10px;gap:4px}
+ .ea-journey .ea-gallery-choice strong{font-size:15px}
+ .ea-journey .ea-gallery-featured{padding:12px}
+ .ea-journey .ea-card-experience,.ea-journey .ea-qr-showcase,.ea-journey .ea-stack-reference{grid-template-columns:1fr;gap:18px}
+ .ea-journey .ea-stack-scenario-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ea-journey .ea-gallery-next{flex-direction:column;align-items:stretch}
+ .ea-journey .ea-card-benefits h3{font-size:25px}
+}

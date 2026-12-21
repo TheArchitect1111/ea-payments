@@ -9,6 +9,7 @@ import ServiceCategories from './ServiceCategories';
 import Pricing from './Pricing';
 import ExperienceGallery from './ExperienceGallery';
 import {BrandPreviewProvider} from './BrandPreview';
+import {samplesFor,cardSampleHref} from '@/lib/ea-storefront/experience-samples';
 import {qrExamples,sampleHref} from '@/lib/ea-storefront/demo-scenarios';
 import './customer-journey.css';
 export const journeyBrief={
@@ -32,7 +33,7 @@ export function getSampleUrls(){
  const host=process.env.VERCEL_URL;
  const origin=process.env.VERCEL_ENV==='production'?'https://efficiencyarchitects.online':process.env.VERCEL_ENV==='preview'&&host&&/^[a-z0-9-]+\.vercel\.app$/.test(host)?'https://'+host:null;
  if(!origin)return {};
- return Object.fromEntries(qrExamples.map(s=>[s.id,origin+sampleHref(s.id)]));
+ return Object.fromEntries([...qrExamples.map(s=>[s.id,origin+sampleHref(s.id)]),...samplesFor('digital-card').map(s=>[s.id,origin+cardSampleHref(s.id)])]);
 }
 export async function getSampleCodes(urls:Record<string,string>){return Object.fromEntries(await Promise.all(Object.entries(urls).map(async ([id,url])=>[id,(await createQrArtwork(url)).png])));
 }

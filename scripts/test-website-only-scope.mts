@@ -35,3 +35,8 @@ assert.equal(Object.keys(goalExperiences).length,5);
 for(const g of customerGoals){const e=goalExperienceFor(g.id);assert.ok(e);assert.equal(goalHref(g.id),'/ea-storefront/solutions/'+g.id);assert.ok(e.features.length>=2);assert.ok(existsSync('public/ea-outcomes/'+e.image+'.jpg'));for(const f of e.features){assert.ok(catalog.includes(f.slug));assert.ok(existsSync('public/ea-outcomes/'+f.slug+'.jpg'));}assert.ok(e.features.some(f=>f.slug===e.initial));}
 assert.equal(goalExperienceFor('constructor'),undefined);assert.equal(goalExperienceFor('unknown'),undefined);
 console.log('PASS five distinct gated goal paths with Studio assets and catalog-bound features');
+
+import {cardSampleHref} from '../lib/ea-storefront/experience-samples';
+for(const sample of samplesFor('digital-card'))assert.equal(cardSampleHref(sample.id),'/ea-storefront/experience/card/'+sample.id);
+await import('./test-ea-connect-digital-cards.mjs');
+console.log('PASS reused EA Connect contract; preview adapter does not install the production runtime');
