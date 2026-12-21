@@ -29,3 +29,9 @@ import {contrastInk,emptyBrand} from '../lib/ea-storefront/preview-brand';
 for(const slug of catalog){const s=samplesFor(slug);assert.ok(s.length>=3&&s.length<=5,slug);assert.equal(new Set(s.map(x=>x.id)).size,s.length);for(const x of s)assert.ok(x.parts.length>=2&&existsSync('public/ea-outcomes/'+x.image+'.jpg'));}
 assert.equal(contrastInk('#ffffff'),'#000000');assert.equal(contrastInk('#000000'),'#ffffff');assert.equal(emptyBrand.logoPng,'');assert.equal(samplesFor('unknown').length,0);
 console.log('PASS experience catalog coverage: '+catalog.reduce((n,s)=>n+samplesFor(s).length,0)+' sample concepts across 22 offerings; local brand projection, unchanged purchase boundaries');
+
+import {goalExperiences,goalHref,goalExperienceFor} from '../lib/ea-storefront/goal-experiences';
+assert.equal(Object.keys(goalExperiences).length,5);
+for(const g of customerGoals){const e=goalExperienceFor(g.id);assert.ok(e);assert.equal(goalHref(g.id),'/ea-storefront/solutions/'+g.id);assert.ok(e.features.length>=2);assert.ok(existsSync('public/ea-outcomes/'+e.image+'.jpg'));for(const f of e.features){assert.ok(catalog.includes(f.slug));assert.ok(existsSync('public/ea-outcomes/'+f.slug+'.jpg'));}assert.ok(e.features.some(f=>f.slug===e.initial));}
+assert.equal(goalExperienceFor('constructor'),undefined);assert.equal(goalExperienceFor('unknown'),undefined);
+console.log('PASS five distinct gated goal paths with Studio assets and catalog-bound features');

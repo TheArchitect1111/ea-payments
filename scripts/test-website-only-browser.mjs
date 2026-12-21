@@ -64,7 +64,7 @@ try{
   for(let i=0;i<5;i++)await categories.nth(i).locator('summary').click();
   assert.match(await page.locator('#pricing').innerText(),/not activated for ordering/);
   const gallery=page.locator('#experience-gallery');await gallery.locator('.ea-brand-editor summary').click();await gallery.getByLabel('Business or personal name').fill('Synthetic Brand');
-  const logo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=','base64');
+  const logo=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#173b67';x.fillRect(0,0,64,64);x.fillStyle='#fff';x.fillRect(20,20,24,24);return c.toDataURL('image/png').split(',')[1];}),'base64');
   await gallery.getByLabel('Logo (PNG, JPEG, WebP)').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:logo});
   await gallery.locator('.ea-sample-logo').waitFor();assert.match(await gallery.locator('.ea-sample-top').innerText(),/Synthetic Brand/);
   const select=gallery.locator('.ea-gallery-select select');assert.equal(await select.locator('option').count(),22);
@@ -79,21 +79,34 @@ try{
   const hero=await page.locator('.ea-hero a.ea-primary').boundingBox();
   assert.ok(hero&&hero.y>=0&&hero.y+hero.height<=viewport.height,name+' main action below first screen');
   await page.locator('.ea-hero a.ea-primary').click();
-  await page.getByRole('button',{name:/Attract more customers/}).click();
+  const goalCases=[['start','Make your dream a business.','brand-identity'],['attract','Be the business they remember.','qr'],['simplify','Make room for the work you love.','automation'],['career','Let your experience open doors.','career-kit'],['celebrate','Make the moments that matter yours.','invitations']];
+  const links=await page.locator('.ea-goal-link').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
+  assert.deepEqual(links,goalCases.map(([g])=>'/ea-storefront/solutions/'+g));
+  for(const [g,headline,initial] of goalCases){
+   const goalPage=await context.newPage(),goalErrors=[];goalPage.on('pageerror',e=>goalErrors.push(e.message));
+   assert.equal((await goalPage.goto(origin+'/ea-storefront/solutions/'+g,{waitUntil:'networkidle'}))?.status(),200);
+   assert.equal(await goalPage.locator('h1').innerText(),headline);assert.equal(await goalPage.locator('main').getAttribute('data-goal'),g);
+   assert.ok(await goalPage.locator('.ea-path-hero img').evaluate(i=>i.complete&&i.naturalWidth>0));
+   assert.equal(await goalPage.locator('.ea-gallery-select select').inputValue(),initial);
+   const options=await goalPage.locator('.ea-gallery-select select option').evaluateAll(es=>es.map(e=>e.value));assert.ok(options.length>=2&&options.length<22);
+   if(['simplify','career','celebrate'].includes(g))assert.equal(await goalPage.locator('a[href*="offering="]').count(),0);
+   await layout(goalPage,name+' '+g+' path');await goalPage.screenshot({path:out+'/'+name+'-'+g+'-path.png',fullPage:true,animations:'disabled'});
+   const detail=goalPage.locator('.ea-path-feature-link').last();const target=await detail.getAttribute('href');await detail.click();await goalPage.waitForURL(url=>url.pathname.endsWith('/'+g)&&url.hash==='#experience-gallery');
+   assert.equal(await goalPage.locator('.ea-gallery-select select').inputValue(),new URL(target,origin).searchParams.get('example'));
+   assert.deepEqual(goalErrors,[],g+' browser errors');await goalPage.close();
+  }
+  pass(name+' five distinct goal paths and relevant example selection');
+  await page.locator('#ea-situation').fill('I want to advance my career');
+  await page.locator('.ea-situation button').click();
   await page.locator('#ea-recommendation h3').waitFor();
-  const focused=await visible(page,'#ea-recommendation h3');assert.ok(focused.focused,'recommendation must receive focus');
-  await visible(page,'#ea-recommendation .ea-eyebrow'); // preserve the complete category label, not only the heading
-  assert.match(await page.locator('#ea-recommendation').innerText(),/website/i);
-  await page.screenshot({path:out+'/'+name+'-recommendation.png',animations:'disabled'});
-  await page.getByRole('button',{name:'Change my goal'}).click();
-  assert.equal(await page.locator('#ea-recommendation').count(),0);
-  await page.getByRole('button',{name:/Advance my career/}).click();
-  assert.match(await page.locator('#ea-recommendation').innerText(),/don’t have a service available/);
+  assert.match(await page.locator('#ea-recommendation').innerText(),/Let your experience open doors/);
   assert.equal(await page.locator('#ea-recommendation a[href*="offering="]').count(),0);
+  assert.ok(await page.locator('#ea-recommendation img').isVisible());
   await page.getByRole('button',{name:'Change my goal'}).click();
   await page.locator('#ea-situation').fill('I need a QR code');
   await page.locator('.ea-situation button').click();
-  await visible(page,'#ea-recommendation h3');
+  await page.locator('#ea-recommendation h3').waitFor();
+  assert.ok(await page.locator('#ea-recommendation img').isVisible());
   assert.match(await page.locator('#ea-recommendation').innerText(),/QR code/);
   assert.equal(await page.locator('#ea-recommendation a[href*="offering=qr"]').count(),1);
   await page.getByRole('link',{name:'See how it works',exact:true}).click();
@@ -134,6 +147,7 @@ try{
   const r=await fetch(origin+path);assert.equal(r.status,404,path);
  }
  assert.equal((await fetch(origin+'/ea-storefront/demo/unknown')).status,404);
+ assert.equal((await fetch(origin+'/ea-storefront/solutions/unknown')).status,404);
  pass('unavailable routes and self-service denied');
  writeFileSync(out+'/results.json',JSON.stringify({scope:'local compiled app; loopback only; mocked contact; no hosted acceptance or provider receipt',commit:process.env.GITHUB_SHA,checks},null,2));
  console.log('RUN2_BROWSER_COMPLETE '+checks.length+' checks; no live delivery');
