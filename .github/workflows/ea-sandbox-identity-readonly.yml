@@ -1,0 +1,60 @@
+name: EA sandbox identity readback
+on:
+  push:
+    branches: [work/ea-sandbox-identity-readonly-20261221]
+    paths: ['.github/workflows/ea-sandbox-identity-readonly.yml']
+permissions: {}
+jobs:
+  preview-receipts:
+    if: github.repository_id == '1270398262' && github.repository_owner_id == '282250447'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      deployments: read
+    steps:
+      - name: Verify scoped GitHub App access and existing Preview receipts
+        env:
+          APP_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const {APP_TOKEN,GITHUB_REPOSITORY,GITHUB_REF,GITHUB_SHA}=process.env;
+          assert.equal(GITHUB_REPOSITORY,'TheArchitect1111/ea-payments');
+          assert.equal(GITHUB_REF,'refs/heads/work/ea-sandbox-identity-readonly-20261221');
+          assert(APP_TOKEN);
+          for(const key of ['ACTIONS_ID_TOKEN_REQUEST_TOKEN','VERCEL_TOKEN','VERCEL_AUTOMATION_BYPASS_SECRET','GH_TOKEN','GITHUB_TOKEN','STRIPE_TEST_SECRET_KEY']){
+            assert(!process.env[key]);
+          }
+          const get=path=>fetch('https://api.github.com/repos/'+GITHUB_REPOSITORY+path,{
+            headers:{Authorization:'Bearer '+APP_TOKEN,Accept:'application/vnd.github+json'},
+            redirect:'error',signal:AbortSignal.timeout(15000)});
+          for(const [id,commit,host] of [
+            [8722683844,'9dbf297df2d5be6a753b0d61017b5feb1c38af4b','ea-payments-b1dp7bd8s-the-architects-projects-cc813778.vercel.app'],
+            [8722415960,'0af9bf7c728b56bef928b2e55983e7e9e2b2ffb0','ea-payments-df9blq06p-the-architects-projects-cc813778.vercel.app']
+          ]){
+            const path='/deployments/'+id;
+            const receipt=await get(path),statuses=await get(path+'/statuses');
+            assert.equal(receipt.status,200);
+            assert.equal(statuses.status,200);
+            const d=await receipt.json(),s=(await statuses.json())[0];
+            assert.equal(d.id,id);
+            assert.equal(d.sha,commit);
+            assert.equal(d.production_environment,false);
+            for(const x of [d,s]){
+              assert.equal(x.environment,'Preview');
+              assert.equal(x.creator?.id,35613825);
+            }
+            assert.equal(s.state,'success');
+            assert.equal(s.environment_url,'https://'+host);
+            console.log('Preview receipt verified',id,commit);
+          }
+          for(const path of ['/actions/permissions','/actions/secrets?per_page=1']){
+            const response=await get(path);
+            await response.body?.cancel();
+            console.log('Restricted GET',path,response.status);
+            assert([403,404].includes(response.status));
+          }
+          console.log(JSON.stringify({source:GITHUB_SHA,scope:'preview-receipts',signing:false,
+            sandboxExecution:false,independentApproval:false,releaseAuthorized:false}));
+          NODE
