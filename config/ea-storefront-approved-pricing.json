@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "status": "OWNER_APPROVED_NOT_ACTIVATED",
+  "approvalReference": "https://github.com/TheArchitect1111/ea-payments/issues/653#issuecomment-7759143607",
+  "offerings": {
+    "business-launch-kit": {
+      "mode": "fixed",
+      "amountCents": 4900
+    },
+    "brand-identity": {
+      "mode": "fixed",
+      "amountCents": 3900
+    },
+    "marketing-design": {
+      "mode": "fixed",
+      "amountCents": 2900
+    },
+    "presentations": {
+      "mode": "fixed",
+      "amountCents": 2900
+    },
+    "career-kit": {
+      "mode": "fixed",
+      "amountCents": 4900
+    },
+    "headshots": {
+      "mode": "fixed",
+      "amountCents": 3900
+    },
+    "portfolio": {
+      "mode": "fixed",
+      "amountCents": 4900
+    },
+    "media-kit": {
+      "mode": "fixed",
+      "amountCents": 4900
+    },
+    "websites": {
+      "mode": "quote",
+      "amountCents": null
+    },
+    "automation": {
+      "mode": "quote",
+      "amountCents": null
+    },
+    "portals": {
+      "mode": "quote",
+      "amountCents": null
+    },
+    "customer-acquisition": {
+      "mode": "quote",
+      "amountCents": null
+    },
+    "qr": {
+      "mode": "free",
+      "amountCents": 0
+    },
+    "digital-card": {
+      "mode": "free",
+      "amountCents": 0
+    },
+    "invitations": {
+      "mode": "fixed",
+      "amountCents": 1900
+    },
+    "celebration-kit": {
+      "mode": "fixed",
+      "amountCents": 2900
+    },
+    "memory-book": {
+      "mode": "fixed",
+      "amountCents": 3900
+    },
+    "vision-board": {
+      "mode": "fixed",
+      "amountCents": 1900
+    },
+    "greeting-cards": {
+      "mode": "fixed",
+      "amountCents": 900
+    },
+    "digital-art": {
+      "mode": "fixed",
+      "amountCents": 1900
+    },
+    "planners": {
+      "mode": "fixed",
+      "amountCents": 1400
+    },
+    "resources": {
+      "mode": "fixed",
+      "amountCents": 900
+    }
+  }
+}

@@ -1,3 +1,6 @@
+import {marketingEnabled} from '@/lib/ea-storefront/marketing';
+import {notFound} from 'next/navigation';
+import MarketingContact from './MarketingContact';
 import Link from 'next/link';
 import ContactForm from './ContactForm';
 import '../landing.css';
@@ -7,7 +10,9 @@ export const metadata = {
   description: 'Contact Efficiency Architects for a discovery conversation, assessment support, or partnership inquiry.',
 };
 
-export default function ContactPage() {
+export default async function ContactPage({searchParams}:{searchParams:Promise<{offering?:string;goal?:string}>}) {
+  if(await marketingEnabled())return <MarketingContact params={await searchParams}/>;
+  if((await searchParams).offering!==undefined)notFound();
   return (
     <main className="pl-site pl-contact-page">
       <header className="pl-nav pl-nav-light">
