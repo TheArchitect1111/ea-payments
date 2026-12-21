@@ -1,16 +1,20 @@
-import { sampleDestination,type InquiryOffering } from '@/lib/ea-storefront/customer-journey';
-export default function SolutionProof({offering,qrPng}:{offering:InquiryOffering;qrPng:string}){
- if(offering==='qr')return <figure className="ea-proof ea-qr-proof" id="qr-demo" tabIndex={-1}>
-  <div className="ea-qr-symbol"><img src={qrPng} alt="Working sample QR code for the current Efficiency Architects homepage" width={192} height={192}/></div>
-  <figcaption><span className="ea-eyebrow">Working demonstration</span><h4>Try a real scan.</h4><p>Point your phone camera at this example to open EA’s current homepage. On your phone, use the link instead.</p><a href={sampleDestination} className="ea-text-link">Open the sample destination</a><p className="ea-muted">Fixed demonstration only; your own destination and artwork would be agreed with you.</p></figcaption>
- </figure>;
- return <figure className="ea-proof ea-web-proof" id="websites-demo" tabIndex={-1}>
-  <div className="ea-mini-site" aria-label="Interactive fictional neighborhood café website demonstration">
-    <div className="ea-mini-nav"><strong>Juniper &amp; Co.</strong><span>Website concept</span></div>
-    <div className="ea-mini-hero"><span>FICTIONAL CAFÉ</span><strong>A little time for yourself.</strong><p>See what a simple, friendly customer journey can look like.</p></div>
-    <details><summary>Explore the menu</summary><p>Sample menu: espresso, tea, seasonal pastries. Concept content, not a real business.</p></details>
-    <details><summary>Find opening information</summary><p>A real site could present current hours, directions and an accessible contact route in one place.</p></details>
+'use client';
+import {useState} from 'react';
+import {sampleDestination,type InquiryOffering} from '@/lib/ea-storefront/customer-journey';
+import {websiteExamples,qrExamples,sampleHref} from '@/lib/ea-storefront/demo-scenarios';
+export default function SolutionProof({offering,qrPng,sampleCodes={}}:{offering:InquiryOffering;qrPng:string;sampleCodes?:Record<string,string>}){
+ const [selected,setSelected]=useState(0);
+ const qr=offering==='qr',examples=qr?qrExamples:websiteExamples,example=examples[selected]||examples[0];
+ return <section className="ea-proof ea-rich-proof" id={offering+'-demo'} tabIndex={-1} aria-label={qr?'QR demonstrations':'Website concepts'}>
+  <div className="ea-proof-heading"><p className="ea-eyebrow">{qr?'One scan. So many possibilities.':'Picture your business online.'}</p><h4>{qr?'Make the moment count.':'See your business come to life.'}</h4><p>{qr?'Choose a situation, then try the experience your customers could have.':'Explore a few different website styles. Choose the one that feels closest to your goals.'}</p></div>
+  <div className="ea-example-picker" aria-label="Choose a demonstration">{examples.map((s,i)=><button key={s.id} type="button" aria-pressed={selected===i} onClick={()=>setSelected(i)}><img src={'/ea-outcomes/'+s.image+'.jpg'} alt="" width={320} height={200} loading="lazy"/><strong>{s.label}</strong></button>)}</div>
+  <div className="ea-example-stage">
+   <div className="ea-example-preview" style={{'--example-accent':example.accent} as React.CSSProperties}>
+    <div className="ea-example-top"><strong>{example.brand}</strong><span>Design concept</span></div>
+    <div className="ea-example-image"><img src={'/ea-outcomes/'+example.image+'.jpg'} alt={example.alt} width={640} height={400}/><div><strong>{example.headline}</strong></div></div>
+    <div className="ea-example-content" key={example.id}>{example.items.map(([title,body])=><details key={title}><summary>{title}</summary><p>{body}</p></details>)}</div>
+   </div>
+   <div className="ea-example-description"><h4>{example.benefit}</h4>{qr?<><div className="ea-scan-card"><img src={sampleCodes[example.id]||qrPng} width={192} height={192} alt={sampleCodes[example.id]?'Scan to open the '+example.label+' example':'Working sample QR code for EA homepage'}/><div><strong>{sampleCodes[example.id]?'Try this scan':'Try a real scan'}</strong><p>{sampleCodes[example.id]?'Opens this sample page. Protected previews require access.':'This QR opens EA’s current homepage. Open the scenario separately below.'}</p></div></div><a className="ea-primary" href={sampleHref(example.id)}>Open the sample on this device</a>{!sampleCodes[example.id]&&<a className="ea-text-link" href={sampleDestination}>Open the QR destination</a>}</>:<p>Try the controls in this sample. See how a clear first impression and useful information can help visitors take the next step.</p>}<p className="ea-muted">Illustrative design concept, not a client project or live business. No transactions or reservations.</p></div>
   </div>
-  <figcaption><span className="ea-eyebrow">Interactive design concept</span><h4>Make information easy to find.</h4><p>Try the two controls. This responsive sample demonstrates clear navigation and useful information without pretending to be a client project.</p><p className="ea-muted">Illustrative concept. No order, reservation or actual café.</p></figcaption>
- </figure>;
+ </section>;
 }

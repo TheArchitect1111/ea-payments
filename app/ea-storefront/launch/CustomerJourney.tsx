@@ -4,6 +4,10 @@ import {sampleDestination,solutionStories,inquiryHref,type InquiryOffering} from
 import {SUPPORT_EMAIL} from '@/lib/landing-visuals';
 import SolutionFinder from './SolutionFinder';
 import SolutionProof from './SolutionProof';
+import HeroScenarios from './HeroScenarios';
+import ServiceCategories from './ServiceCategories';
+import Pricing from './Pricing';
+import {qrExamples,sampleHref} from '@/lib/ea-storefront/demo-scenarios';
 import './customer-journey.css';
 export const journeyBrief={
  title:'EA customer-first solution experience',projectType:'website' as const,requestedDirection:'luxury-editorial' as const,
@@ -13,30 +17,39 @@ export const journeyBrief={
  referenceSignals:['Client-first 70/20/10 editorial approach','Goal-first progressive disclosure','Existing EA bright canvas and blue action color'],
  outputs:['desktop','mobile'],nonNegotiables:['No unverified customer results','No personal data required to explore','One clear action','Preserve existing availability and release boundaries']
 };
-function Header({detail=false}:{detail?:boolean}){return <header className="ea-header-bar"><div className="ea-journey-wrap ea-header"><a href={detail?'/ea-storefront/launch':'#top'} className="ea-brand"><img src="/ea-logo.png" alt="" width={64} height={64}/><span>Efficiency Architects</span></a><nav className="ea-nav" aria-label="Main navigation"><a href={detail?'/ea-storefront/launch#find-my-solution':'#find-my-solution'}>Find my solution</a><a href={detail?'/ea-storefront/launch#offerings':'#offerings'}>Browse services</a><a href={detail?'/ea-storefront/launch#how-it-works':'#how-it-works'}>How it works</a></nav></div></header>;}
+function Header({detail=false}:{detail?:boolean}){return <header className="ea-header-bar"><div className="ea-journey-wrap ea-header"><a href={detail?'/ea-storefront/launch':'#top'} className="ea-brand"><img src="/ea-logo.png" alt="" width={64} height={64}/><span>Efficiency Architects</span></a><nav className="ea-nav" aria-label="Main navigation"><a href={detail?'/ea-storefront/launch#offerings':'#offerings'}>Solutions</a><a href={detail?'/ea-storefront/launch#examples':'#examples'}>Examples</a><a href={detail?'/ea-storefront/launch#pricing':'#pricing'}>Pricing</a><a href="/contact">Contact</a></nav></div></header>;}
 function Footer(){return <footer className="ea-footer"><div className="ea-journey-wrap"><h2>Start with what matters to you.</h2><p>No technical knowledge or finished plan needed. Share your goals, and we can discuss a practical next step.</p><a className="ea-primary" href="/contact">Start a conversation</a><p className="ea-muted" style={{marginTop:20}}>© Efficiency Architects · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/support">Support</a> · <a href={'mailto:'+SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a></p></div></footer>;}
-function Story({offering,qrPng,detail=false}:{offering:InquiryOffering;qrPng:string;detail?:boolean}){
+function Story({offering,qrPng,sampleCodes,detail=false}:{offering:InquiryOffering;qrPng:string;sampleCodes?:Record<string,string>;detail?:boolean}){
  const s=solutionStories[offering];
  return <article className="ea-story" aria-labelledby={offering+'-title'}>
   <div className="ea-story-main"><div><p className="ea-eyebrow">{offering==='qr'?'QR solutions':'Website services'}</p>{detail?<h1 id={offering+'-title'}>{s.title}</h1>:<h3 id={offering+'-title'}>{s.title}</h3>}<p>{s.problem}</p><p>{s.outcome}</p><p className="ea-muted">{s.scope}</p><div className="ea-actions"><a className="ea-primary" href={'#'+offering+'-demo'}>Try it yourself</a>{!detail&&<a className="ea-text-link" href={'/ea-storefront/product/'+offering}>Explore details</a>}</div></div><figure><img src={'/ea-outcomes/'+s.image+'.jpg'} alt={offering==='qr'?'Illustrative business professionals connecting through a QR code':'Illustrative small business owner using a responsive website'} width={640} height={400} loading="lazy"/><figcaption>Illustrative outcome, not a client testimonial.</figcaption></figure></div>
-  <SolutionProof offering={offering} qrPng={qrPng}/><div className="ea-story-next"><div><strong>Could this help you?</strong><p className="ea-muted">Tell us what you have in mind. We’ll confirm scope and availability together.</p></div><a className="ea-primary" href={inquiryHref(undefined,offering)}>{s.next}</a></div>
+  <SolutionProof offering={offering} qrPng={qrPng} sampleCodes={sampleCodes}/><div className="ea-story-next"><div><strong>Could this help you?</strong><p className="ea-muted">Tell us what you have in mind. We’ll confirm scope and availability together.</p></div><a className="ea-primary" href={inquiryHref(undefined,offering)}>{s.next}</a></div>
  </article>;
+}
+async function getSampleCodes(){
+ const host=process.env.VERCEL_URL;
+ const origin=process.env.VERCEL_ENV==='production'?'https://efficiencyarchitects.online':process.env.VERCEL_ENV==='preview'&&host&&/^[a-z0-9-]+\.vercel\.app$/.test(host)?'https://'+host:null;
+ if(!origin)return {};
+ return Object.fromEntries(await Promise.all(qrExamples.map(async s=>[s.id,(await createQrArtwork(origin+sampleHref(s.id))).png])));
 }
 export default async function CustomerJourney(){
  const plan=buildStudioPlan(journeyBrief);
  if(plan.status!=='READY_TO_RENDER')throw new Error('EA customer journey design brief incomplete');
  const qr=(await createQrArtwork(sampleDestination)).png;
+ const sampleCodes=await getSampleCodes();
  return <main className="ea-journey" id="top" data-studio-direction={plan.direction} data-review="pending">
  {process.env.VERCEL_ENV==='preview'&&<div className="ea-preview-note">Private review · Website and QR inquiries only</div>}
  <Header/>
- <section className="ea-hero"><div className="ea-journey-wrap ea-hero-grid"><div><p className="ea-eyebrow">Live YOUR Life™</p><h1>Bring your ideas <span>to life.</span></h1><p className="ea-intro">Make a stronger impression, reach more people and stay connected. Start with websites and QR solutions, and explore more possibilities for your business, career and life.</p><div className="ea-actions"><a className="ea-primary" href="#find-my-solution">Find my solution</a><a className="ea-text-link" href="#offerings">Browse available services</a></div><p className="ea-muted" style={{marginTop:14}}>Explore freely. No sign-up or commitment.</p></div><figure className="ea-hero-art"><img src="/client-experience/welcome-possibility-strip.png" width={1024} height={614} alt="Illustrative scenes of people pursuing business, wellness and creative goals" fetchPriority="high"/><figcaption>Possibilities for the things that matter in your life.</figcaption></figure></div></section>
+ <section className="ea-hero"><div className="ea-journey-wrap ea-hero-grid"><div><p className="ea-eyebrow">Live YOUR Life™</p><h1>Bring your ideas <span>to life.</span></h1><p className="ea-intro">Make a stronger impression, reach more people and stay connected. Start with websites and QR solutions, and explore more possibilities for your business, career and life.</p><div className="ea-actions"><a className="ea-primary" href="#find-my-solution">Find my solution</a><a className="ea-text-link" href="#offerings">Explore the possibilities</a></div><p className="ea-muted" style={{marginTop:14}}>Explore freely. No sign-up or commitment.</p></div><HeroScenarios/></div></section>
  <SolutionFinder/>
- <section className="ea-stories" id="offerings"><div className="ea-journey-wrap"><p className="ea-eyebrow">See what’s possible</p><h2>Small changes can make meaningful connections.</h2><p className="ea-intro">Explore a website concept or try a real QR code. See how each could help before you decide to contact us.</p><Story offering="websites" qrPng={qr}/><Story offering="qr" qrPng={qr}/></div></section>
+ <ServiceCategories/>
+ <section className="ea-stories" id="examples"><div className="ea-journey-wrap"><p className="ea-eyebrow">See what’s possible</p><h2>Small changes can make meaningful connections.</h2><p className="ea-intro">Explore a website concept or try a real QR code. See how each could help before you decide to contact us.</p><Story offering="websites" qrPng={qr}/><Story offering="qr" qrPng={qr} sampleCodes={sampleCodes}/></div></section>
+ <Pricing/>
  <section className="ea-process" id="how-it-works"><div className="ea-journey-wrap"><p className="ea-eyebrow">No pressure. No guesswork.</p><h2>You bring the ambition. We help simplify the next step.</h2><div className="ea-step-grid">{[{n:'01',title:'Tell us your goal',body:'Share the situation in your own words. You do not need to know which technology fits.'},{n:'02',title:'Explore the possibilities',body:'Discuss examples, what you need and what would make a meaningful difference.'},{n:'03',title:'Decide together',body:'Confirm scope, pricing, timing, availability and responsibilities before committing.'}].map(step=><div className="ea-step" key={step.n}><p className="ea-eyebrow">{step.n}</p><strong>{step.title}</strong><p style={{marginTop:8}}>{step.body}</p></div>)}</div></div></section>
  <Footer/>
  </main>;
 }
 export async function CustomerSolutionDetail({offering}:{offering:InquiryOffering}){
  const qr=offering==='qr'?(await createQrArtwork(sampleDestination)).png:'';
- return <main className="ea-journey"><div id="top"/><Header detail/><div className="ea-journey-wrap ea-detail"><a className="ea-text-link" href="/ea-storefront/launch#offerings">Back to available services</a><Story offering={offering} qrPng={qr} detail/></div><Footer/></main>;
+ return <main className="ea-journey"><div id="top"/><Header detail/><div className="ea-journey-wrap ea-detail"><a className="ea-text-link" href="/ea-storefront/launch#offerings">Back to available services</a><Story offering={offering} qrPng={qr} sampleCodes={offering==='qr'?await getSampleCodes():undefined} detail/></div><Footer/></main>;
 }

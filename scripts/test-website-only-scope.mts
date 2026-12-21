@@ -21,3 +21,5 @@ assert.deepEqual(recommendSituation('I want a digital business card'),{goal:'att
 assert.match(inquiryContext('attract','qr').message,/Attract more customers/);
 for(const path of ['app/ea-storefront/product/[slug]/sandbox/page.tsx','app/api/ea-storefront/qr/route.ts','app/api/ea-storefront/orders/route.ts','app/api/ea-storefront/design/route.ts'])assert.equal(existsSync(path),false,path);
 console.log('PASS website-only isolation: 22 catalog mappings, two inquiry offerings, exact branch and host/flag boundaries, no commerce or generation routes');
+
+for(const slug of catalog)assert.ok(existsSync('public/ea-outcomes/'+slug+'.jpg'),slug);

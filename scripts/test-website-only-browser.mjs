@@ -51,6 +51,19 @@ try{
   const response=await page.goto(origin+'/ea-storefront/launch',{waitUntil:'networkidle'});
   assert.equal(response?.status(),200);await page.getByRole('heading',{name:'Bring your ideas to life.'}).waitFor();
   await layout(page,name+' storefront');
+  assert.equal(await page.locator('.ea-slide-controls').count(),1);
+  assert.equal(await page.getByRole('button',{name:'Pause',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Next scenario'}).click();
+  assert.match(await page.locator('.ea-slide-caption').innerText(),/next move/);
+  await page.getByRole('button',{name:'Previous scenario'}).click();
+  const categories=page.locator('.ea-category');assert.equal(await categories.count(),5);
+  for(let i=0;i<5;i++)await categories.nth(i).locator('summary').click();
+  assert.equal(await page.locator('.ea-suboption').count(),22);
+  assert.equal(await page.locator('.ea-suboption[data-available="inquiry"]').count(),2);
+  assert.equal(await page.locator('.ea-suboption[data-available="concept"] a').count(),0);
+  for(let i=0;i<5;i++)await categories.nth(i).locator('summary').click();
+  assert.match(await page.locator('#pricing').innerText(),/not activated for ordering/);
+  await page.evaluate(()=>window.scrollTo(0,0));
   assert.equal(await page.locator('.ea-header-bar').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
   assert.equal(await page.locator('.ea-header-bar .ea-nav a').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
   await page.screenshot({path:out+'/'+name+'-home.png',fullPage:true,animations:'disabled'});
@@ -78,6 +91,12 @@ try{
   await page.waitForURL(url=>url.hash==='#qr-demo');
   assert.equal(new URL(page.url()).hash,'#qr-demo');
   assert.equal(await page.locator('#qr-demo img').evaluate(i=>i.complete&&i.naturalWidth>0),true);
+  await page.locator('#qr-demo .ea-example-picker button').nth(1).click();
+  assert.match(await page.locator('#qr-demo .ea-example-top').innerText(),/Meet Jordan/);
+  const demoLink=await page.locator('#qr-demo a.ea-primary').getAttribute('href');assert.equal(demoLink,'/ea-storefront/demo/networking');
+  const demo=await context.newPage();assert.equal((await demo.goto(origin+demoLink))?.status(),200);assert.match(await demo.locator('h1').innerText(),/Great to connect/);await demo.close();
+  await page.locator('#websites-demo .ea-example-picker button').nth(1).click();
+  assert.match(await page.locator('#websites-demo .ea-example-top').innerText(),/Willow Studio/);
   await page.locator('#websites-demo summary').first().click();
   assert.equal(await page.locator('#websites-demo details').first().getAttribute('open'),'');
   await page.locator('#ea-recommendation a[href*="offering=qr"]').click();
@@ -104,6 +123,7 @@ try{
  for(const path of ['/qr-studio','/ea-storefront/catalog','/api/ea-storefront/design','/ea-storefront/product/brand-identity/sandbox','/api/ea-storefront/qr?url=https%3A%2F%2Fexample.invalid','/contact?offering=digital-card']){
   const r=await fetch(origin+path);assert.equal(r.status,404,path);
  }
+ assert.equal((await fetch(origin+'/ea-storefront/demo/unknown')).status,404);
  pass('unavailable routes and self-service denied');
  writeFileSync(out+'/results.json',JSON.stringify({scope:'local compiled app; loopback only; mocked contact; no hosted acceptance or provider receipt',commit:process.env.GITHUB_SHA,checks},null,2));
  console.log('RUN2_BROWSER_COMPLETE '+checks.length+' checks; no live delivery');
