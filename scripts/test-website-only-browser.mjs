@@ -86,6 +86,7 @@ try{
    const goalPage=await context.newPage(),goalErrors=[];goalPage.on('pageerror',e=>goalErrors.push(e.message));
    assert.equal((await goalPage.goto(origin+'/ea-storefront/solutions/'+g,{waitUntil:'networkidle'}))?.status(),200);
    assert.equal(await goalPage.locator('h1').innerText(),headline);assert.equal(await goalPage.locator('main').getAttribute('data-goal'),g);
+   const backgrounds={start:'rgb(250, 248, 243)',attract:'rgb(237, 244, 251)',simplify:'rgb(237, 243, 241)',career:'rgb(241, 244, 248)',celebrate:'rgb(255, 244, 238)'};assert.equal(await goalPage.locator('.ea-path-hero').evaluate(e=>getComputedStyle(e).backgroundColor),backgrounds[g]);
    assert.ok(await goalPage.locator('.ea-path-hero img').evaluate(i=>i.complete&&i.naturalWidth>0));
    assert.equal(await goalPage.locator('.ea-gallery-select select').inputValue(),initial);
    const options=await goalPage.locator('.ea-gallery-select select option').evaluateAll(es=>es.map(e=>e.value));assert.ok(options.length>=2&&options.length<22);
