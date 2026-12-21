@@ -111,12 +111,16 @@ export function assertPremiumVisualProviderReadiness(plan: PremiumVisualPlan) {
   }
 }
 
-export function evaluatePremiumVisual(input: Omit<PremiumVisualScore, 'overall'>, threshold = 8.5): PremiumVisualGate {
+export function evaluatePremiumVisual(input: Omit<PremiumVisualScore, 'overall'>, threshold = 9): PremiumVisualGate {
+  threshold = Number.isFinite(threshold) ? Math.max(9, threshold) : 9;
+  const required: Array<keyof Omit<PremiumVisualScore, 'overall'>> = ['conceptStrength', 'originality', 'brandSpecificity', 'visualImpact', 'composition', 'typography', 'realism', 'platformFit', 'technicalQuality', 'payForIt'];
+  const invalidScores = required.some((key) => !Number.isFinite(input[key]) || input[key] < 0 || input[key] > 10);
   const clean = Object.fromEntries(Object.entries(input).map(([key, value]) => [key, clamp(value)])) as Omit<PremiumVisualScore, 'overall'>;
   const overall = average(Object.values(clean));
   const score: PremiumVisualScore = { ...clean, overall };
   const violations: string[] = [];
   const repairs: string[] = [];
+  if (invalidScores) violations.push('invalid-quality-score');
 
   if (score.originality < 8) { violations.push('originality-below-premium'); repairs.push('Replace the familiar visual trope with a more specific concept tied to the brand, audience or moment.'); }
   if (score.brandSpecificity < 8) { violations.push('brand-specificity-below-premium'); repairs.push('Add unmistakable brand context, environment, product, audience or visual language.'); }
