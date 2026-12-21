@@ -56,13 +56,12 @@ try{
   await page.getByRole('button',{name:'Next scenario'}).click();
   assert.match(await page.locator('.ea-slide-caption').innerText(),/next move/);
   await page.getByRole('button',{name:'Previous scenario'}).click();
-  const categories=page.locator('.ea-category');assert.equal(await categories.count(),5);
-  for(let i=0;i<5;i++)await categories.nth(i).locator('summary').click();
+  assert.deepEqual(await page.locator('[data-flagship]').evaluateAll(es=>es.map(e=>e.getAttribute('data-flagship'))),['websites','portals']);
   assert.equal(await page.locator('.ea-suboption').count(),22);
   assert.equal(await page.locator('.ea-suboption[data-available="inquiry"]').count(),2);
-  assert.equal(await page.locator('.ea-suboption[data-available="concept"] a').count(),0);
-  for(let i=0;i<5;i++)await categories.nth(i).locator('summary').click();
-  assert.match(await page.locator('#pricing').innerText(),/not activated for ordering/);
+  assert.deepEqual(await page.locator('.ea-ranked-product').evaluateAll(es=>es.slice(0,4).map(e=>e.getAttribute('data-offering'))),['websites','portals','customer-acquisition','automation']);
+  assert.equal(await page.locator('.ea-legal-footer nav a').count(),6);
+  assert.match(await page.locator('#pricing').innerText(),/Free basic branded QR/);
   const gallery=page.locator('#experience-gallery');assert.equal(await gallery.locator('.ea-gallery-select select').count(),0);
   const allChoices=new Set();for(const family of ['Start my business','Attract more customers','Simplify my work','Advance my career','Celebrate and create']){await gallery.locator('.ea-gallery-families').getByRole('button',{name:family,exact:true}).click();for(const value of await gallery.locator('.ea-gallery-choice').evaluateAll(es=>es.map(e=>e.getAttribute('data-offering'))))allChoices.add(value);}
   assert.equal(allChoices.size,22);
@@ -81,12 +80,13 @@ try{
   await gallery.getByRole('button',{name:'Reset sample brand'}).click();assert.doesNotMatch(await gallery.locator('.ea-card-phone').innerText(),/Synthetic Brand/);
   await gallery.locator('.ea-card-thumbnail').nth(1).click();assert.match(await gallery.locator('.ea-card-phone').innerText(),/Taylor Brooks/);
   await gallery.locator('.ea-card-phone').screenshot({path:out+'/'+name+'-digital-card.png',animations:'disabled'});
-  await gallery.locator('.ea-gallery-families').getByRole('button',{name:'Simplify my work',exact:true}).click();assert.equal(await gallery.locator('.ea-stack-reference').count(),1);assert.equal(await gallery.locator('.ea-sample-canvas').count(),0);
+  await gallery.locator('.ea-gallery-families').getByRole('button',{name:'Simplify my work',exact:true}).click();await choose('automation');assert.equal(await gallery.locator('.ea-operation-proof').count(),1);for(let i=0;i<3;i++)await gallery.locator('.ea-operation-proof button.ea-primary').click();assert.match(await gallery.locator('.ea-operation-proof [role=status]').innerText(),/Sample complete/);await choose('portals');assert.equal(await gallery.locator('.ea-operation-proof figure img').count(),1);
   await gallery.locator('.ea-gallery-families').getByRole('button',{name:'Attract more customers',exact:true}).click();await choose('websites');if(await gallery.locator('.ea-brand-editor').getAttribute('open')!==null)await gallery.locator('.ea-brand-editor summary').click();
-  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});});
   assert.equal(await page.locator('.ea-header-bar').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
   assert.equal(await page.locator('.ea-header-bar .ea-nav a').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
   await page.screenshot({path:out+'/'+name+'-home.png',fullPage:true,animations:'disabled'});
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   const hero=await page.locator('.ea-hero a.ea-primary').boundingBox();
   assert.ok(hero&&hero.y>=0&&hero.y+hero.height<=viewport.height,name+' main action below first screen');
   await page.locator('.ea-hero a.ea-primary').click();

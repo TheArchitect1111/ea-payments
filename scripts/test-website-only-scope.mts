@@ -40,3 +40,7 @@ import {cardSampleHref} from '../lib/ea-storefront/experience-samples';
 for(const sample of samplesFor('digital-card'))assert.equal(cardSampleHref(sample.id),'/ea-storefront/experience/card/'+sample.id);
 await import('./test-ea-connect-digital-cards.mjs');
 console.log('PASS reused EA Connect contract; preview adapter does not install the production runtime');
+
+import {productPriority} from '../lib/ea-storefront/product-priority';
+assert.deepEqual([...productPriority].sort(),[...catalog].sort());assert.deepEqual(productPriority.slice(0,2),['websites','portals']);
+console.log('PASS all 22 products ranked; website and portal flagship priority; inquiry boundary unchanged');

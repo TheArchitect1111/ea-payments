@@ -9,7 +9,7 @@ export default function SolutionProof({offering,qrPng,sampleCodes={},sampleUrls=
  const qr=offering==='qr',examples=qr?qrExamples:websiteExamples,example=examples[selected]||examples[0];
  return <section className="ea-proof ea-rich-proof" id={offering+'-demo'} tabIndex={-1} aria-label={qr?'QR demonstrations':'Website concepts'}>
   <div className="ea-proof-heading"><p className="ea-eyebrow">{qr?'One scan. So many possibilities.':'Picture your business online.'}</p><h4>{qr?'Make the moment count.':'See your business come to life.'}</h4><p>{qr?'Choose a situation, then try the experience your customers could have.':'Explore a few different website styles. Choose the one that feels closest to your goals.'}</p></div>
-  <div className="ea-example-picker" aria-label="Choose a demonstration">{examples.map((s,i)=><button key={s.id} type="button" aria-pressed={selected===i} onClick={()=>setSelected(i)}><img src={'/ea-outcomes/'+s.image+'.jpg'} alt="" width={320} height={200} loading="lazy"/><strong>{s.label}</strong></button>)}</div>
+  <div className="ea-example-picker" aria-label="Choose a demonstration">{examples.map((s,i)=><button key={s.id} type="button" aria-pressed={selected===i} onClick={()=>setSelected(i)}><span className="ea-example-number" aria-hidden="true">{String(i+1).padStart(2,'0')}</span><strong>{s.label}</strong></button>)}</div>
   <div className="ea-example-stage">
    <div className="ea-example-preview" style={{'--example-accent':example.accent} as React.CSSProperties}>
     <div className="ea-example-top"><strong>{example.brand}</strong><span>Design concept</span></div>
