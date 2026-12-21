@@ -1,0 +1,2 @@
+# Proof-first repair
+Remove duplicated goal-page narrative and repeated feature panels. Four fictional website samples use a local-only functional preview: filter a menu or collection, select items/services, confirm a simulated order or request. No external traffic, payments, appointments or production access. Existing EA palette, components, brand context and illustrative imagery. Product tile colors are design swatches, not product photographs. Unverified offering previews explicitly pending. No 9/10 claim without rendered review. Preserve all release boundaries.

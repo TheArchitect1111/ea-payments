@@ -93,21 +93,22 @@ try{
   const hero=await page.locator('.ea-hero a.ea-primary').boundingBox();
   assert.ok(hero&&hero.y>=0&&hero.y+hero.height<=viewport.height,name+' main action below first screen');
   await page.locator('.ea-hero a.ea-primary').click();
-  const goalCases=[['start','Make your dream a business.','brand-identity'],['attract','Be the business they remember.','qr'],['simplify','Make room for the work you love.','automation'],['career','Let your experience open doors.','career-kit'],['celebrate','Make the moments that matter yours.','invitations']];
+  const goalCases=[['start','Make your dream a business.','websites'],['attract','Be the business they remember.','qr'],['simplify','Make room for the work you love.','portals'],['career','Let your experience open doors.','career-kit'],['celebrate','Make the moments that matter yours.','invitations']];
   const links=await page.locator('.ea-goal-link').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
   assert.deepEqual(links,goalCases.map(([g])=>'/ea-storefront/solutions/'+g));
   for(const [g,headline,initial] of goalCases){
    const goalPage=await context.newPage(),goalErrors=[];goalPage.on('pageerror',e=>goalErrors.push(e.message));
    assert.equal((await goalPage.goto(origin+'/ea-storefront/solutions/'+g,{waitUntil:'networkidle'}))?.status(),200);
    assert.equal(await goalPage.locator('h1').innerText(),headline);assert.equal(await goalPage.locator('main').getAttribute('data-goal'),g);
-   const backgrounds={start:'rgb(250, 248, 243)',attract:'rgb(237, 244, 251)',simplify:'rgb(237, 243, 241)',career:'rgb(241, 244, 248)',celebrate:'rgb(255, 244, 238)'};assert.equal(await goalPage.locator('.ea-path-hero').evaluate(e=>getComputedStyle(e).backgroundColor),backgrounds[g]);
-   assert.ok(await goalPage.locator('.ea-path-hero img').evaluate(i=>i.complete&&i.naturalWidth>0));
+   assert.equal(await goalPage.locator('.ea-compact-goal').count(),1);
+   assert.equal(await goalPage.locator('.ea-path-features,.ea-path-benefits,.ea-path-next').count(),0);
    assert.equal(await goalPage.locator('.ea-gallery-featured').getAttribute('data-selected-offering'),initial);
    const options=await goalPage.locator('.ea-gallery-choice').evaluateAll(es=>es.map(e=>e.getAttribute('data-offering')));assert.ok(options.length>=2&&options.length<22);
    if(['simplify','career','celebrate'].includes(g))assert.equal(await goalPage.locator('a[href*="offering="]').count(),0);
+   if(g==='start'){assert.equal(await goalPage.locator('.ea-live-demo').count(),1);assert.equal(await goalPage.locator('.ea-live-items article').count(),3);await goalPage.locator('.ea-live-filters button').last().click();assert.equal(await goalPage.locator('.ea-live-items article').count(),1);await goalPage.locator('.ea-live-item-info button').click();await goalPage.locator('.ea-demo-review').click();await goalPage.getByRole('button',{name:'Confirm sample order'}).click();assert.match(await goalPage.locator('.ea-live-confirm [role=status]').innerText(),/No real order/);}
    await layout(goalPage,name+' '+g+' path');await goalPage.screenshot({path:out+'/'+name+'-'+g+'-path.png',fullPage:true,animations:'disabled'});
-   const detail=goalPage.locator('.ea-path-feature-link').last();const target=await detail.getAttribute('href');await detail.click();await goalPage.waitForURL(url=>url.pathname.endsWith('/'+g)&&url.hash==='#experience-gallery');
-   assert.equal(await goalPage.locator('.ea-gallery-featured').getAttribute('data-selected-offering'),new URL(target,origin).searchParams.get('example'));
+   const detail=goalPage.locator('.ea-gallery-choice').last(),target=await detail.getAttribute('data-offering');await detail.click();
+   assert.equal(await goalPage.locator('.ea-gallery-featured').getAttribute('data-selected-offering'),target);
    assert.deepEqual(goalErrors,[],g+' browser errors');await goalPage.close();
   }
   pass(name+' five distinct goal paths and relevant example selection');
@@ -136,7 +137,7 @@ try{
   await page.locator('#websites-demo .ea-example-picker button').nth(1).click();
   assert.match(await page.locator('#websites-demo .ea-example-top').innerText(),/Willow Studio/);
   const webLink=await page.locator('#websites-demo a.ea-primary').getAttribute('href');assert.equal(webLink,'/ea-storefront/experience/website/shop');
-  const web=await context.newPage();assert.equal((await web.goto(origin+webLink))?.status(),200);assert.match(await web.locator('h1').innerText(),/Thoughtfully made/);await web.locator('nav a[href="#services"]').click();await web.waitForURL('**#services');await web.close();
+  const web=await context.newPage();assert.equal((await web.goto(origin+webLink))?.status(),200);assert.match(await web.locator('h1').innerText(),/Thoughtfully made/);await web.locator('nav a[href="#services"]').click();await web.waitForURL('**#services');await web.locator('.ea-live-item-info button').first().click();await web.locator('.ea-demo-review').click();await web.getByRole('button',{name:'Confirm sample order'}).click();assert.match(await web.locator('.ea-live-confirm [role=status]').innerText(),/No real order/);await layout(web,name+' interactive shop');await web.screenshot({path:out+'/'+name+'-shop-proof.png',fullPage:true,animations:'disabled'});await web.close();
   await page.locator('#ea-recommendation a[href*="offering=qr"]').click();
   await page.waitForURL('**/contact?offering=qr&goal=attract');
   await layout(page,name+' contact');
