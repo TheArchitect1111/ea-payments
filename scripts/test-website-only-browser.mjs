@@ -49,8 +49,10 @@ try{
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const response=await page.goto(origin+'/ea-storefront/launch',{waitUntil:'networkidle'});
-  assert.equal(response?.status(),200);await page.getByRole('heading',{name:'Build your dreams. Live your life.'}).waitFor();
+  assert.equal(response?.status(),200);await page.getByRole('heading',{name:'Bring your ideas to life.'}).waitFor();
   await layout(page,name+' storefront');
+  assert.equal(await page.locator('.ea-header-bar').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
+  assert.equal(await page.locator('.ea-header-bar .ea-nav a').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
   await page.screenshot({path:out+'/'+name+'-home.png',fullPage:true,animations:'disabled'});
   const hero=await page.locator('.ea-hero a.ea-primary').boundingBox();
   assert.ok(hero&&hero.y>=0&&hero.y+hero.height<=viewport.height,name+' main action below first screen');

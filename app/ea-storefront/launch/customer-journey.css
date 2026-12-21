@@ -98,3 +98,9 @@
 }
 
 .ea-journey .ea-recommendation{scroll-margin-top:12px}
+
+/* Brand-aligned, full-width black navigation. Keep the original logo intact. */
+.ea-journey .ea-header-bar{background:#000;color:#fff}
+.ea-journey .ea-header-bar .ea-brand,.ea-journey .ea-header-bar .ea-nav a{color:#fff}
+.ea-journey .ea-header-bar :focus-visible{outline:3px solid #9ac8ff;outline-offset:3px}
+.ea-journey .ea-header-bar .ea-nav a:hover{text-decoration:underline;text-underline-offset:4px}
