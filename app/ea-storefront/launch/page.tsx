@@ -136,7 +136,7 @@ export default async function LaunchPreview() {
       </div>
       <footer><div className="wrap"><h2>Start with what matters to you.</h2>
         <p>Not sure which offering fits? Tell us what you want to accomplish.</p>
-        <a className="cta" href={inquiry('finding the right EA solution')}>Draft a general inquiry</a>
+        <a className="cta" href={marketing ? '/contact' : inquiry('finding the right EA solution')}>{marketing ? 'Tell us what you need' : 'Draft a general inquiry'}</a>
         <p className="small">© Efficiency Architects · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/support">Support</a> · <a href={inquiry('general support')}>{SUPPORT_EMAIL}</a></p>
       </div></footer>
     </main>

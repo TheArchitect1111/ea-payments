@@ -12,3 +12,11 @@ export function inquiryCopy(slug: 'qr' | 'websites') {
     ? { desc:'Make your chosen destination easy to reach with a scan.', includes:['Discuss your destination and branding','Confirm the right QR solution'], delivery:'Availability and delivery will be confirmed before any order.' }
     : { desc:'Give customers a clear place to discover, understand and contact your business.', includes:['Discuss your website goals and mobile experience','Confirm content, functionality and handover scope'], delivery:'Scope, timing and hosting terms will be confirmed before any order.' };
 }
+
+/** Server-side attribution for the dedicated inquiry path. Never grants a sale. */
+export function resolveInquiryOffering(offering: unknown, marketing: boolean):
+  {ok:true;offering?:'qr'|'websites'} | {ok:false} {
+  if (offering === undefined) return {ok:true};
+  if (!marketing || !inquiryOfferingAllowed(offering)) return {ok:false};
+  return {ok:true,offering};
+}

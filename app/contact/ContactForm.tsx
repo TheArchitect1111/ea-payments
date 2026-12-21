@@ -20,7 +20,8 @@ export default function ContactForm({offering}:{offering?:string}) {
       email: String(form.get('email') ?? ''),
       organization: String(form.get('organization') ?? ''),
       intent: String(form.get('intent') ?? 'discovery'),
-      message: (offering ? 'Offering: '+offering+'\n' : '') + String(form.get('message') ?? ''),
+      ...(offering !== undefined ? { offering } : {}),
+      message: String(form.get('message') ?? ''),
     };
 
     try {
