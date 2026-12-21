@@ -59,3 +59,82 @@ test('CAS conflict and failed readback are not success',async()=>{
  const d=await f.run(preparer,{action:'prepare'});const approve=f.args(reviewer,{action:'approve',termsSha256:d.termsSha256,acceptSyntheticAgreement:true});
  await assert.rejects(()=>persistCloseCommissioning({...approve,read:async()=>{const state=await f.read();delete state.proposalPublisherRehearsals[0].closeTestOrder;return state;}}),/CLOSE_ORDER_APPROVAL_CHANGED/);
 });
+
+import Stripe from 'stripe';
+import {runCloseProvider,transferCloseProject} from '../lib/close-provider.mjs';
+const webhooks=new Stripe('offline-fixture').webhooks;
+async function providerFixture(){
+ const f=await fixture();
+ const draft=await f.run(preparer,{action:'prepare'});
+ await f.run(reviewer,{action:'approve',termsSha256:draft.termsSha256,acceptSyntheticAgreement:true});
+ const secret='whsec_offline',id='cs_test_Fixture',intent='pi_fixture';
+ const charge={livemode:false,payment_intent:intent,paid:true,captured:true,disputed:false,refunded:false,
+  amount_refunded:0,amount_captured:50000,currency:'usd'};
+ const session={id,livemode:false,mode:'payment',amount_total:50000,currency:'usd',status:'open',
+  payment_status:'unpaid',url:'https://checkout.stripe.com/fixture'};
+ let creates=0,project,launch,projects=0;
+ const event={id:'evt_Fixture',livemode:false,type:'checkout.session.completed',
+  data:{object:{id,payment_status:'paid',payment_intent:intent}}};
+ const stripe={webhooks,accounts:{retrieve:async()=>({id:approvedAccount})},events:{retrieve:async()=>event},
+  checkout:{sessions:{create:async(params,opts)=>{
+    assert.match(opts.idempotencyKey,/^close-[a-f0-9]{64}$/);
+    assert.equal(params.metadata.proposalId,undefined);
+    session.metadata=params.metadata;creates++;return session;
+  },retrieve:async()=>session}}};
+ const read=async()=>({...await f.read(),launches:launch?[launch]:[],approvals:launch?[launch.approvalRecord]:[]});
+ const factory=(receipt,exact)=>transferCloseProject({read,exact,receipt,context:{organizationId:tenant},
+  queue:async(brief,guard)=>f.update(state=>{
+    const id='launch-1-abcdef';
+    guard({...state,launches:[]},id);
+    launch={...brief,id,status:'under-review',approvalRecord:{id:'approval',launchId:id,status:'queued'}};
+  }),
+  portalSlug:'test',projectIdFor:()=> 'proj-syn-fixture',seedFor:()=>({}),
+  store:{getProject:async()=>project,createProject:async p=>{
+    projects++;project={...p,status:'ACTIVE',revision:1,state:{...p.state,synthetic:true}};
+  }}});
+ const run=(action,data={},actor=preparer)=>runCloseProvider({...f.args(actor,{action,...data}),read,stripe,secret,factory});
+ function paid(){
+  Object.assign(session,{status:'complete',payment_status:'paid',payment_intent:{id:intent,livemode:false,
+    status:'succeeded',amount_received:50000,currency:'usd',latest_charge:charge}});
+  const payload=JSON.stringify(event);
+  return {payload,signature:webhooks.generateTestHeaderString({payload,secret})};
+ }
+ return {run,paid,charge,session,event,stripe,f,creates:()=>creates,projects:()=>projects,project:()=>project,
+   approveLaunch:id=>{launch={...launch,id:'launch-1-abcdef',status:'approved',notes:'EA Close synthetic '+id,
+     approvalRecord:{id:'approval',launchId:'launch-1-abcdef',status:'approved'}};}};
+}
+test('Close provider binds once, verifies signature, replays CAS and requires approved durable project',async()=>{
+ const x=await providerFixture();
+ await assert.rejects(x.run('bind',{},reviewer),/PREPARER/);
+ await x.run('bind');await x.run('bind');assert.equal(x.creates(),1);
+ const signed=x.paid();
+ await assert.rejects(x.run('settle',{...signed,payload:signed.payload+' '}));
+ const r=await x.run('settle',signed);
+ const writes=x.f.writes();
+ assert.deepEqual(await x.run('settle',signed),r);assert.equal(x.f.writes(),writes);
+ const cmd={handoffId:r.handoffId};
+ assert.equal((await x.run('handoff',cmd)).status,'PENDING_FACTORY_APPROVAL');
+ assert.equal((await x.run('handoff',cmd)).status,'PENDING_FACTORY_APPROVAL');assert.equal(x.projects(),0);
+ x.approveLaunch(r.handoffId);
+ assert.equal((await x.run('handoff',cmd)).status,'PREVIEW_PROJECT_VERIFIED');
+ await x.run('handoff',cmd);assert.equal(x.projects(),1);
+ x.project().state.closeReceiptId='wrong';
+ await assert.rejects(x.run('handoff',cmd),/READBACK/);
+});
+test('provider rejects wrong account before create and stale reservations',async()=>{
+ const x=await providerFixture();
+ x.stripe.accounts.retrieve=async()=>({id:'wrong'});
+ await assert.rejects(x.run('bind'),/ACCOUNT/);assert.equal(x.creates(),0);
+ const y=await providerFixture();
+ y.f.tamper(r=>r.closeTestOrder.bindingStartedAt=1);
+ await assert.rejects(y.run('bind'),/WINDOW/);assert.equal(y.creates(),0);
+});
+test('settlement denies refund, dispute, live session, metadata change and unrelated event',async()=>{
+ const x=await providerFixture();await x.run('bind');const signed=x.paid();
+ for(const [obj,key,bad] of [[x.charge,'amount_refunded',1],[x.charge,'disputed',true],[x.session,'livemode',true],
+   [x.session.metadata,'closeRevision','bad'],[x.event.data.object,'id','cs_test_Other']]){
+   const prev=obj[key];obj[key]=bad;
+   await assert.rejects(x.run('settle',signed),/CLOSE_/);obj[key]=prev;
+ }
+ assert.equal((await x.f.read()).proposalPublisherRehearsals[0].closeTestOrder.receipts,undefined);
+});
