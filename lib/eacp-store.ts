@@ -30,6 +30,7 @@ export type EACPStoreData = {
   auditEvents: EACPAuditEvent[];
   marketingReviewers: EACPMarketingReviewerRecord[];
   proposalReviewPilots?: ProposalPilotRecord[];
+  closeAutomation?: Record<string, unknown>;
   proposalPublisherRehearsals?: ProposalPublisherRehearsalRecord[];
 };
 
@@ -275,6 +276,7 @@ function normalizeStore(parsed: Partial<EACPStoreData>): EACPStoreData {
     auditEvents,
     marketingReviewers: Array.isArray(parsed.marketingReviewers) ? parsed.marketingReviewers : [],
     ...(Array.isArray(parsed.proposalReviewPilots) ? { proposalReviewPilots: parsed.proposalReviewPilots } : {}),
+    ...(parsed.closeAutomation && typeof parsed.closeAutomation==='object' && !Array.isArray(parsed.closeAutomation) ? {closeAutomation:parsed.closeAutomation} : {}),
     ...(Array.isArray(parsed.proposalPublisherRehearsals) ? { proposalPublisherRehearsals: parsed.proposalPublisherRehearsals } : {}),
   };
 }

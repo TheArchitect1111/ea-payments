@@ -1,6 +1,6 @@
 import {createEACPLaunch} from '@/lib/eacp-launch';
 import Stripe from 'stripe';
-import {runCloseProvider,transferCloseProject} from '@/lib/close-provider.mjs';
+import {runAutomatedClose,runCloseProvider,transferCloseProject} from '@/lib/close-provider.mjs';
 import {requireFactoryPreviewAdminScope} from '@/lib/factory-preview-admin-scope';
 import {factoryPreviewStoreFromEnvironment} from '@/lib/factory-synthetic-project-store-loader.mjs';
 import {previewProjectIdForLaunch,previewProjectStateForLaunch} from '@/lib/eacp-preview-project';
@@ -14,6 +14,10 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const id=z.string().regex(/^publisher-[a-z0-9-]{1,72}$/);
 const commands=z.discriminatedUnion('action',[
+  z.object({action:z.literal('routine'),command:z.enum(['bind','settle','handoff','revoke']),
+    envelope:z.object({payload:z.string().max(5500),signature:z.string().max(100)}).strict(),
+    slot:z.number().int().min(0).max(2),payload:z.string().max(65536).optional(),
+    signature:z.string().max(1024).optional(),handoffId:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict(),
   z.object({action:z.literal('bind'),proposalId:id}).strict(),
   z.object({action:z.literal('settle'),proposalId:id,payload:z.string().max(65536),signature:z.string().max(1024)}).strict(),
   z.object({action:z.literal('handoff'),proposalId:id,handoffId:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
@@ -47,7 +51,6 @@ export async function POST(req:NextRequest){
   try{
     const auth=await requireEACPAdminAction(req);
     if(!auth.ok)return reply({error:auth.error},auth.status);
-    const scope=resolvePublisherScope(auth.context,process.env);
     const raw=await req.text();
     if(raw.length>131072)return reply({error:'CLOSE_COMMAND_TOO_LARGE'},413);
     let value:unknown;
@@ -55,6 +58,25 @@ export async function POST(req:NextRequest){
     const command=commands.safeParse(value);
     if(!command.success)return reply({error:'CLOSE_COMMISSIONING_COMMAND_INVALID'},400);
     const input=command.data;
+    if(input.action==='routine'){
+      const key=process.env.STRIPE_TEST_SECRET_KEY;
+      const secret=process.env.EA_CLOSE_TEST_WEBHOOK_SECRET;
+      const admin=await requireFactoryPreviewAdminScope(req);
+      if(!auth.context||!admin.ok||admin.scope.previewOrganizationId!==auth.context.organizationId||
+         admin.scope.actor.email.trim().toLowerCase()!==auth.actorEmail||!admin.scope.portalSlug)
+        return reply({error:'CLOSE_ROUTINE_ADMIN_REQUIRED'},403);
+      if(input.command!=='revoke'&&(!key||!/^([rs]k)_test_/.test(key)||!secret?.startsWith('whsec_')))
+        return reply({error:'CLOSE_TEST_PROVIDER_CONFIGURATION_REQUIRED'},503);
+      const store=input.command==='handoff'?await factoryPreviewStoreFromEnvironment():undefined;
+      try{
+        const record=await runAutomatedClose({env:process.env,context:auth.context,input,
+          read:()=>readEACPStore(auth.context),
+          update:(fn:Parameters<typeof updateEACPStore>[0])=>updateEACPStore(fn,auth.context),
+          stripe:key&&/^([rs]k)_test_/.test(key)?new Stripe(key):undefined,secret,store,portalSlug:admin.scope.portalSlug});
+        return reply({record});
+      }finally{await store?.close();}
+    }
+    const scope=resolvePublisherScope(auth.context,process.env);
     if(input.action==='bind'||input.action==='settle'||input.action==='handoff'){
       const key=process.env.STRIPE_TEST_SECRET_KEY;
       const secret=process.env.EA_CLOSE_TEST_WEBHOOK_SECRET;

@@ -79,7 +79,7 @@ async function providerFixture(){
   checkout:{sessions:{create:async(params,opts)=>{
     assert.match(opts.idempotencyKey,/^close-[a-f0-9]{64}$/);
     assert.equal(params.metadata.proposalId,undefined);
-    session.metadata=params.metadata;creates++;return session;
+    session.metadata=params.metadata;session.expires_at=params.expires_at;creates++;return session;
   },retrieve:async()=>session}}};
  const read=async()=>({...await f.read(),launches:launch?[launch]:[],approvals:launch?[launch.approvalRecord]:[]});
  const factory=(receipt,exact)=>transferCloseProject({read,exact,receipt,context:{organizationId:tenant},
@@ -137,4 +137,79 @@ test('settlement denies refund, dispute, live session, metadata change and unrel
    await assert.rejects(x.run('settle',signed),/CLOSE_/);obj[key]=prev;
  }
  assert.equal((await x.f.read()).proposalPublisherRehearsals[0].closeTestOrder.receipts,undefined);
+});
+
+import {fixture as policyFixture} from './close-policy.test.mjs';
+import {runAutomatedClose} from '../lib/close-provider.mjs';
+async function automation(short=false){
+ const provider=await providerFixture();
+ const {args}=policyFixture(),{env,context,envelope}=args(short?{}:{expires:Math.floor(Date.now()/1000)+3000});
+ provider.stripe.accounts.retrieve=async()=>({id:env.EA_CLOSE_APPROVED_TEST_ACCOUNT_ID});
+ let state={version:0,approvals:[],launches:[],proposalPublisherRehearsals:[]},project,creates=0;
+ const read=async()=>structuredClone(state);
+ const update=async fn=>{
+   const next=await read();
+   if(await fn(next)===false)return;
+   assert.equal(state.version,next.version);next.version++;state=next;
+ };
+ const store={getProject:async()=>project,createProject:async p=>{
+   creates++;project={...p,state:{...p.state,synthetic:true},status:'ACTIVE',revision:1};
+ }};
+ const run=(command,data={})=>runAutomatedClose({context,env,read,update,store,portalSlug:'synthetic',
+    input:{action:'routine',command,slot:0,envelope,...data},stripe:provider.stripe,secret:'whsec_offline'});
+ return {provider,run,read,project:()=>project,creates:()=>creates};
+}
+test('policy checks bind, settle and persist a sink without any independent decision or approved launch',async()=>{
+ const {run,read,provider,project,creates}=await automation();
+ await assert.rejects(run('bind',{envelope:{payload:'bad',signature:'bad'}}));
+ assert.equal(provider.creates(),0);
+ await run('bind');await run('bind');assert.equal(provider.creates(),1);
+ const event=provider.paid();
+ await assert.rejects(run('settle',{...event,payload:event.payload+' '}));
+ const paid=await run('settle',event);
+ assert.equal(paid.status,'SYNTHETIC_SETTLEMENT_RECORDED');
+ const cmd={handoffId:paid.handoffId};
+ await assert.rejects(run('handoff',{handoffId:'f'.repeat(64)}));
+ provider.charge.refunded=true;
+ await assert.rejects(run('handoff',cmd));assert.equal(creates(),0);
+ provider.charge.refunded=false;
+ const result=await run('handoff',cmd);
+ assert.equal(result.status,'SYNTHETIC_PROJECT_VERIFIED');
+ assert.equal(result.independentAcceptance,false);assert.equal(result.releaseAuthorized,false);
+ assert.equal(project().state.deliveryEnabled,false);
+ const state=await read();
+ assert.deepEqual(state.approvals,[]);assert.deepEqual(state.launches,[]);
+ assert.deepEqual(state.proposalPublisherRehearsals,[]);
+ await run('settle',event);await run('handoff',cmd);
+ assert.deepEqual(await read(),state);assert.equal(creates(),1);
+ project().state.closeReceiptId='wrong';await assert.rejects(run('handoff',cmd));
+ await run('revoke');await assert.rejects(run('bind',{slot:1}));
+ await assert.rejects(run('settle',event));await assert.rejects(run('handoff',cmd));
+});
+test('revocation before first checkout blocks the whole batch without writing a provider session',async()=>{
+ const {run,provider}=await automation();
+ await run('revoke');await run('revoke');
+ await assert.rejects(run('bind'));await assert.rejects(run('bind',{slot:1}));
+ assert.equal(provider.creates(),0);
+});
+
+import {createFactoryPreviewSupabaseStore} from '../lib/factory-preview-supabase-store.mjs';
+test('routine sessions cannot outlive the authorization window and revocation expires open sessions',async()=>{
+ const short=await automation(true);
+ await assert.rejects(short.run('bind'),/WINDOW_TOO_SHORT/);
+ assert.equal(short.provider.creates(),0);
+ const x=await automation();await x.run('bind');
+ assert.ok(x.provider.session.expires_at>Date.now()/1000);
+ x.provider.stripe.checkout.sessions.expire=async id=>{
+   assert.equal(id,x.provider.session.id);
+   x.provider.session.status='expired';return x.provider.session;
+ };
+ assert.equal((await x.run('revoke')).providerReconciliationRequired,false);
+ assert.equal(x.provider.session.status,'expired');
+ await assert.rejects(x.run('bind'));
+});
+test('Factory blocks automated sinks before any publishing, lifecycle or delivery work',async()=>{
+ const store=createFactoryPreviewSupabaseStore({pool:{},contextSecret:Buffer.alloc(32).toString('base64url')});
+ for(const name of ['writePublishedWebsitePage','updateModuleState','transition','changeDelivery','reviewDelivery','readDelivery'])
+   await assert.rejects(store[name]('proj-syn-close-fixture'),/cannot authorize output/);
 });
