@@ -20,10 +20,12 @@ function run(){
 }
 function policy(){return {kind:STANDING_KIND,version:1,provider:'stripe-test',release,operator:'executor',approver:'policy-owner',
  issuedAt:new Date(now-1000).toISOString(),expires,production:false,externalDelivery:false,sinkOnly:true,disposable:true,testAccountId:account,totalTestCents:200,runs:[run(),run()]};}
-const keys=['EA_RUN6_APPROVAL_PUBLIC_KEY','EA_RUN6_STANDING_SANDBOX_POLICY_ENABLED','EA_RUN6_STANDING_SANDBOX_POLICY_SHA256','EA_RUN6_APPROVED_TEST_ACCOUNT_ID','VERCEL','VERCEL_ENV','VERCEL_TARGET_ENV'];
+const keys=['EA_SANDBOX_ISSUER_PUBLIC_KEY','EA_SANDBOX_ISSUER_SHA256','EA_RUN6_APPROVAL_PUBLIC_KEY','EA_RUN6_STANDING_SANDBOX_POLICY_ENABLED','EA_RUN6_STANDING_SANDBOX_POLICY_SHA256','EA_RUN6_APPROVED_TEST_ACCOUNT_ID','VERCEL','VERCEL_ENV','VERCEL_TARGET_ENV'];
 function envelope(p,id=p.runs[0].order.requestId){
  const raw=Buffer.from(JSON.stringify(p));
- process.env.EA_RUN6_APPROVAL_PUBLIC_KEY=publicKey.export({type:'spki',format:'pem'});
+ delete process.env.EA_RUN6_APPROVAL_PUBLIC_KEY;
+ process.env.EA_SANDBOX_ISSUER_SHA256=createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex');
+ process.env.EA_SANDBOX_ISSUER_PUBLIC_KEY=publicKey.export({type:'spki',format:'pem'});
  process.env.EA_RUN6_STANDING_SANDBOX_POLICY_ENABLED='1';process.env.EA_RUN6_STANDING_SANDBOX_POLICY_SHA256=createHash('sha256').update(raw).digest('hex');
  process.env.EA_RUN6_APPROVED_TEST_ACCOUNT_ID=account;process.env.VERCEL='1';process.env.VERCEL_ENV='preview';process.env.VERCEL_TARGET_ENV='preview';
  return {payload:raw.toString('base64url'),signature:sign(null,raw,privateKey).toString('base64url'),requestId:id};
