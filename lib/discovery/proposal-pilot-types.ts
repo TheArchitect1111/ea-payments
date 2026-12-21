@@ -35,6 +35,7 @@ export type ProposalPublisherRehearsalRecord = Omit<ProposalPilotRecord, 'author
   preparerId: string;
   reviewerId: string;
   channel: 'admin' | 'ctp';
+  closeTestOrder?: CloseTestOrder;
   receipt?: {
     id: string;
     mode: 'STAGED_NO_DELIVERY';
@@ -51,3 +52,7 @@ export type ProposalPublisherRehearsalRecord = Omit<ProposalPilotRecord, 'author
     envelopeBase64: string;
   };
 };
+
+/** Test-only reconciliation extension. No authority to create or activate a commercial order. */
+export type CloseTestBinding = {tenantId:string;proposalId:string;recordId:string;revisionSha256:string;stage:'deposit'|'final';sessionId:string;paymentIntent:string;amountCents:number;currency:'usd'};
+export type CloseTestOrder = {environment:'test';status:'APPROVED_IMMUTABLE';revoked:boolean;tenantId:string;proposalId:string;proposalSha256:string;agreementReceiptId:string;testAccountId:string;recordId:string;totalCents:number;depositCents:number;currency:'usd';sessions:Partial<Record<'deposit'|'final',string>>;receipts?:Partial<Record<'deposit'|'final',CloseTestBinding & {binding:CloseTestBinding;id:string;status:'SETTLEMENT_RECORDED';revoked:boolean}>>;handoff?:{id:string;status:'HELD_NO_FACTORY_WRITE';tenantId:string;proposalId:string;revisionSha256:string;settlementReceiptId:string;fulfillmentAuthorized:false}|null};
