@@ -14,7 +14,7 @@ export function fixture(){
    EA_CLOSE_AUTOMATION_ENABLED:'1',EA_CLOSE_AUTOMATION_POLICY_SHA256:policyDigest,
    EA_CLIENT_FIRST_PILOT_TENANT:limits.tenant,EA_CLIENT_FIRST_PILOT_PREPARER_EMAIL:email,
    EA_CLOSE_APPROVED_TEST_ACCOUNT_ID:'acct_fixtureABCD',EA_CLOSE_OPERATIONS_SHA256:sha('fixture'),
-   EA_RUN6_APPROVAL_PUBLIC_KEY:publicKey.export({type:'spki',format:'pem'})};
+   EA_SANDBOX_ISSUER_SHA256:sha(publicKey.export({type:'spki',format:'der'})),EA_SANDBOX_ISSUER_PUBLIC_KEY:publicKey.export({type:'spki',format:'pem'})};
  const b={kind:limits.kind,policyDigest,operationsDigest:env.EA_CLOSE_OPERATIONS_SHA256,
    release:{repository:limits.repository,branch:limits.branch,commitSha:env.VERCEL_GIT_COMMIT_SHA,
     deploymentId:env.VERCEL_DEPLOYMENT_ID,deploymentUrl:'https://'+env.VERCEL_URL},
@@ -39,7 +39,7 @@ test('deny wrong operator, tenant, host, key, pins, disabled and production',()=
    VERCEL_GIT_COMMIT_REF:'master',VERCEL_DEPLOYMENT_ID:'dpl_foreign',VERCEL_GIT_COMMIT_SHA:'f'.repeat(40),
    VERCEL_URL:'elsewhere.vercel.app',EA_CLOSE_AUTOMATION_ENABLED:'0',EA_FACTORY_PREVIEW_STORAGE:'0',
    EA_CLOSE_AUTOMATION_POLICY_SHA256:'',EA_CLOSE_OPERATIONS_SHA256:sha('changed'),
-   EA_CLOSE_APPROVED_TEST_ACCOUNT_ID:'acct_abcdefgh',EA_RUN6_APPROVAL_PUBLIC_KEY:''}))
+   EA_CLOSE_APPROVED_TEST_ACCOUNT_ID:'acct_abcdefgh',EA_SANDBOX_ISSUER_PUBLIC_KEY:''}))
    assert.throws(()=>authorizeCloseBatch({...x,env:{...x.env,[key]:value}}));
  for(const c of [{organizationId:'other'},{actor:{email:'foreign@example.invalid'}}])
    assert.throws(()=>authorizeCloseBatch({...x,context:{...x.context,...c}}));
@@ -59,4 +59,12 @@ test('Central Operations baseline cannot confer release or use foreign task evid
  assert.equal(baselineDigest(JSON.stringify(c)),sha(JSON.stringify(c)));
  assert.throws(()=>baselineDigest(JSON.stringify({...c,releaseAuthorized:true})));
  assert.throws(()=>baselineDigest(JSON.stringify({...c,sourceCommit:'a'.repeat(40)})));
+});
+
+test('legacy reviewer authority cannot substitute for a delegated routine issuer',()=>{
+ const x=fixture().args();
+ const key=x.env.EA_SANDBOX_ISSUER_PUBLIC_KEY;
+ for(const settings of [{EA_SANDBOX_ISSUER_SHA256:''},{EA_RUN6_APPROVAL_PUBLIC_KEY:key},
+  {EA_STACK_REVIEW_PUBLIC_KEY:key},{EA_RUN6_APPROVAL_PUBLIC_KEY:key,EA_SANDBOX_ISSUER_PUBLIC_KEY:''}])
+   assert.throws(()=>authorizeCloseBatch({...x,env:{...x.env,...settings}}));
 });
