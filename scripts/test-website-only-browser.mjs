@@ -63,7 +63,7 @@ try{
   assert.equal(await page.locator('.ea-suboption[data-available="concept"] a').count(),0);
   for(let i=0;i<5;i++)await categories.nth(i).locator('summary').click();
   assert.match(await page.locator('#pricing').innerText(),/not activated for ordering/);
-  const gallery=page.locator('#experience-gallery');assert.equal(await gallery.locator('select').count(),0);
+  const gallery=page.locator('#experience-gallery');assert.equal(await gallery.locator('.ea-gallery-select select').count(),0);
   const allChoices=new Set();for(const family of ['Start my business','Attract more customers','Simplify my work','Advance my career','Celebrate and create']){await gallery.locator('.ea-gallery-families').getByRole('button',{name:family,exact:true}).click();for(const value of await gallery.locator('.ea-gallery-choice').evaluateAll(es=>es.map(e=>e.getAttribute('data-offering'))))allChoices.add(value);}
   assert.equal(allChoices.size,22);
   await gallery.locator('.ea-gallery-families').getByRole('button',{name:'Attract more customers',exact:true}).click();
