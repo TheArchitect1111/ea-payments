@@ -1,0 +1,424 @@
+{
+  "websites": [
+    [
+      "Juniper Cafe",
+      "Juniper Cafe\nCoffee and community",
+      "Seasonal coffee, fresh pastries and a welcoming neighborhood space.",
+      "Explore our menu"
+    ],
+    [
+      "Willow Studio",
+      "Willow Studio\nThoughtfully made gifts",
+      "Discover handmade gift sets and personalized stationery.",
+      "Browse the collection"
+    ],
+    [
+      "Jordan Advisory",
+      "Jordan Advisory\nMake your next decision clear",
+      "Practical business strategy and leadership support.",
+      "Explore services"
+    ]
+  ],
+  "portals": [
+    [
+      "Customer workspace",
+      "Customer workspace",
+      "Submit a request;Review your project;Approve the next milestone",
+      "Only fictional customer records"
+    ],
+    [
+      "Training workspace",
+      "Training workspace",
+      "Open lesson one;Review course resources;Complete practice task",
+      "Only fictional member records"
+    ],
+    [
+      "Admin workspace",
+      "Admin workspace",
+      "Review incoming request;Assign owner;Approve completed task",
+      "Only fictional admin records"
+    ]
+  ],
+  "customer-acquisition": [
+    [
+      "Cafe opening",
+      "Local coffee lovers",
+      "Juniper opening\nFresh pastries and coffee.\nhttps://example.invalid/juniper",
+      "Instagram;Facebook"
+    ],
+    [
+      "Maker collection",
+      "Gift shoppers",
+      "Willow gift collection\nPersonalized stationery and gifts.\nhttps://example.invalid/willow",
+      "Instagram;Facebook"
+    ],
+    [
+      "Workshop campaign",
+      "Small business teams",
+      "Next Chapter workshops\nPractical team skills.\nhttps://example.invalid/learn",
+      "LinkedIn"
+    ]
+  ],
+  "automation": [
+    [
+      "Customer request",
+      "Receive request;Assign staff;Approve response;Update customer",
+      "Customer portal and work queue",
+      "Owner approval before customer update"
+    ],
+    [
+      "Workshop enrollment",
+      "Receive registration;Check availability;Review enrollment;Confirm seat",
+      "Training portal and calendar",
+      "Staff approval before confirmation"
+    ],
+    [
+      "Order review",
+      "Receive order;Check inventory;Prepare item;Review delivery",
+      "Shop and operations workspace",
+      "Review before delivery"
+    ]
+  ],
+  "brand-identity": [
+    [
+      "Juniper Cafe",
+      "Juniper Cafe",
+      "Neighborhood coffee and conversation",
+      "Forest green #284d36"
+    ],
+    [
+      "Willow Studio",
+      "Willow Studio",
+      "Thoughtful gifts and stationery",
+      "Warm clay #805138"
+    ],
+    [
+      "Jordan Advisory",
+      "Jordan Advisory",
+      "Clarity for business leaders",
+      "Deep blue #253d62"
+    ]
+  ],
+  "business-launch-kit": [
+    [
+      "Juniper Cafe",
+      "Juniper Cafe",
+      "Meet your new favorite cafe",
+      "Forest green #284d36"
+    ],
+    [
+      "Willow Studio",
+      "Willow Studio",
+      "Discover thoughtful gifts",
+      "Warm clay #805138"
+    ],
+    [
+      "Next Chapter",
+      "Next Chapter",
+      "Learn practical team skills",
+      "Indigo #3f4d92"
+    ]
+  ],
+  "marketing-design": [
+    [
+      "Cafe opening",
+      "Grand opening",
+      "Juniper Cafe #284d36",
+      "Coffee, pastry and community"
+    ],
+    [
+      "New collection",
+      "Made for giving",
+      "Willow Studio #805138",
+      "Explore our gift collection"
+    ],
+    [
+      "Training workshop",
+      "Learn by doing",
+      "Next Chapter #3f4d92",
+      "Practical workshops for teams"
+    ]
+  ],
+  "digital-card": [
+    [
+      "Consultant",
+      "Jordan Lee\njordan@example.invalid\n+1 202 555 0101",
+      "Jordan Advisory"
+    ],
+    [
+      "Trainer",
+      "Taylor Brooks\ntaylor@example.invalid\n+1 202 555 0102",
+      "Next Chapter"
+    ],
+    [
+      "Maker",
+      "Alex Morgan\nalex@example.invalid\n+1 202 555 0103",
+      "Willow Studio"
+    ]
+  ],
+  "qr": [
+    [
+      "Restaurant menu",
+      "https://example.invalid/menu",
+      "Juniper Cafe"
+    ],
+    [
+      "Portfolio",
+      "https://example.invalid/portfolio",
+      "Jordan Advisory"
+    ],
+    [
+      "Workshop details",
+      "https://example.invalid/workshops",
+      "Next Chapter"
+    ]
+  ],
+  "presentations": [
+    [
+      "Consulting proposal",
+      "Business clarity",
+      "Current challenge\nUnclear priorities and scattered requests.\n\nProposed approach\nMap the workflow and agree priorities.\n\nNext steps\nReview scope and approve a plan.",
+      "Editorial #253d62"
+    ],
+    [
+      "Training deck",
+      "Better teamwork",
+      "Learning goal\nPractice giving useful feedback.\n\nActivity\nDiscuss a sample scenario in pairs.\n\nTakeaway\nAgree one action for the next meeting.",
+      "Modern #3f4d92"
+    ],
+    [
+      "Creative pitch",
+      "Willow Studio",
+      "Our idea\nMeaningful gifts with a personal touch.\n\nCollection\nGift boxes and stationery.\n\nNext steps\nExplore a sample collection.",
+      "Warm #805138"
+    ]
+  ],
+  "career-kit": [
+    [
+      "Operations manager",
+      "Organized volunteer schedules and managed project deadlines.",
+      "Operations Manager",
+      "Process documentation and team coordination."
+    ],
+    [
+      "Training specialist",
+      "Created practice exercises and facilitated small group sessions.",
+      "Training Specialist",
+      "Instructional planning and learner support."
+    ],
+    [
+      "Creative coordinator",
+      "Coordinated sample brand assets and reviewed delivery files.",
+      "Creative Coordinator",
+      "Visual organization and client communication."
+    ]
+  ],
+  "headshots": [
+    [
+      "Executive portrait",
+      "Executive portrait",
+      "Natural",
+      "Professional profile"
+    ],
+    [
+      "Creative portrait",
+      "Creative portrait",
+      "Warm",
+      "Portfolio"
+    ],
+    [
+      "Speaker portrait",
+      "Speaker portrait",
+      "Editorial",
+      "Speaker profile"
+    ]
+  ],
+  "portfolio": [
+    [
+      "Consultant",
+      "Jordan Advisory\nBusiness strategy",
+      "Workflow review\nMapped a fictional intake process.\n\nPlanning\nCreated a sample prioritization plan.",
+      "Sample projects only"
+    ],
+    [
+      "Maker",
+      "Willow Studio\nIndependent maker",
+      "Stationery\nA coordinated paper collection.\n\nGift boxes\nPersonalized packaging study.",
+      "Sample projects only"
+    ],
+    [
+      "Trainer",
+      "Next Chapter\nWorkplace learning",
+      "Feedback workshop\nPractice-based session outline.\n\nAI literacy\nIntroductory team curriculum.",
+      "Sample projects only"
+    ]
+  ],
+  "media-kit": [
+    [
+      "Speaker",
+      "Jordan Lee speaks on business clarity and team planning.",
+      "Editorial #253d62",
+      "jordan@example.invalid"
+    ],
+    [
+      "Coach",
+      "Taylor Brooks facilitates practical workplace learning.",
+      "Modern #3f4d92",
+      "taylor@example.invalid"
+    ],
+    [
+      "Maker",
+      "Alex Morgan explores paper craft and thoughtful gifting.",
+      "Warm #805138",
+      "alex@example.invalid"
+    ]
+  ],
+  "invitations": [
+    [
+      "Wedding",
+      "June 14 at 4 PM, sample venue",
+      "Together at last",
+      "Cream #805138"
+    ],
+    [
+      "Birthday",
+      "July 12 at 2 PM, sample venue",
+      "Birthday celebration",
+      "Gold #986521"
+    ],
+    [
+      "Graduation",
+      "May 22 at 6 PM, sample venue",
+      "A new chapter",
+      "Blue #253d62"
+    ]
+  ],
+  "celebration-kit": [
+    [
+      "Wedding",
+      "June 14, sample venue",
+      "Cream #805138",
+      "Together at last"
+    ],
+    [
+      "Birthday",
+      "July 12, sample venue",
+      "Gold #986521",
+      "Birthday celebration"
+    ],
+    [
+      "Graduation",
+      "May 22, sample venue",
+      "Blue #253d62",
+      "A new chapter"
+    ]
+  ],
+  "memory-book": [
+    [
+      "Family milestone",
+      "Family memories",
+      "A day together\nTime with people who matter.\n\nA new chapter\nLooking forward to the next memory.",
+      "Warm"
+    ],
+    [
+      "Team season",
+      "Team memories",
+      "Practice day\nWorking together on the next goal.\n\nSeason reflection\nRemembering the small moments.",
+      "Editorial"
+    ],
+    [
+      "Community event",
+      "Community memories",
+      "Welcome day\nMaking space for connection.\n\nShared moments\nThank you for being part of the story.",
+      "Classic"
+    ]
+  ],
+  "planners": [
+    [
+      "Business week",
+      "Personalized",
+      "Review requests;Plan customer follow-up;Prepare weekly priorities"
+    ],
+    [
+      "Study week",
+      "Personalized",
+      "Read one chapter;Complete practice;Review notes"
+    ],
+    [
+      "Creative week",
+      "Personalized",
+      "Sketch concepts;Review assets;Prepare final files"
+    ]
+  ],
+  "resources": [
+    [
+      "Weekly planner",
+      "Weekly planner"
+    ],
+    [
+      "Focus planner",
+      "Weekly planner for focus time"
+    ],
+    [
+      "Project planner",
+      "Weekly planner for projects"
+    ]
+  ],
+  "greeting-cards": [
+    [
+      "Thank you",
+      "Thank you",
+      "For making the everyday brighter."
+    ],
+    [
+      "Congratulations",
+      "Congratulations",
+      "A new chapter worth celebrating."
+    ],
+    [
+      "Thinking of you",
+      "Thinking of you",
+      "Wishing you a peaceful day."
+    ]
+  ],
+  "vision-board": [
+    [
+      "Business goals",
+      "Build a business\nMake a clear plan.\n\nFirst customer\nCreate a welcoming introduction.",
+      "Minimal",
+      "Green"
+    ],
+    [
+      "Career goals",
+      "Learn a new skill\nSchedule practice time.\n\nNew opportunity\nPrepare a professional portfolio.",
+      "Editorial",
+      "Blue"
+    ],
+    [
+      "Personal goals",
+      "Make time for family\nPlan a shared afternoon.\n\nCreate something\nFinish a personal project.",
+      "Warm",
+      "Gold"
+    ]
+  ],
+  "digital-art": [
+    [
+      "Copper composition",
+      "Copper rings #bb7439",
+      "Abstract geometry",
+      "Wall print"
+    ],
+    [
+      "Forest composition",
+      "Forest study #284d36",
+      "Abstract geometry",
+      "Editorial print"
+    ],
+    [
+      "Indigo composition",
+      "Indigo orbit #3f4d92",
+      "Abstract geometry",
+      "Modern print"
+    ]
+  ]
+}

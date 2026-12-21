@@ -1,0 +1,37 @@
+name: EA website-only release verification
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'app/ea-storefront/**'
+      - 'app/contact/**'
+      - 'app/api/contact/route.ts'
+      - 'lib/ea-storefront/**'
+      - 'scripts/test-website-only-*'
+      - '.github/workflows/ea-website-only.yml'
+permissions:
+  contents: read
+jobs:
+  website-only:
+    if: github.head_ref == 'ea/website-only-release-20261221'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx scripts/test-website-only-scope.mts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-website-only-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ea-website-only-browser
+          path: test-results/ea-website-only/
+          if-no-files-found: ignore

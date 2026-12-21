@@ -1,0 +1,6 @@
+# EA website-only release candidate — HOLD
+Source baseline: Git master fd60cbf22f6b3a9d069b08e08331607749ef2540. Existing live Vercel deployment is CLI-uploaded without Git SHA metadata; equivalence of that deployment to master is not established.
+Visual/interaction reference: #673 a3597fc2c1cf6bdb00df5cfa75eb32a44228702d. Preserve its evidence and Robert's confirmed inbox receipt (register #34 comment 7909276854); do not claim that receipt verifies a different deployment.
+Scope: exact customer journey, two inquiry offerings, existing provider and contact route, five goals covering 22 catalog entries. Only approved marketing artwork and catalog metadata imported. No unfinished payment, checkout, tenant, Factory, client, or signing changes. Existing master release workflows, client protection and dependencies untouched.
+Preview branch ea/website-only-release-20261221. Both production marketing flags remain off/unmodified. No promotion, merge, flag change or approval authorized.
+Release remains HOLD pending applicable existing release gate, actual live source provenance/rollback, independent acceptance, scoped hosted validation and owner authorization. Existing company-wide operational and client holds are not waived by this isolation. Do not deploy master merely because the website-only diff is narrow.

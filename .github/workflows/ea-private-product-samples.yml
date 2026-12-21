@@ -1,0 +1,46 @@
+name: EA private product sample manufacturing
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'scripts/ea-sample-manufacturing.mts'
+      - 'config/ea-sample-briefs.preview.json'
+      - '.github/workflows/ea-private-product-samples.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    if: github.head_ref == 'ea/website-only-release-20261221'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 317d74d7795001bf8541f641017fbdf857854437
+          persist-credentials: false
+          path: stack
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: stack/package-lock.json
+      - working-directory: stack
+        run: npm ci
+      - working-directory: stack
+        run: npx playwright install --with-deps chromium
+      - name: Manufacture private synthetic samples from pinned renderer
+        working-directory: stack
+        run: |
+          cp ../candidate/scripts/ea-sample-manufacturing.mts scripts/ea-sample-manufacturing.mts
+          node --import tsx scripts/ea-sample-manufacturing.mts "$GITHUB_WORKSPACE/sample-output" "$GITHUB_WORKSPACE/candidate/config/ea-sample-briefs.preview.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ea-private-rendered-product-candidates
+          path: sample-output/
+          if-no-files-found: error
+          retention-days: 14

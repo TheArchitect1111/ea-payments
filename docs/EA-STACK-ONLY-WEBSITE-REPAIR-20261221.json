@@ -1,0 +1,68 @@
+{
+  "taskId": "ea-storefront-stack-only-repair-20261221",
+  "projectId": "ea-website-only-release",
+  "stackRoute": "UNIVERSAL_FACTORY_EXPERIENCE_QA_DEPLOY_RECOVERY",
+  "sourceAssets": [
+    {
+      "source": "existing website preview",
+      "commit": "8a5039c794e29617e4f8fed5ad3511948d101ea0",
+      "paths": [
+        "public/ea-outcomes/*",
+        "public/ea-logo.png"
+      ],
+      "rights": "existing illustrative preview scope only"
+    },
+    {
+      "source": "EA Stack PR #664",
+      "commit": "317d74d7795001bf8541f641017fbdf857854437",
+      "paths": [
+        "src/bricks/ea-connect-digital-cards/core.mjs",
+        "scripts/test-ea-connect-digital-cards.mjs",
+        "app/connect/card/[cardId]/page.jsx",
+        "app/portal/[slug]/connect/cards/CardPreview.jsx"
+      ]
+    }
+  ],
+  "componentsRequested": [
+    "EA Premium Chassis",
+    "EA Design Studio",
+    "Magnifi registry",
+    "EA Connect card core",
+    "Bricks QR",
+    "Creative Studio brand profile",
+    "EA product renderers",
+    "EA Guard",
+    "EACP"
+  ],
+  "componentsActuallyExecuted": [],
+  "componentsIntegrated": [
+    "EA Connect card core (exact source)",
+    "EA Experience Lab icon (exact extraction)",
+    "EA Premium Chassis tokens and UI primitives",
+    "EA Connect public card layout adapted to synthetic browser-only preview",
+    "EA Device Preview phone frame treatment",
+    "existing website examples",
+    "existing Bricks branded QR",
+    "existing Creative Studio browser-only brand projection"
+  ],
+  "gates": {
+    "sourceReview": "complete for reused local card core and preview assembly",
+    "engineering": "pending exact successor CI",
+    "premiumVisual": "pending actual rendered review",
+    "independentReview": "not obtained",
+    "production": "HOLD"
+  },
+  "substitutions": [],
+  "runtimeUnavailable": [
+    "Full verified product renderer outputs for the other 19 offerings not established for this preview. Existing catalog references retained with explicit concept label.",
+    "Production publishing, contact capture, payments and full Factory fulfillment not activated."
+  ],
+  "rightsStatus": "No outside assets; prior illustrative preview scope only; public rights clearance not inferred",
+  "identityStatus": "Synthetic contact fixtures only; visitor brand in page memory",
+  "verificationEvidence": [
+    "Prior website browser workflow 50791910884 passed, not transferable to this change",
+    "Exact successor CI pending"
+  ],
+  "finalStatus": "BLOCKED",
+  "notes": "Preview assembly only. Do not claim full registered pipeline execution or 9/10 premium approval; no silent fallback."
+}
