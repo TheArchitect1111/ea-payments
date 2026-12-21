@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Juniper Cafe",
+    "tagline": "Seasonal coffee. A welcoming neighborhood space.",
+    "headline": "Make mornings yours.",
+    "cta": "Explore our menu",
+    "contact": "juniper@example.invalid",
+    "style": "editorial",
+    "primary": "#254638"
+  },
+  {
+    "name": "Willow Studio",
+    "tagline": "Handmade gifts for the people who matter.",
+    "headline": "Gifts worth giving.",
+    "cta": "Explore the collection",
+    "contact": "willow@example.invalid",
+    "style": "tactile",
+    "primary": "#6a332a"
+  },
+  {
+    "name": "Next Chapter",
+    "tagline": "Practical workshops for teams ready to grow.",
+    "headline": "Learn by doing.",
+    "cta": "View workshops",
+    "contact": "learn@example.invalid",
+    "style": "modern",
+    "primary": "#152e50"
+  }
+]
