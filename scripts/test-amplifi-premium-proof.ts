@@ -33,4 +33,11 @@ const weakVisual=evaluatePremiumVisual({conceptStrength:6,originality:6,brandSpe
 assert.equal(weakVisual.passed,false,'Weak visual incorrectly passed.');
 assert.ok(weakVisual.repairs.length>=5,'Weak visual did not produce repair guidance.');
 
+
+const nearPremium = {conceptStrength:8.9,originality:8.9,brandSpecificity:8.9,visualImpact:8.9,composition:8.9,typography:8.9,realism:8.9,platformFit:8.9,technicalQuality:8.9,payForIt:8.9};
+assert.equal(evaluatePremiumVisual(nearPremium, 8.5).passed,false,'Caller cannot lower nine-point visual floor.');
+assert.equal(evaluatePremiumVisual({...nearPremium,conceptStrength:Infinity}).passed,false,'Non-finite visual score rejected.');
+assert.equal(evaluatePremiumVisual({...nearPremium,conceptStrength:11}).passed,false,'Out-of-range visual score rejected.');
+assert.equal(evaluatePremiumVisual({...nearPremium,unexpected:100} as typeof nearPremium).passed,false,'Extra score cannot inflate average.');
+
 console.log(`Amplifi premium proof contract passed: ${cases.length}/10 sectors accepted; generic copy rejected; visual gate distinguishes premium from weak creative.`);
