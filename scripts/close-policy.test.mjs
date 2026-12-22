@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
-import {limits,sha,policyDigest,authorizeCloseBatch,baselineDigest} from '../lib/run6/close-sandbox-policy.mjs';
+import {limits,sha,policyDigest,authorizeCloseBatch,baselineDigest,closeBatchCommitment} from '../lib/run6/close-sandbox-policy.mjs';
 
 const {publicKey,privateKey}=generateKeyPairSync('ed25519');
 export function fixture(){
@@ -15,11 +15,13 @@ export function fixture(){
    EA_CLIENT_FIRST_PILOT_TENANT:limits.tenant,EA_CLIENT_FIRST_PILOT_PREPARER_EMAIL:email,
    EA_CLOSE_APPROVED_TEST_ACCOUNT_ID:'acct_fixtureABCD',EA_CLOSE_OPERATIONS_SHA256:sha('fixture'),
    EA_SANDBOX_ISSUER_SHA256:sha(publicKey.export({type:'spki',format:'der'})),EA_SANDBOX_ISSUER_PUBLIC_KEY:publicKey.export({type:'spki',format:'pem'})};
- const b={kind:limits.kind,policyDigest,operationsDigest:env.EA_CLOSE_OPERATIONS_SHA256,
+ const b={kind:limits.kind,mandateDigest:sha('mandate'),policyDigest,operationsDigest:env.EA_CLOSE_OPERATIONS_SHA256,
    release:{repository:limits.repository,branch:limits.branch,commitSha:env.VERCEL_GIT_COMMIT_SHA,
     deploymentId:env.VERCEL_DEPLOYMENT_ID,deploymentUrl:'https://'+env.VERCEL_URL},
    operatorHash:sha(email),testAccountId:env.EA_CLOSE_APPROVED_TEST_ACCOUNT_ID,issued:now-10,
    expires:now+600,requestIds:['b'.repeat(32),'c'.repeat(32)]};
+ env.EA_CLOSE_MANDATE_SHA256=b.mandateDigest;
+ env.EA_CLOSE_BATCH_COMMITMENT_SHA256=closeBatchCommitment(b);
  const args=(changes={})=>{
    const raw=Buffer.from(JSON.stringify({...b,...changes}));
    return {env,context,slot:0,envelope:{payload:raw.toString('base64url'),signature:sign(null,raw,privateKey).toString('base64url')}};
@@ -67,4 +69,12 @@ test('legacy reviewer authority cannot substitute for a delegated routine issuer
  for(const settings of [{EA_SANDBOX_ISSUER_SHA256:''},{EA_RUN6_APPROVAL_PUBLIC_KEY:key},
   {EA_STACK_REVIEW_PUBLIC_KEY:key},{EA_RUN6_APPROVAL_PUBLIC_KEY:key,EA_SANDBOX_ISSUER_PUBLIC_KEY:''}])
    assert.throws(()=>authorizeCloseBatch({...x,env:{...x.env,...settings}}));
+});
+
+test('even institutional signatures cannot expand or substitute the precommitted mandate batch',()=>{
+ const {args,b}=fixture();
+ for(const change of [{requestIds:[...b.requestIds,'d'.repeat(32)]},{requestIds:[...b.requestIds].reverse()},
+   {mandateDigest:sha('foreign mandate')}])assert.throws(()=>authorizeCloseBatch(args(change)));
+ const x=args();assert.throws(()=>authorizeCloseBatch({...x,env:{...x.env,EA_CLOSE_BATCH_COMMITMENT_SHA256:''}}));
+ assert.equal(authorizeCloseBatch(x).commitment,closeBatchCommitment(b));
 });

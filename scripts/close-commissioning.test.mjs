@@ -145,7 +145,9 @@ async function automation(short=false){
  const provider=await providerFixture();
  const {args}=policyFixture(),{env,context,envelope}=args(short?{}:{expires:Math.floor(Date.now()/1000)+3000});
  provider.stripe.accounts.retrieve=async()=>({id:env.EA_CLOSE_APPROVED_TEST_ACCOUNT_ID});
- let state={version:0,approvals:[],launches:[],proposalPublisherRehearsals:[]},project,creates=0;
+ let state={version:0,approvals:[],launches:[],proposalPublisherRehearsals:[],
+   closeAutomation:{mandateV1:{mandateDigest:env.EA_CLOSE_MANDATE_SHA256,
+     commitment:env.EA_CLOSE_BATCH_COMMITMENT_SHA256,batch:null,deployment:null,revoked:false}}},project,creates=0;
  const read=async()=>structuredClone(state);
  const update=async fn=>{
    const next=await read();
@@ -212,4 +214,23 @@ test('Factory blocks automated sinks before any publishing, lifecycle or deliver
  const store=createFactoryPreviewSupabaseStore({pool:{},contextSecret:Buffer.alloc(32).toString('base64url')});
  for(const name of ['writePublishedWebsitePage','updateModuleState','transition','changeDelivery','reviewDelivery','readDelivery'])
    await assert.rejects(store[name]('proj-syn-close-fixture'),/cannot authorize output/);
+});
+
+test('commissioning readback distinguishes authorization, checkout and verified handoff without closing',async()=>{
+ const f=await fixture();
+ const get=async()=>{const a=f.args(preparer,{});return readCloseCommissioning({...a,state:await f.read(),proposalId:f.id});};
+ assert.equal((await get()).nextAction,'PREPARE_TEST_ORDER');
+ const d=await f.run(preparer,{action:'prepare'});
+ assert.equal((await get()).nextAction,'AWAIT_INDEPENDENT_TEST_ORDER_APPROVAL');
+ await f.run(reviewer,{action:'approve',termsSha256:d.termsSha256,acceptSyntheticAgreement:true});
+ assert.equal((await get()).nextAction,'BIND_AUTHORIZED_TEST_SESSION');
+ f.tamper(row=>{row.closeTestOrder.sessions.deposit={id:'synthetic-session'};});
+ assert.equal((await get()).nextAction,'AWAIT_VERIFIED_TEST_SETTLEMENT');
+ f.tamper(row=>{row.closeTestOrder.receipts={deposit:{id:'e'.repeat(64),revoked:false}};});
+ assert.equal((await get()).nextAction,'VERIFY_TEST_HANDOFF_RECEIPT');
+ f.tamper(row=>{row.closeTestOrder.handoff={id:'b'.repeat(64),settlementReceiptId:'e'.repeat(64)};});
+ const result=await get();assert.equal(result.nextAction,'CHECK_FACTORY_HANDOFF_READBACK');
+ assert.equal(result.lifecycleClosed,false);assert.equal(result.deliveryEnabled,false);assert.equal(f.writes(),5);
+ f.tamper(row=>{row.closeTestOrder.receipts.deposit.revoked=true;});
+ assert.equal((await get()).nextAction,'AWAIT_VERIFIED_TEST_SETTLEMENT');
 });

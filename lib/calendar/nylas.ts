@@ -67,17 +67,35 @@ export async function listPortalNylasEvents(input: {
   url.searchParams.set('end', String(Math.floor(input.end.getTime() / 1000)));
   url.searchParams.set('limit', '200');
 
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) {
-    console.error('[portal-calendar] Nylas list failed', { status: response.status });
-    throw new Error('Nylas calendar request failed.');
+  // The provider returns at most one page per request. Never report a partial
+  // calendar as complete. Bound request count and use one overall timeout.
+  const maxPages = 10;
+  const signal = AbortSignal.timeout(15_000);
+  const seenCursors = new Set<string>();
+  const events: PortalCalendarEvent[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const response = await fetch(url.toString(), {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+      cache: 'no-store',
+      signal,
+    });
+    if (!response.ok) {
+      console.error('[portal-calendar] Nylas list failed', { status: response.status });
+      throw new Error('Nylas calendar request failed.');
+    }
+    const payload = (await response.json()) as { data?: NylasEvent[]; next_cursor?: string | null };
+    if (!Array.isArray(payload.data)) throw new Error('Incomplete Nylas calendar response.');
+    for (const item of payload.data) {
+      const event = eventToPortal(item);
+      if (!event) throw new Error('Unusable Nylas calendar event.');
+      events.push(event);
+    }
+    const cursor = payload.next_cursor;
+    if (cursor == null) return events;
+    if (typeof cursor !== 'string' || !cursor.trim() || seenCursors.has(cursor))
+      throw new Error('Invalid Nylas calendar pagination.');
+    seenCursors.add(cursor);
+    url.searchParams.set('page_token', cursor);
   }
-  const payload = (await response.json()) as { data?: NylasEvent[] };
-  return (payload.data ?? [])
-    .map(eventToPortal)
-    .filter((event): event is PortalCalendarEvent => event !== null);
+  throw new Error('Nylas calendar result exceeds the safe page limit.');
 }
