@@ -1,4 +1,4 @@
-import {createCloseOwnerLedger} from '@/lib/close-owner-ledger.mjs';
+import {createCloseOwnerLedger,requestCloseOwnerEnvelope} from '@/lib/close-owner-ledger.mjs';
 import {createEACPLaunch} from '@/lib/eacp-launch';
 import Stripe from 'stripe';
 import {runAutomatedClose,runCloseProvider,transferCloseProject} from '@/lib/close-provider.mjs';
@@ -16,7 +16,7 @@ export const dynamic='force-dynamic';
 const id=z.string().regex(/^publisher-[a-z0-9-]{1,72}$/);
 const commands=z.discriminatedUnion('action',[
   z.object({action:z.literal('routine'),command:z.enum(['bind','settle','handoff','revoke']),
-    envelope:z.object({payload:z.string().max(5500),signature:z.string().max(100)}).strict(),
+    envelope:z.object({payload:z.string().max(5500),signature:z.string().max(100)}).strict().optional(),
     slot:z.number().int().min(0).max(2),payload:z.string().max(65536).optional(),
     signature:z.string().max(1024).optional(),handoffId:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict(),
   z.object({action:z.literal('bind'),proposalId:id}).strict(),
@@ -70,7 +70,9 @@ export async function POST(req:NextRequest){
         return reply({error:'CLOSE_TEST_PROVIDER_CONFIGURATION_REQUIRED'},503);
       const store=input.command==='handoff'?await factoryPreviewStoreFromEnvironment():undefined;
       try{
-        const record=await runAutomatedClose({env:process.env,context:auth.context,input,ledger:createCloseOwnerLedger(req.headers.get('x-vercel-oidc-token')),
+        const oidc=req.headers.get('x-vercel-oidc-token');
+        const issued=input.envelope?{envelope:input.envelope,mirrorEnrollmentAllowed:false}:await requestCloseOwnerEnvelope(oidc,input.command);
+        const record=await runAutomatedClose({env:process.env,context:auth.context,input:{...input,envelope:issued.envelope},mirrorEnrollmentAllowed:issued.mirrorEnrollmentAllowed,ledger:createCloseOwnerLedger(oidc),
           read:()=>readEACPStore(auth.context),
           update:(fn:Parameters<typeof updateEACPStore>[0])=>updateEACPStore(fn,auth.context),
           stripe:key&&/^([rs]k)_test_/.test(key)?new Stripe(key):undefined,secret,store,portalSlug:admin.scope.portalSlug});

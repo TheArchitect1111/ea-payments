@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { handleLedger } from "./close-ledger-core.mjs";
+import { handleLedger, handleIssue } from "./close-ledger-core.mjs";
 const repo = 'TheArchitect1111/ea-payments';
 const root = 'https://api.github.com/repos/' + repo;
 const fullSha = /^[a-f0-9]{40}$/;
@@ -156,7 +156,7 @@ export async function custodyProof(env,nonce,hostname) {
 
 export class CloseApprovalLedger extends DurableObject {
   constructor(ctx,env){super(ctx,env);this.storage=ctx.storage;this.env=env}
-  async fetch(request){return handleLedger(request,this.env,this.storage,{checkPolicy:checkLock})}
+  async fetch(request){return (new URL(request.url).pathname==='/close-issue'?handleIssue:handleLedger)(request,this.env,this.storage,{checkPolicy:checkLock})}
 }
 export default {
   async fetch(request, env) {
@@ -164,7 +164,7 @@ export default {
     const respond = (body, status=200) => new Response(JSON.stringify(body), {
       status, headers: {'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
     });
-    if (url.pathname === '/close-ledger') {
+    if (url.pathname === '/close-ledger' || url.pathname === '/close-issue') {
       if (url.hostname!==CUSTODY_HOST||request.method!=='POST'||url.search||url.hash)
         return respond({error:'CLOSE_LEDGER_HELD'},403);
       try {

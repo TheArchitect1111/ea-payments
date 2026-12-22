@@ -103,3 +103,56 @@ export async function handleLedger(request,env,storage,opts={}){
   });
  }catch{return Response.json({error:'CLOSE_LEDGER_HELD',productionAuthorized:false,commercialAcceptance:false,deliveryEnabled:false},{status:403,headers:{'Cache-Control':'no-store'}})}
 }
+
+// Explicitly owner-enabled, one-shot issuer. Existing custody key remains
+// unusable for grants until the owner pins an independently accepted config.
+// No request-supplied mandate, scope, price, actor or deployment is accepted.
+export async function handleIssue(request,env,storage,opts={}){
+ try{
+  const c=parseConfig(env,true);
+  must(request.method==='POST'&&request.headers.get('content-type')?.startsWith('application/json'),'METHOD');
+  await verifyOidc(request.headers.get('authorization')?.replace(/^Bearer /,''),c.release.deploymentId,opts);
+  const text=await request.text();must(text.length<256,'ISSUE_BODY_LIMIT');
+  const body=JSON.parse(text);must(keys(body,['purpose'])&&['routine','revoke'].includes(body.purpose),'ISSUE_PURPOSE');
+  const now=opts.now??nowSeconds(),revoking=body.purpose==='revoke';
+  if(!revoking){
+    must(env.EA_CLOSE_LEDGER_ENABLED==='1'&&env.EA_CLOSE_ISSUER_ENABLED==='1','ISSUER_DISABLED');
+    if(opts.checkPolicy)await opts.checkPolicy();
+  }
+  const descriptor={kind:KIND,mandateDigest:c.mandateDigest,policyDigest:c.policyDigest,operationsDigest:c.operationsDigest,release:c.release,
+   operatorHash:c.operatorHash,testAccountId:c.testAccountId,requestIds:c.requestIds};
+  const computed=await sha(JSON.stringify([descriptor.kind,descriptor.mandateDigest,descriptor.policyDigest,descriptor.operationsDigest,
+   descriptor.release.repository,descriptor.release.branch,descriptor.release.commitSha,descriptor.operatorHash,descriptor.testAccountId,descriptor.requestIds]));
+  must(computed===c.commitment,'COMMITMENT_MISMATCH');
+  const scope={commitment:c.commitment,acceptance:c.independentAcceptanceDigest,deploymentId:c.release.deploymentId,issuerFingerprint:c.issuerFingerprint};
+  return await storage.transaction(async tx=>{
+    const ledger=await tx.get('close-ledger-v1');
+    let record=await tx.get('close-issuer-v1');
+    if(record){
+      must(same(record.scope,scope),'ISSUER_CANNOT_REPLACE');
+      const signed=await verifyGrant(c,record.envelope,revoking,now);
+      if(!revoking)must(!ledger?.revoked,'REVOKED');
+      const canMirror=!ledger&&!revoking;
+      return Response.json({envelope:record.envelope,commitment:c.commitment,deploymentId:c.release.deploymentId,batch:signed.batch,
+        mirrorEnrollmentAllowed:canMirror,technicalDecision:'NOT_ISSUED_BY_THIS_ENDPOINT',productionAuthorized:false,deliveryEnabled:false},
+        {headers:{'Cache-Control':'no-store'}});
+    }
+    must(!revoking&&!ledger,'NO_NEW_ISSUANCE');
+    must(typeof env.EA_CUSTODY_KEY_V1==='string'&&env.EA_CUSTODY_KEY_V1.length<=2048,'MISSING_CUSTODY');
+    const keyData=JSON.parse(env.EA_CUSTODY_KEY_V1);
+    const standard=v=>{must(typeof v==='string'&&v.length<=2048&&/^[A-Za-z0-9+/]+={0,2}$/.test(v),'KEY_FORMAT');return Uint8Array.from(atob(v),x=>x.charCodeAt(0))};
+    const publicDer=standard(keyData.publicSpki);
+    must(await sha(publicDer)===c.issuerFingerprint&&await sha(b64(c.issuerSpki))===c.issuerFingerprint,'ISSUER_PIN');
+    const privateKey=await crypto.subtle.importKey('pkcs8',standard(keyData.privatePkcs8),'Ed25519',false,['sign']);
+    const grant={...descriptor,issued:now,expires:now+3600};
+    const raw=enc.encode(JSON.stringify(grant));
+    const encode64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+    const envelope={payload:encode64(raw),signature:encode64(await crypto.subtle.sign('Ed25519',privateKey,raw))};
+    const signed=await verifyGrant(c,envelope,false,now);
+    record={scope,envelope,issuedAt:now};await tx.put('close-issuer-v1',record);
+    return Response.json({envelope,commitment:c.commitment,deploymentId:c.release.deploymentId,batch:signed.batch,
+      mirrorEnrollmentAllowed:true,technicalDecision:'NOT_ISSUED_BY_THIS_ENDPOINT',productionAuthorized:false,deliveryEnabled:false},
+      {headers:{'Cache-Control':'no-store'}});
+  });
+ }catch{return Response.json({error:'CLOSE_ISSUER_HELD',productionAuthorized:false,deliveryEnabled:false},{status:403,headers:{'Cache-Control':'no-store'}})}
+}

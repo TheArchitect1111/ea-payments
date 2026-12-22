@@ -23,7 +23,7 @@ const claims={iss:'https://oidc.vercel.com/'+team,aud:'https://vercel.com/'+team
 async function jwt(extra={}){const v=b64(JSON.stringify({alg:'RS256',typ:'JWT',kid:'fixture'}))+'.'+b64(JSON.stringify({...claims,...extra}));return v+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',rsa.privateKey,Buffer.from(v)))}
 const token=await jwt();
 const fetcher=async url=>{assert.equal(url,'https://oidc.vercel.com/'+team+'/.well-known/jwks');return Response.json({keys:[jwk]})};
-function fixture(){let data;let tail=Promise.resolve();return {storage:{transaction(cb){let run=tail.then(async()=>{let next=structuredClone(data);const out=await cb({get:async()=>structuredClone(next),put:async(_,v)=>{next=structuredClone(v)}});data=next;return out});tail=run.catch(()=>{});return run;}},read:()=>structuredClone(data)}}
+function fixture(){let data={};let tail=Promise.resolve();return {storage:{transaction(cb){let run=tail.then(async()=>{let next=structuredClone(data);const out=await cb({get:async k=>structuredClone(next[k]),put:async(k,v)=>{next[k]=structuredClone(v)}});data=next;return out});tail=run.catch(()=>{});return run;}},read:()=>structuredClone(data['close-ledger-v1']),readIssue:()=>structuredClone(data['close-issuer-v1'])}}
 const body=(phase='reserve',action='bind',slot=0,extra={})=>({phase,action,slot,envelope:e,...extra});
 async function call(f,requestBody=body(),opts={}){return handleLedger(new Request('https://worker.example/close-ledger',{method:'POST',headers:{Authorization:'Bearer '+(opts.token??token),'Content-Type':'application/json'},body:JSON.stringify(requestBody)}),opts.env??env,f.storage,{fetcher,now:opts.now??now})}
 const ok=async(r,status)=>{assert.equal(r.status,200);assert.equal((await r.json()).status,status)};
@@ -40,3 +40,26 @@ test('expired operations unable to reserve or seal, status remains read-only',as
 test('independent adapter validates exact response and refuses other deployment or missing token',async()=>{const grant=await verifyGrant(c,e,false,now);const input={command:'bind',slot:0,envelope:e};const stub=async(url,opts)=>{assert.equal(url,'https://ea-guard-review-pilot.brickmail1.workers.dev/close-ledger');return handleLedger(new Request(url,opts),env,f.storage,{fetcher,now})};const f=fixture();const pin={...grant,requestId:g.requestIds[0],commitment:c.commitment,deployment:g.release.deploymentId};await createCloseOwnerLedger(token,stub)({phase:'reserve',grant:pin,input});await assert.rejects(createCloseOwnerLedger(token,stub)({phase:'reserve',grant:pin,input}));await assert.rejects(createCloseOwnerLedger('',stub)({phase:'reserve',grant:pin,input}));await assert.rejects(createCloseOwnerLedger(token,async()=>Response.json({status:'SEALED',deploymentId:'other'}))({phase:'seal',grant:pin,input,result:{ok:true}}));});
 
 test('disabled ledger still permits authenticated irreversible revoke; revoked state cannot be re-enabled',async()=>{const f=fixture();await ok(await call(f),'RESERVED');const off={...env,EA_CLOSE_LEDGER_ENABLED:'0'};await held(await call(f,body('reserve','bind',1),{env:off}));await ok(await call(f,body('revoke'),{env:off}),'REVOKED');await held(await call(f,body('reserve','bind',1)));});
+
+const {handleIssue}=await import('./close-ledger-core.mjs');
+const privateDer=Buffer.from(await crypto.subtle.exportKey('pkcs8',kp.privateKey));
+const issuerEnv={...env,EA_CLOSE_ISSUER_ENABLED:'1',EA_CUSTODY_KEY_V1:JSON.stringify({privatePkcs8:privateDer.toString('base64'),publicSpki:der.toString('base64')})};
+async function issue(f,purpose='routine',opts={}){
+ return handleIssue(new Request('https://worker.example/close-issue',{method:'POST',headers:{Authorization:'Bearer '+(opts.token??token),'Content-Type':'application/json'},body:JSON.stringify({purpose})}),opts.env??issuerEnv,f.storage,{fetcher,now:opts.now??now});
+}
+test('issuer disabled by default; independent acceptance pin and exact OIDC required',async()=>{
+ const f=fixture();await held(await issue(f,'routine',{env}));await held(await issue(f,'routine',{token:await jwt({deployment_id:'dpl_other'})}));
+ await held(await issue(f,'routine',{env:{...issuerEnv,EA_CUSTODY_KEY_V1:'{}'}}));assert.equal(f.read(),undefined);
+});
+
+test('owner issuer signs only one exact authenticated grant; concurrent requests return same envelope',async()=>{
+ const f=fixture();const result=await Promise.all([issue(f),issue(f)]);assert.deepEqual(result.map(x=>x.status),[200,200]);const [a,b]=await Promise.all(result.map(x=>x.json()));
+ assert.deepEqual(a.envelope,b.envelope);assert.equal(a.technicalDecision,'NOT_ISSUED_BY_THIS_ENDPOINT');assert.equal(a.mirrorEnrollmentAllowed,true);
+ const verified=await verifyGrant(c,a.envelope,false,now);assert.equal(verified.expires,now+3600);
+ const reserve=body('reserve','bind',0,{envelope:a.envelope});await ok(await call(f,reserve),'RESERVED');
+ const next=await (await issue(f)).json();assert.equal(next.mirrorEnrollmentAllowed,false);assert.deepEqual(next.envelope,a.envelope);
+ await held(await issue(f,'routine',{now:now+3601,token:await jwt({iat:now+3590,nbf:now+3590,exp:now+7000})}));
+ await ok(await call(f,body('revoke','bind',0,{envelope:a.envelope})),'REVOKED');
+ await held(await issue(f));
+ const revoked=await issue(f,'revoke',{env:{...issuerEnv,EA_CLOSE_ISSUER_ENABLED:'0',EA_CLOSE_LEDGER_ENABLED:'0'}});assert.equal(revoked.status,200);assert.deepEqual((await revoked.json()).envelope,a.envelope);
+});
