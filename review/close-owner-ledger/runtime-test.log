@@ -1,0 +1,3 @@
+PASS actual SQLite Durable Object concurrent reservation once
+PASS actual SQLite persistence after runtime restart
+PASS actual durable revocation survived runtime restart

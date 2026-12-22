@@ -1,0 +1,12 @@
+{
+  // REVIEW ONLY. Owner must verify current Worker configuration and deploy only
+  // after independent acceptance; no secrets or enabling flags in this file.
+  "name": "ea-guard-review-pilot",
+  "main": "worker-with-ledger.mjs",
+  "compatibility_date": "2026-12-22",
+  "workers_dev": true,
+  "keep_vars": true,
+  "vars": {"EA_CLOSE_LEDGER_ENABLED":"0"},
+  "durable_objects": { "bindings": [{ "name": "EA_CLOSE_LEDGER", "class_name": "CloseApprovalLedger" }] },
+  "migrations": [{ "tag": "close-ledger-v1", "new_sqlite_classes": ["CloseApprovalLedger"] }]
+}

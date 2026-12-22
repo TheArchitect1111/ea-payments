@@ -1,0 +1,24 @@
+✔ disabled and incomplete owner configuration fail closed (5.728006ms)
+✔ wrong project, production and wrong deployment OIDC denied (8.82101ms)
+✔ expired OIDC and tampered OIDC signature denied (7.685307ms)
+✔ wrong grant signature, scope, release and expired grant denied (12.270093ms)
+✔ two simultaneous attempts yield one reservation, durable pending persists (8.800159ms)
+✔ cannot skip steps, successful bind/settle/handoff seal in order (20.932429ms)
+✔ same signed descriptor reissued with a different batch cannot reset ledger (3.475739ms)
+✔ revocation sticky across both slots and after expiry (11.404931ms)
+✔ expired operations unable to reserve or seal, status remains read-only (5.019391ms)
+✔ independent adapter validates exact response and refuses other deployment or missing token (9.386691ms)
+✔ disabled ledger still permits authenticated irreversible revoke; revoked state cannot be re-enabled (8.222449ms)
+✔ missing external owner gate blocks actual routine before provider or state mutation (6.89347ms)
+✔ external reservation refusal blocks actual routine (2.342033ms)
+✔ actual routine reserves before provider, seals after; reset DB cannot replay (19.265612ms)
+✔ missing seal withholds actual provider result and cannot repeat after reset (3.210309ms)
+✔ signed expired grant may revoke the gate but may never invoke provider (1.912307ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 363.055788

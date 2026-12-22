@@ -1,0 +1,28 @@
+✔ one policy permits only the enumerated synthetic slots, never acceptance (6.888781ms)
+✔ deny wrong operator, tenant, host, key, pins, disabled and production (2.396594ms)
+✔ deny even signed scope escalation, expired windows, duplicates and oversized batches (6.172302ms)
+✔ Central Operations baseline cannot confer release or use foreign task evidence (0.462395ms)
+✔ legacy reviewer authority cannot substitute for a delegated routine issuer (1.812756ms)
+✔ even institutional signatures cannot expand or substitute the precommitted mandate batch (1.794779ms)
+✔ exact branch, isolated target, opt-in and configured test account required (5.466491ms)
+✔ independently approved exact synthetic order persisted and replayed without payment session or delivery (24.074089ms)
+✔ publisher must stage first; no same-role approval, stale digest, missing agreement or cross-scope approval (14.477819ms)
+✔ changed publisher envelope or approved sandbox binding fails closed (3.495958ms)
+✔ tampered approval cannot be read as an approved order (5.368934ms)
+✔ CAS conflict and failed readback are not success (5.636147ms)
+✔ Close provider binds once, verifies signature, replays CAS and requires approved durable project (32.038794ms)
+✔ provider rejects wrong account before create and stale reservations (7.658187ms)
+✔ settlement denies refund, dispute, live session, metadata change and unrelated event (9.350863ms)
+✔ policy checks bind, settle and persist a sink without any independent decision or approved launch (31.669839ms)
+✔ revocation before first checkout blocks the whole batch without writing a provider session (4.404313ms)
+✔ routine sessions cannot outlive the authorization window and revocation expires open sessions (7.215742ms)
+✔ Factory blocks automated sinks before any publishing, lifecycle or delivery work (0.865331ms)
+✔ commissioning readback distinguishes authorization, checkout and verified handoff without closing (3.722308ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 451.800832

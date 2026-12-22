@@ -157,7 +157,17 @@ async function automation(short=false){
  const store={getProject:async()=>project,createProject:async p=>{
    creates++;project={...p,state:{...p.state,synthetic:true},status:'ACTIVE',revision:1};
  }};
- const run=(command,data={})=>runAutomatedClose({context,env,read,update,store,portalSlug:'synthetic',
+ // Test double for the owner-controlled ledger. The actual ledger's
+ // cryptographic and concurrency checks are in the targeted gate tests.
+ const reserved=new Set(),sealed=new Set();let revoked=false;
+ const ledger=async({phase,grant,input})=>{
+   const key=grant.requestId+':'+input.command;
+   if(phase==='revoke'){revoked=true;return;}
+   assert.equal(revoked,false);
+   if(phase==='reserve'){assert(!reserved.has(key),'CLOSE_LEDGER_DUPLICATE');reserved.add(key);return;}
+   assert(reserved.has(key)&&!sealed.has(key));sealed.add(key);
+ };
+ const run=(command,data={})=>runAutomatedClose({context,env,read,update,store,ledger,portalSlug:'synthetic',
     input:{action:'routine',command,slot:0,envelope,...data},stripe:provider.stripe,secret:'whsec_offline'});
  return {provider,run,read,project:()=>project,creates:()=>creates};
 }
@@ -165,16 +175,18 @@ test('policy checks bind, settle and persist a sink without any independent deci
  const {run,read,provider,project,creates}=await automation();
  await assert.rejects(run('bind',{envelope:{payload:'bad',signature:'bad'}}));
  assert.equal(provider.creates(),0);
- await run('bind');await run('bind');assert.equal(provider.creates(),1);
+ await run('bind');await assert.rejects(run('bind'),/LEDGER_DUPLICATE/);assert.equal(provider.creates(),1);
  const event=provider.paid();
- await assert.rejects(run('settle',{...event,payload:event.payload+' '}));
+ const invalid=await automation();await invalid.run('bind');const invalidEvent=invalid.provider.paid();
+ await assert.rejects(invalid.run('settle',{...invalidEvent,payload:invalidEvent.payload+' '}));
+ await assert.rejects(invalid.run('settle',invalidEvent),/LEDGER_DUPLICATE/);
  const paid=await run('settle',event);
  assert.equal(paid.status,'SYNTHETIC_SETTLEMENT_RECORDED');
  const cmd={handoffId:paid.handoffId};
- await assert.rejects(run('handoff',{handoffId:'f'.repeat(64)}));
- provider.charge.refunded=true;
- await assert.rejects(run('handoff',cmd));assert.equal(creates(),0);
- provider.charge.refunded=false;
+ const wrong=await automation();await wrong.run('bind');await wrong.run('settle',wrong.provider.paid());
+ await assert.rejects(wrong.run('handoff',{handoffId:'f'.repeat(64)}));assert.equal(wrong.creates(),0);
+ const refunded=await automation();await refunded.run('bind');const refundedPaid=await refunded.run('settle',refunded.provider.paid());
+ refunded.provider.charge.refunded=true;await assert.rejects(refunded.run('handoff',{handoffId:refundedPaid.handoffId}));assert.equal(refunded.creates(),0);
  const result=await run('handoff',cmd);
  assert.equal(result.status,'SYNTHETIC_PROJECT_VERIFIED');
  assert.equal(result.independentAcceptance,false);assert.equal(result.releaseAuthorized,false);
@@ -182,9 +194,9 @@ test('policy checks bind, settle and persist a sink without any independent deci
  const state=await read();
  assert.deepEqual(state.approvals,[]);assert.deepEqual(state.launches,[]);
  assert.deepEqual(state.proposalPublisherRehearsals,[]);
- await run('settle',event);await run('handoff',cmd);
+ await assert.rejects(run('settle',event),/LEDGER_DUPLICATE/);await assert.rejects(run('handoff',cmd),/LEDGER_DUPLICATE/);
  assert.deepEqual(await read(),state);assert.equal(creates(),1);
- project().state.closeReceiptId='wrong';await assert.rejects(run('handoff',cmd));
+ project().state.closeReceiptId='wrong';await assert.rejects(run('handoff',cmd),/LEDGER_DUPLICATE/);
  await run('revoke');await assert.rejects(run('bind',{slot:1}));
  await assert.rejects(run('settle',event));await assert.rejects(run('handoff',cmd));
 });

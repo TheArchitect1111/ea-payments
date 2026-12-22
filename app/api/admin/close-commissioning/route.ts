@@ -1,3 +1,4 @@
+import {createCloseOwnerLedger} from '@/lib/close-owner-ledger.mjs';
 import {createEACPLaunch} from '@/lib/eacp-launch';
 import Stripe from 'stripe';
 import {runAutomatedClose,runCloseProvider,transferCloseProject} from '@/lib/close-provider.mjs';
@@ -69,7 +70,7 @@ export async function POST(req:NextRequest){
         return reply({error:'CLOSE_TEST_PROVIDER_CONFIGURATION_REQUIRED'},503);
       const store=input.command==='handoff'?await factoryPreviewStoreFromEnvironment():undefined;
       try{
-        const record=await runAutomatedClose({env:process.env,context:auth.context,input,
+        const record=await runAutomatedClose({env:process.env,context:auth.context,input,ledger:createCloseOwnerLedger(req.headers.get('x-vercel-oidc-token')),
           read:()=>readEACPStore(auth.context),
           update:(fn:Parameters<typeof updateEACPStore>[0])=>updateEACPStore(fn,auth.context),
           stripe:key&&/^([rs]k)_test_/.test(key)?new Stripe(key):undefined,secret,store,portalSlug:admin.scope.portalSlug});
