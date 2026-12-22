@@ -162,6 +162,13 @@ console.log('=== LEVEL 2 WIRING ALL BRICKS ===\n');
 let count = 0;
 
 [...MODULES, ...ADAPTERS].forEach(brick => {
+  // Calendar and Events use reviewed adapters. The generic template does not
+  // implement Google Calendar and must not replace the fail-closed stubs.
+  if (brick === 'calendar' || brick === 'events') {
+    console.log(`- ${brick}: reviewed adapter; no generic wiring`);
+    return;
+  }
+
   const provider = PROVIDER_MAP[brick] || 'database';
   const content = generateLevel2Adapter(brick, provider);
   

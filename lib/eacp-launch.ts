@@ -1,4 +1,4 @@
-﻿import {
+import {
   EA_FACTORY_PROTOCOLS,
   generateEAFactoryProjectBrief,
   getProtocolLibraryFromGitHub,
@@ -237,6 +237,7 @@ export async function createEACPLaunch(
   input: EACPLaunchInput,
   context?: EACPStoreContext,
   actorEmail?: string,
+  beforeInsert?: (state: import("./eacp-store").EACPStoreData, launchId: string) => void,
 ): Promise<EACPLaunchRecord> {
 
   const orderId = input.storefrontOrderId;
@@ -407,6 +408,7 @@ export async function createEACPLaunch(
       }
     }
 
+    beforeInsert?.(store, record.id);
     store.launches = [record, ...store.launches.filter((launch) => launch.id !== record.id)];
     store.approvals = [approvalRecord, ...store.approvals.filter((approval) => approval.launchId !== record.id)];
     store.auditEvents = [...store.auditEvents, ...auditTrail];
@@ -953,4 +955,3 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'client';
 }
-

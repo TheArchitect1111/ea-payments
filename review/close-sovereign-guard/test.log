@@ -1,0 +1,23 @@
+PASS staff cannot create mandate
+PASS original signed context remains mandatory
+PASS owner cannot bundle unrelated mutation into enrollment
+PASS owner exact first enrollment only
+PASS owner exception cannot overwrite enrolled mandate
+PASS ordinary authorized EACP write preserved
+PASS runtime cannot replace mandate digest
+PASS runtime cannot remove entire authority
+PASS first batch and deployment lock
+PASS cannot redirect to second deployment
+PASS cannot remove request record
+PASS reservation and exact session binding progress
+PASS cannot overwrite checkout binding
+PASS cannot erase reservation
+PASS durable settlement receipt can be added
+PASS cannot overwrite durable receipt
+PASS batch and mandate revocation persists
+PASS cannot undo revocation
+PASS revoked request cannot advance
+PASS revoked mandate cannot add a second request
+PASS separate tenant ordinary signed context path unchanged
+PASS cross-tenant signed context denied
+ALL 22 fixture checks completed; no hosted database mutation.

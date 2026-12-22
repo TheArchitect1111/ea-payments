@@ -15,7 +15,7 @@ const REMINDER_WINDOW_MAX_MS = 28 * 60 * 60 * 1000;
 export async function sendCtpReviewReminderForSubmission(
   submission: CtpSubmission,
   options?: { force?: boolean },
-): Promise<{ ok: boolean; sent: boolean; error?: string }> {
+): Promise<{ ok: boolean; sent: boolean; error?: string; confirmationPending?: true }> {
   if (!submission.email?.trim()) {
     return { ok: false, sent: false, error: 'Submission has no email.' };
   }
@@ -47,9 +47,18 @@ export async function sendCtpReviewReminderForSubmission(
     return { ok: false, sent: false, error: emailResult.error ?? 'Reminder email failed.' };
   }
 
-  await updateCtpSubmission(submission.id, {
-    reviewReminderSentAt: new Date().toISOString(),
-  });
+  // Provider accepted the message. A missing marker is ambiguous, not proof the
+  // reminder failed. Do not emit the confirmed Pulse event without readback.
+  const marker = new Date().toISOString();
+  try {
+    const result = await updateCtpSubmission(submission.id, { reviewReminderSentAt: marker });
+    if (!result.ok || result.submission?.id !== submission.id ||
+        Date.parse(result.submission.reviewReminderSentAt ?? '') !== Date.parse(marker)) {
+      return { ok: false, sent: true, confirmationPending: true, error: 'Reminder accepted; durable confirmation unavailable.' };
+    }
+  } catch {
+    return { ok: false, sent: true, confirmationPending: true, error: 'Reminder accepted; durable confirmation unavailable.' };
+  }
 
   await emitPulseEvent({
     product: 'ea-platform',
@@ -74,12 +83,14 @@ export async function processDueCtpReviewReminders(): Promise<{
   checked: number;
   sent: number;
   errors: number;
+  confirmationPending: number;
 }> {
   const now = Date.now();
   const submissions = await listCtpSubmissions(200);
   let sent = 0;
   let errors = 0;
   let checked = 0;
+  let confirmationPending = 0;
 
   for (const submission of submissions) {
     if (submission.status !== 'Review Scheduled' || !submission.reviewScheduledAt) continue;
@@ -94,16 +105,17 @@ export async function processDueCtpReviewReminders(): Promise<{
     checked += 1;
     const result = await sendCtpReviewReminderForSubmission(submission);
     if (result.sent) sent += 1;
-    else if (!result.ok) errors += 1;
+    if (!result.ok) errors += 1;
+    if (result.confirmationPending) confirmationPending += 1;
   }
 
-  return { checked, sent, errors };
+  return { checked, sent, errors, confirmationPending };
 }
 
 export async function scheduleCtpReview(
   submissionId: string,
   reviewScheduledAt: string,
-): Promise<{ ok: boolean; error?: string; submission?: CtpSubmission; reminderSent?: boolean }> {
+): Promise<{ ok: boolean; error?: string; submission?: CtpSubmission; reminderSent?: boolean; reminderConfirmationPending?: true }> {
   const when = new Date(reviewScheduledAt);
   if (Number.isNaN(when.getTime())) {
     return { ok: false, error: 'Invalid review datetime.' };
@@ -153,6 +165,7 @@ export async function scheduleCtpReview(
   }
 
   let reminderSent = false;
+  let reminderConfirmationPending: true | undefined;
   const hoursAway = (when.getTime() - Date.now()) / (60 * 60 * 1000);
   // Immediate confirmation-style reminder when scheduled more than 24h out.
   if (hoursAway > 24) {
@@ -161,10 +174,12 @@ export async function scheduleCtpReview(
       { force: true },
     );
     reminderSent = reminder.sent;
+    reminderConfirmationPending = reminder.confirmationPending;
   }
 
   const refreshed = await getCtpSubmissionById(submissionId);
-  return { ok: true, submission: refreshed ?? updated.submission, reminderSent };
+  return { ok: true, submission: refreshed ?? updated.submission, reminderSent,
+    ...(reminderConfirmationPending ? { reminderConfirmationPending } : {}) };
 }
 
 export { DAY_MS };

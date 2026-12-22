@@ -1,0 +1,37 @@
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+const enc=new TextEncoder(),b64=bytes=>Buffer.from(bytes).toString('base64url'),h=v=>createHash('sha256').update(v).digest('hex');
+const now=1900000000,team='the-architects-projects-cc813778';
+const ed=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+const rsa=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+const jwk=await crypto.subtle.exportKey('jwk',rsa.publicKey);Object.assign(jwk,{kid:'fixture',alg:'RS256',use:'sig'});
+const der=Buffer.from(await crypto.subtle.exportKey('spki',ed.publicKey));
+const release={repository:'TheArchitect1111/ea-payments',branch:'ea/close-settlement-rehearsal-20261221',commitSha:'a'.repeat(40),deploymentId:'dpl_fixture',deploymentUrl:'https://ea-payments-fixture-the-architects-projects-cc813778.vercel.app'};
+const grant={kind:'ea-close-routine-synthetic-v1',mandateDigest:h('mandate'),policyDigest:h('policy'),operationsDigest:h('ops'),release,operatorHash:h('operator'),testAccountId:'acct_fixture',issued:now-1,expires:now+1000,requestIds:['1'.repeat(32)]};
+const {kind,issued,expires,...rest}=grant;
+const cfg={scope:'SYNTHETIC_TEST_ONLY',...rest,commitment:h(JSON.stringify([grant.kind,grant.mandateDigest,grant.policyDigest,grant.operationsDigest,release.repository,release.branch,release.commitSha,grant.operatorHash,grant.testAccountId,grant.requestIds])),issuerSpki:b64(der),issuerFingerprint:h(der),independentAcceptanceDigest:h('fixture only')};
+const raw=enc.encode(JSON.stringify(grant));let envelope={payload:b64(raw),signature:b64(await crypto.subtle.sign('Ed25519',ed.privateKey,raw))};
+const claims={iss:'https://oidc.vercel.com/'+team,aud:'https://vercel.com/'+team,sub:'owner:'+team+':project:ea-payments:environment:preview',owner:team,owner_id:'team_s7mlAoJkDCQYaXiSC8nYDNIX',project:'ea-payments',project_id:'prj_u7zAr2vz8bLLC4s77xlU5FnB8VTM',deployment_id:'dpl_fixture',environment:'preview',iat:now-10,nbf:now-10,exp:now+3600};
+const jwt=b64(JSON.stringify({alg:'RS256',typ:'JWT',kid:'fixture'}))+'.'+b64(JSON.stringify(claims));
+const token=jwt+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',rsa.privateKey,enc.encode(jwt)));
+const privateDer=Buffer.from(await crypto.subtle.exportKey('pkcs8',ed.privateKey));
+const dir=await mkdtemp(path.join(tmpdir(),'ea-close-do-test-'));
+const mf=()=>new Miniflare({...convertV4MiniflareOptions({modules:[{type:'ESModule',path:path.resolve('runtime-fixture.mjs')},{type:'ESModule',path:path.resolve('close-ledger-core.mjs')}],modulesRoot:path.resolve('.'),compatibilityDate:'2026-12-22',durableObjects:{LEDGER:{className:'LedgerRuntimeFixture',useSQLite:true}},durableObjectsPersist:dir,bindings:{EA_CLOSE_LEDGER_ENABLED:'1',EA_CLOSE_ISSUER_ENABLED:'1',EA_CLOSE_LEDGER_OWNER_CONFIG:JSON.stringify(cfg),EA_CUSTODY_KEY_V1:JSON.stringify({publicSpki:der.toString('base64'),privatePkcs8:privateDer.toString('base64')}),FIXTURE_JWKS:JSON.stringify({keys:[jwk]})}}),resourcePersistencePath:dir});
+let f;
+const run=(phase='reserve',action='bind',extra={})=>f.dispatchFetch('http://localhost/close-ledger',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({phase,action,slot:0,envelope,...extra})});
+try{
+ f=mf();const issue=()=>f.dispatchFetch('http://localhost/close-issue',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({purpose:'routine'})});
+ const issued=await Promise.all([issue(),issue()]);assert.deepEqual(issued.map(x=>x.status),[200,200]);const [i,j]=await Promise.all(issued.map(x=>x.json()));assert.deepEqual(i.envelope,j.envelope);envelope=i.envelope;await f.dispose();f=mf();
+ const reissued=await (await issue()).json();assert.deepEqual(reissued.envelope,envelope);console.log('PASS actual SQLite one signed grant persists across restart');
+ const result=await Promise.all([run(),run()]);assert.deepEqual(result.map(r=>r.status).sort(),[200,403]);console.log('PASS actual SQLite Durable Object concurrent reservation once');
+ await f.dispose();f=mf();assert.equal((await run()).status,403);console.log('PASS actual SQLite persistence after runtime restart');
+ assert.equal((await run('seal','bind',{evidenceDigest:h('fixture evidence')})).status,200);
+ assert.equal((await run('reserve','settle')).status,200);
+ assert.equal((await run('revoke')).status,200);
+ assert.equal((await run('seal','settle',{evidenceDigest:h('fixture evidence')})).status,403);
+ await f.dispose();f=mf();assert.equal((await issue()).status,403);assert.equal((await run()).status,403);const status=await run('status');assert.equal((await status.json()).status,'REVOKED');console.log('PASS actual durable revocation survived runtime restart');
+}finally{if(f)await f.dispose();await rm(dir,{recursive:true,force:true})}
