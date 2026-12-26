@@ -64,3 +64,7 @@ For production checks covered by `config/ea-scrapling-manifest.json`, use the pi
 
 See `SCRAPLING-INTEGRATION.md` for the operational contract.
 <!-- SCRAPLING:END -->
+
+## Mandatory EA Design Studio routing
+
+All EA creative deliverables (logos, graphics, flyers, posters, branding, presentations, websites, portals and campaigns) must start in the existing EA Design Studio. Direct image generation is an asset tool, never a substitute for Studio production. Follow the Studio disciplines, verified brief, asset rights, originality and visual review. Require explicit 9/10 creative and brand evidence before approval; caller scores alone cannot authorize delivery. If Studio cannot execute or independent review is missing, block approval and identify the exact blocker. Preserve existing tenant, security, payment and deployment controls. See `specs/studio-first-enforcement/spec.md` and the [EA OS governance proposal](https://github.com/TheArchitect1111/ea-operating-system/pull/40).

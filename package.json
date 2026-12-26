@@ -12,6 +12,7 @@
     "start": "node scripts/start-production.mjs",
     "start:next": "next start",
     "lint": "eslint",
+    "test:studio-first": "node --import tsx --test tests/studio-first-enforcement.test.mts",
     "test:tenant-safety": "node scripts/test-tenant-safety.mjs",
     "audit:tenant-data": "node scripts/audit-tenant-data-readiness.mjs",
     "test:tenant-data-audit": "node scripts/test-tenant-data-audit.mjs",
